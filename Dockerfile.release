@@ -4,7 +4,7 @@ FROM alpine:3
 ARG TARGETARCH
 LABEL org.opencontainers.image.title="capyshield" \
       org.opencontainers.image.description="Deterministic zero-trust egress guard and local VEX/reachability engine" \
-      org.opencontainers.image.authors="Agus Makmun <summon.agus@gmail.com>" \
+      org.opencontainers.image.authors="CapyShield HQ <support@capyshield.com>" \
       org.opencontainers.image.source="https://github.com/capyshield-hq/capyshield" \
       org.opencontainers.image.licenses="Apache-2.0"
 RUN apk add --no-cache ca-certificates
