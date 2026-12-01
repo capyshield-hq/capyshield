@@ -1,0 +1,4 @@
+# DS-0002 (no USER): the images run as root on purpose. The documented usage bind-mounts the repo
+# (`docker run -v "$PWD:/src"`) and writes reports into it, which a non-root user can't do on Linux hosts.
+# Users who want non-root pass `--user`.
+DS-0002

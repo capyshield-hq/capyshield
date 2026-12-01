@@ -1,0 +1,29 @@
+# cargo-deny: RustSec advisories, licenses and crate sources. Run locally with `cargo deny check`.
+[advisories]
+ignore = [
+  # unsafe-libyaml is unmaintained; it comes in through serde_yaml (also deprecated) in capyshield-policy.
+  # Drop this when capyshield-policy moves to a maintained YAML crate.
+  { id = "RUSTSEC-2024-0449", reason = "via serde_yaml; tracked as a follow-up to replace serde_yaml" },
+]
+
+[licenses]
+# Permissive licenses only; MPL-2.0 is file-level copyleft and fine for a statically linked binary.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+]
+
+[bans]
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
