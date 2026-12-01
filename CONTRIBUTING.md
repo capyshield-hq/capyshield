@@ -21,7 +21,9 @@ pre-commit install              # run hooks on every commit
 pre-commit run --all-files      # run them on demand
 ```
 
-The hooks run `cargo fmt`, `cargo clippy -D warnings`, gitleaks, typos, actionlint and basic file hygiene checks. CI runs the same hooks, plus a gitleaks scan of the full git history. If a test needs a fake credential, mark its line with `// gitleaks:allow`. There are no C dependencies besides `ring`'s bundled assembly.
+The hooks run `cargo fmt`, `cargo clippy -D warnings`, gitleaks, typos, actionlint and basic file hygiene checks. CI runs the same hooks, plus a gitleaks scan of the full git history.
+
+CI also runs security scanners on every PR, on `main` and weekly: zizmor (workflow security), cargo-deny (`deny.toml`: advisories, licenses, crate sources), osv-scanner (`Cargo.lock`), trivy (Dockerfile misconfigurations), CodeQL (Rust and Actions) and OpenSSF Scorecard. Pin new actions to a full commit SHA with the tag as a comment (`uses: owner/action@<sha> # v1`). To ignore an advisory, add it with a reason to both `deny.toml` and `osv-scanner.toml`; Dockerfile findings go in `.trivyignore`. If a test needs a fake credential, mark its line with `// gitleaks:allow`. There are no C dependencies besides `ring`'s bundled assembly.
 
 ## Where things live
 
