@@ -10,6 +10,7 @@
 One static Rust binary. Runs locally. No account, no telemetry.
 
 [![CI](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml/badge.svg)](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/capyshield-hq/capyshield/badge)](https://scorecard.dev/viewer/?uri=github.com/capyshield-hq/capyshield)
 [![Release](https://img.shields.io/github/v/release/capyshield-hq/capyshield?logo=github&color=24292f)](https://github.com/capyshield-hq/capyshield/releases)
 [![crates.io](https://img.shields.io/crates/v/capyshield?logo=rust&logoColor=white&color=b7410e)](https://crates.io/crates/capyshield)
 [![PyPI](https://img.shields.io/pypi/v/capyshield?logo=python&logoColor=white&color=3572a5)](https://pypi.org/project/capyshield/)
