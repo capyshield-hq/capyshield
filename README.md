@@ -37,7 +37,9 @@ Meanwhile, vulnerability scanners flag every CVE in your lockfile, whether your 
 CapyShield is a single static Rust binary with two jobs:
 
 - **Egress firewall.** An application-level, zero-trust egress firewall: it wraps any command (`npm install`, `pip install`, `cargo build`, a coding agent, an MCP server) and records every outbound connection. When you enforce a policy, it blocks credential and ENV-secret leaks and connections to hosts you haven't allowed.
-- **VEX & reachability.** It takes a Trivy or Grype report and checks each finding against your lockfiles and production imports. It writes the result as standard **OpenVEX**, an open format for stating which CVEs actually affect your software, so scanners like Trivy and Grype can hide the rest. Your team, auditors and customers stop chasing CVEs your code never reaches.
+- **VEX & reachability.** It takes a Trivy, Grype or OSV-Scanner report and checks each finding against your lockfiles and production imports. It writes the result as standard **OpenVEX**, an open format for stating which CVEs actually affect your software, so scanners like Trivy and Grype can hide the rest. Your team, auditors and customers stop chasing CVEs your code never reaches.
+
+It also audits your GitHub Actions workflows (`capyshield actions`) for the CI weaknesses those leaks travel through: actions not pinned to a commit, tokens left on disk or granted `write-all`, and untrusted pull request text run as shell.
 
 It runs entirely on your machine. There's no account, no API key, and no telemetry. Source code, git history and secret values never leave the host.
 
@@ -98,6 +100,7 @@ These tools complement each other. Here is where each one fits:
 | **CapyShield** | Any terminal, any CI, around AI agents | Per-command egress proxy with policy-as-code, plus OpenVEX reachability triage | Catching secrets leaving one command; cutting CVE noise |
 | StepSecurity Harden-Runner | GitHub Actions runners | Runner-level egress monitoring and blocking | Locking down GitHub-hosted CI |
 | Socket.dev | Dependency review (PRs, CLI) | Analysing packages for risky behaviour before install | Catching malicious packages early |
+| zizmor | GitHub Actions workflows | Static analysis with a large rule set | Deep workflow auditing; `capyshield actions` covers only the highest-impact rules |
 | OpenSnitch / Little Snitch | Your desktop OS | Interactive per-process firewall | System-wide control of every app |
 
 ## Installation
@@ -115,7 +118,7 @@ CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glib
 | **Homebrew** (coming soon) | `brew install capyshield-hq/tap/capyshield` |
 | **Docker** | `docker run --rm -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest --help` |
 | **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), with a SHA-256 checksum and SLSA build provenance for every archive |
-| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@v1` |
+| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@dd8fad936b663d4f51837fa0c60824781667f528 # v0.2.0` (pin the commit; the `version` input picks the binary, default `latest`) |
 
 The PyPI and npm packages contain only the native binary. PyPI ships it as a platform wheel. npm ships a small launcher plus a per-platform `@capyshield/<os>-<cpu>` package, and installs only the one that matches your machine. Neither has runtime dependencies.
 
@@ -148,8 +151,13 @@ capyshield guard --config capyshield.yaml -- npm ci
 trivy fs --format json -o trivy-report.json .
 capyshield vex --input trivy-report.json --repo . --output release.openvex.json
 
+#    OSV-Scanner works too: osv-scanner scan source --format json -r . > osv.json
+
 # 4. Hand the VEX back to your scanner. not_affected findings are suppressed.
 trivy fs --vex release.openvex.json .
+
+# 5. Check the CI workflows themselves (exit 4 on high or critical).
+capyshield actions --fail-on high
 ```
 
 For a richer starting point, `capyshield init` writes a documented `capyshield.yaml`, a `.capyshield/vex-rules.yaml`, and a local root CA for HTTPS inspection.
@@ -162,7 +170,8 @@ Run `capyshield <command> --help` for the full text. The wrapped command always 
 |---|---|---|
 | `watch -- <cmd>` | Zero-config egress audit. Forces `mode: audit` and nothing is blocked. | `--config <file>` optional policy · `--tls sni\|mitm` · `--report <events.json>` · `--emit-policy <file>` writes an enforce-mode policy allowing exactly the hosts seen |
 | `guard -- <cmd>` | Enforce `capyshield.yaml` (default `./capyshield.yaml`; without one, enforces the built-in secret, ENV and PII checks). Exits 2 on blocked egress. | `--config <file>` · `--mode audit\|enforce\|enforce_fail_open\|enforce_fail_closed` · `--fail-mode fail_open\|fail_closed` · `--tls sni\|mitm` · `--agent-id <id>` · `--report <events.json>` · `--sync` |
-| `vex --input <report.json>` | Triage a Trivy/Grype report by reachability and write OpenVEX v0.2.0 (to stdout unless `--output`). | `--scanner trivy\|grype` (auto-detected) · `--repo <dir>` (default `.`) · `--output <file>` · `--summary <file.md>` · `--fail-on high,critical` · `--redact-paths` · `--sync` · `--dry-run` · `--config <file>` · `--author <name>` (default `capyshield`) |
+| `vex --input <report.json>` | Triage a Trivy, Grype or OSV-Scanner report by reachability and write OpenVEX v0.2.0 (to stdout unless `--output`). | `--scanner trivy\|grype\|osv` (auto-detected) · `--repo <dir>` (default `.`) · `--output <file>` · `--summary <file.md>` · `--fail-on high,critical` · `--redact-paths` · `--sync` · `--dry-run` · `--config <file>` · `--author <name>` (default `capyshield`) |
+| `actions` | Audit `.github/workflows` offline for actions not pinned to a commit SHA, checkout credentials left on disk, missing or `write-all` token permissions, pull request code checked out by `pull_request_target`/`workflow_run`, and untrusted `${{ github.event.* }}` input interpolated into `run:` or `github-script`. | `--repo <dir>` (default `.`) · `--fail-on critical\|high\|medium` (exit `4` at or above it) · `--json` |
 | `init` | Write `capyshield.yaml`, `.capyshield/vex-rules.yaml`, and a local root CA in `~/.capyshield/` (key mode `0600`). Existing files are kept. | `--force` overwrites `capyshield.yaml` · `--no-ca` skips the CA |
 | `presets` | List the built-in host presets for `egress.allow_presets`. | none |
 
@@ -219,7 +228,7 @@ Clients that pin certificates go in `tls_bypass_hosts`, and fall back to SNI mod
 
 ## VEX & reachability
 
-`capyshield vex` reads `trivy … --format json` or `grype … -o json` output and derives deterministic facts for each finding:
+`capyshield vex` reads `trivy … --format json`, `grype … -o json` or `osv-scanner scan … --format json` output and derives deterministic facts for each finding:
 
 | Fact | How it's derived |
 |---|---|
@@ -323,11 +332,12 @@ To build a tight allowlist, run your build once with `capyshield watch --emit-po
 ### GitHub Actions
 
 ```yaml
-- uses: capyshield-hq/capyshield/action@v1
+- uses: capyshield-hq/capyshield/action@dd8fad936b663d4f51837fa0c60824781667f528 # v0.2.0
 - run: capyshield guard --config capyshield.yaml --report egress.json -- npm ci
 - run: |
     trivy fs --format json -o trivy.json .
     capyshield vex --input trivy.json --repo . --output release.openvex.json --fail-on high,critical
+- run: capyshield actions --fail-on high   # the workflows themselves: pinning, token scope, script injection
 ```
 
 With a CapyShield Cloud Team plan, add `--sync` to use the team egress policy (unioned with `capyshield.yaml`) and report blocked hosts. `guard` reads the token itself and removes it from the wrapped command's environment, so `npm ci` and its install scripts never see it:
@@ -377,6 +387,7 @@ Complete examples are in [`examples/`](https://github.com/capyshield-hq/capyshie
 | `1` | Internal error or invalid configuration |
 | `2` | Egress violation blocked (`secret_leak`, `disallowed_host`, `payload_limit`, `pii_detected`) |
 | `3` | `vex --fail-on` matched an `affected` finding at one of the listed severities |
+| `4` | `actions --fail-on` matched a workflow finding at or above the given severity |
 
 ## Environment variables
 
@@ -449,11 +460,11 @@ vhs docs/demos/watch.tape          # writes docs/demos/watch.gif
 
 ```text
 crates/
-├── capyshield-cli/       CLI entrypoint, terminal output, exit codes
+├── capyshield-cli/       CLI entrypoint, terminal output, exit codes, workflow audit
 ├── capyshield-proxy/     HTTP/HTTPS forward proxy, SNI parsing, MITM CA
 ├── capyshield-scanner/   Secret patterns, ENV fingerprints, entropy, PII
 ├── capyshield-reach/     Lockfile & import reachability (Node.js, Python)
-├── capyshield-vex/       Trivy/Grype ingestion, VEX rules, OpenVEX output
+├── capyshield-vex/       Trivy/Grype/OSV ingestion, VEX rules, OpenVEX output
 ├── capyshield-policy/    capyshield.yaml schema, validation, host presets
 └── capyshield-sync/      Optional CapyShield Cloud client
 ```

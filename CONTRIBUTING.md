@@ -33,9 +33,9 @@ CI also runs security scanners on every PR, on `main` and weekly: zizmor (workfl
 | `capyshield-scanner` | Builtin patterns (`src/patterns.rs`), ENV fingerprints, entropy, PII |
 | `capyshield-proxy` | Forward proxy, SNI parsing, MITM CA, policy decisions, event log |
 | `capyshield-reach` | Manifest/lockfile parsing and import scanning for Node.js and Python |
-| `capyshield-vex` | Trivy/Grype ingestion, triage, OpenVEX output |
+| `capyshield-vex` | Trivy/Grype/OSV-Scanner ingestion, triage, OpenVEX output |
 | `capyshield-sync` | Optional cloud client |
-| `capyshield` (`crates/capyshield-cli`) | CLI wiring, terminal output, exit codes |
+| `capyshield` (`crates/capyshield-cli`) | CLI wiring, terminal output, exit codes, the `actions` workflow audit (`src/actions.rs`) |
 
 [docs/how-it-works.md](docs/how-it-works.md) has Mermaid diagrams of every decision path: the process wrapper, CONNECT/SNI/MITM, request inspection, the scanner pipeline, and VEX triage. If you change one of those flows, update its diagram in the same PR.
 

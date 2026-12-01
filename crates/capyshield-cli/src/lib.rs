@@ -1,5 +1,7 @@
 //! Pure helpers behind the `capyshield` binary, kept in a library so `tests/` can reach them.
 
+pub mod actions;
+
 use capyshield_proxy::{Action, Event};
 use serde_json::json;
 use std::collections::BTreeMap;
