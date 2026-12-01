@@ -1,6 +1,6 @@
 # capyshield-vex
 
-Trivy/Grype ingestion, local VEX rules and OpenVEX v0.2 output.
+Trivy/Grype/OSV-Scanner ingestion, local VEX rules and OpenVEX v0.2 output.
 
 This is an internal crate of [CapyShield](https://github.com/capyshield-hq/capyshield), a deterministic,
 zero-trust egress guard and local VEX/reachability engine. Its API is not stable and may change in any

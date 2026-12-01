@@ -1,4 +1,4 @@
-//! Trivy/Grype ingestion, reachability-based triage, local VEX rules and OpenVEX v0.2.0 output.
+//! Trivy/Grype/OSV-Scanner ingestion, reachability-based triage, local VEX rules and OpenVEX v0.2.0 output.
 
 use capyshield_reach::{Ecosystem, Facts, Repo, Scope};
 use serde::{Deserialize, Serialize};
@@ -88,15 +88,18 @@ pub fn parse_rules(text: &str) -> Result<Vec<Rule>, String> {
     Ok(file.rules)
 }
 
-/// Parse a Trivy (`--format json`) or Grype (`-o json`) report. `scanner` = None auto-detects.
+/// Parse a Trivy (`--format json`), Grype (`-o json`) or OSV-Scanner (`--format json`) report.
+/// `scanner` = None auto-detects.
 pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, Vec<Finding>), String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("invalid JSON: {e}"))?;
     let kind = match scanner {
         Some("trivy") => "trivy",
         Some("grype") => "grype",
-        Some(other) => return Err(format!("unknown scanner {other:?} (trivy, grype)")),
+        Some("osv") => "osv",
+        Some(other) => return Err(format!("unknown scanner {other:?} (trivy, grype, osv)")),
         None if v.get("matches").is_some() => "grype",
         None if v.get("Results").is_some() || v.get("SchemaVersion").is_some() => "trivy",
+        None if v.get("results").is_some() => "osv",
         None => return Err("cannot detect scanner format; pass --scanner".into()),
     };
     let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
@@ -115,6 +118,57 @@ pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, 
                     &ty,
                     purl,
                 ));
+            }
+        }
+    } else if kind == "osv" {
+        // One finding per alias group (GHSA + CVE of the same flaw), named by its CVE when it has one.
+        for result in v.get("results").and_then(Value::as_array).into_iter().flatten() {
+            for p in result.get("packages").and_then(Value::as_array).into_iter().flatten() {
+                let pkg = p.get("package").unwrap_or(&Value::Null);
+                let (name, version) = (s(pkg, "name"), s(pkg, "version"));
+                let vulns: Vec<&Value> = p.get("vulnerabilities").and_then(Value::as_array).into_iter().flatten().collect();
+                let groups: Vec<(Vec<String>, String)> = match p.get("groups").and_then(Value::as_array) {
+                    Some(g) => g
+                        .iter()
+                        .map(|g| (strs(g, "ids").chain(strs(g, "aliases")).collect(), s(g, "max_severity")))
+                        .collect(),
+                    None => vulns
+                        .iter()
+                        .map(|v| (std::iter::once(s(v, "id")).chain(strs(v, "aliases")).collect(), String::new()))
+                        .collect(),
+                };
+                for (ids, max_severity) in groups {
+                    let id = ids
+                        .iter()
+                        .find(|i| i.starts_with("CVE-"))
+                        .or(ids.first())
+                        .cloned()
+                        .unwrap_or_default();
+                    let in_group: Vec<&&Value> = vulns.iter().filter(|v| ids.contains(&s(v, "id"))).collect();
+                    let fixed = in_group.iter().find_map(|v| osv_fixed(v, &name));
+                    let severity = osv_severity(&max_severity).map(str::to_string).unwrap_or_else(|| {
+                        let ghsa = in_group.iter().find_map(|v| v.pointer("/database_specific/severity")?.as_str());
+                        ghsa.map(|g| {
+                            if g.eq_ignore_ascii_case("moderate") {
+                                "medium".into()
+                            } else {
+                                g.into()
+                            }
+                        })
+                        .unwrap_or_default()
+                    });
+                    let ty = match s(pkg, "ecosystem").as_str() {
+                        "npm" => "npm",
+                        "PyPI" => "pip",
+                        _ => "",
+                    };
+                    // OSV-Scanner v2 reports a purl with qualifiers (`?source=PUBLIC_REGISTRY`); v1 has none.
+                    let purl = pkg
+                        .get("purl")
+                        .and_then(Value::as_str)
+                        .map(|p| p.split('?').next().unwrap_or(p).to_string());
+                    out.push(finding(id, name.clone(), version.clone(), fixed, severity, ty, purl));
+                }
             }
         }
     } else {
@@ -143,6 +197,38 @@ pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, 
     }
     out.retain(|f| !f.vulnerability.is_empty() && !f.package.is_empty());
     Ok((kind, out))
+}
+
+fn strs<'a>(v: &'a Value, k: &str) -> impl Iterator<Item = String> + 'a {
+    v.get(k)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+}
+
+/// OSV `max_severity` is a CVSS base score ("7.5"); bucket it like Trivy and Grype severities.
+fn osv_severity(score: &str) -> Option<&'static str> {
+    let s: f64 = score.parse().ok()?;
+    Some(match s {
+        s if s >= 9.0 => "critical",
+        s if s >= 7.0 => "high",
+        s if s >= 4.0 => "medium",
+        s if s > 0.0 => "low",
+        _ => return None,
+    })
+}
+
+/// First `fixed` event in the OSV entry's affected ranges for this package.
+fn osv_fixed(vuln: &Value, package: &str) -> Option<String> {
+    vuln.get("affected")?
+        .as_array()?
+        .iter()
+        .filter(|a| a.pointer("/package/name").and_then(Value::as_str).is_none_or(|n| n == package))
+        .flat_map(|a| a.get("ranges").and_then(Value::as_array).into_iter().flatten())
+        .flat_map(|r| r.get("events").and_then(Value::as_array).into_iter().flatten())
+        .find_map(|e| e.get("fixed").and_then(Value::as_str).map(str::to_string))
 }
 
 fn finding(

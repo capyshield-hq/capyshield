@@ -20,6 +20,40 @@ fn parses_trivy_and_grype() {
 }
 
 #[test]
+fn parses_osv_scanner() {
+    // Trimmed `osv-scanner scan source --format json` (v2): one group per flaw, GHSA + CVE aliases.
+    let osv = r#"{"results":[{"source":{"path":"/src/package-lock.json","type":"lockfile"},"packages":[
+        {"package":{"name":"lodash","version":"4.17.20","ecosystem":"npm","purl":"pkg:npm/lodash@4.17.20?source=PUBLIC_REGISTRY"},
+         "vulnerabilities":[{"id":"GHSA-35jh-r3h4-6jhm","aliases":["CVE-2021-23337"],
+           "affected":[{"package":{"name":"lodash","ecosystem":"npm"},"ranges":[{"events":[{"introduced":"0"},{"fixed":"4.17.21"}]}]}]}],
+         "groups":[{"ids":["GHSA-35jh-r3h4-6jhm"],"aliases":["CVE-2021-23337","GHSA-35jh-r3h4-6jhm"],"max_severity":"7.2"}]},
+        {"package":{"name":"PyYAML","version":"5.3","ecosystem":"PyPI"},
+         "vulnerabilities":[{"id":"GHSA-x","database_specific":{"severity":"MODERATE"}}]}]}]}"#;
+    let (kind, f) = parse_report(osv, None).unwrap();
+    assert_eq!((kind, f.len()), ("osv", 2));
+    assert_eq!(
+        (
+            f[0].vulnerability.as_str(),
+            f[0].purl.as_str(),
+            f[0].severity.as_str(),
+            f[0].fixed_version.as_deref()
+        ),
+        ("CVE-2021-23337", "pkg:npm/lodash@4.17.20", "high", Some("4.17.21"))
+    );
+    // v1 reports: no groups and no purl; severity falls back to the GHSA rating.
+    assert_eq!(
+        (
+            f[1].vulnerability.as_str(),
+            f[1].ecosystem,
+            f[1].purl.as_str(),
+            f[1].severity.as_str()
+        ),
+        ("GHSA-x", Some(Ecosystem::Python), "pkg:pypi/pyyaml@5.3", "medium")
+    );
+    assert_eq!(parse_report(osv, Some("osv")).unwrap().1.len(), 2);
+}
+
+#[test]
 fn rules_override_and_openvex_shape() {
     let (_, findings) = parse_report(TRIVY, Some("trivy")).unwrap();
     let rules = parse_rules("rules:\n  - vulnerability: cve-2022-0001\n    package: '@scope/ui'\n    status: not_affected\n    justification: inline_mitigations_already_exist\n").unwrap();
