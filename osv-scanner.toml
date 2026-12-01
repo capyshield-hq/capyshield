@@ -1,0 +1,4 @@
+# osv-scanner ignores. Keep in sync with deny.toml [advisories].ignore.
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0449"
+reason = "unsafe-libyaml is unmaintained (no fix); via serde_yaml in capyshield-policy. Follow-up: replace serde_yaml."
