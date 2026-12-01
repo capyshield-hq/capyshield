@@ -16,7 +16,7 @@
     "url": "git+https://github.com/capyshield-hq/capyshield.git"
   },
   "license": "Apache-2.0",
-  "author": "Agus Makmun <summon.agus@gmail.com>",
+  "author": "CapyShield HQ <support@capyshield.com>",
   "bin": {
     "capyshield": "bin/capyshield.js"
   },

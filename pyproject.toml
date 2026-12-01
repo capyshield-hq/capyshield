@@ -9,7 +9,7 @@ name = "capyshield"
 description = "Deterministic zero-trust egress guard and local VEX/reachability engine"
 readme = "README.md"
 license = "Apache-2.0"
-authors = [{ name = "Agus Makmun", email = "summon.agus@gmail.com" }]
+authors = [{ name = "CapyShield HQ", email = "support@capyshield.com" }]
 requires-python = ">=3.8"
 keywords = ["security", "egress", "openvex", "supply-chain", "sbom", "ai-agents", "mcp"]
 classifiers = [
