@@ -13,6 +13,7 @@ These files are real, unedited output from the `capyshield` CLI. The only change
 | [`openvex.json`](openvex.json) | `vex --output` | OpenVEX v0.2.0 with reachability facts in `status_notes` |
 | [`vex-summary.md`](vex-summary.md) | `vex --summary` | The Markdown table, e.g. for `$GITHUB_STEP_SUMMARY` |
 | [`sync-dry-run-payload.json`](sync-dry-run-payload.json) | `vex --redact-paths --dry-run` | Exactly what `--sync` would send: ids, purls and facts, with file paths and the project name hashed |
+| [`actions-terminal.txt`](actions-terminal.txt) | `capyshield actions --fail-on high` | Every workflow rule firing on an unsafe `pull_request_target` workflow, and exit code 4 |
 
 ## How they were produced
 
@@ -41,4 +42,20 @@ That's why the triage comes out as it does:
 
 ```bash
 trivy fs --vex openvex.json .
+```
+
+**Workflow audit sample.** A repository whose only workflow is this deliberately unsafe `.github/workflows/pr-triage.yml`:
+
+```yaml
+name: pr-triage
+on: pull_request_target
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: echo "Triaging ${{ github.event.pull_request.title }}"
+      - uses: actions/labeler@v6
 ```

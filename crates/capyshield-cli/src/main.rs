@@ -12,6 +12,7 @@ use std::process::ExitCode;
 const EXIT_ERROR: u8 = 1;
 const EXIT_EGRESS_VIOLATION: u8 = 2;
 const EXIT_VULNERABLE: u8 = 3;
+const EXIT_ACTIONS_FINDING: u8 = 4;
 
 const VEX_RULES_TEMPLATE: &str = r#"# Local VEX triage decisions, committed with your repo. They take precedence over reachability analysis.
 rules: []
@@ -80,9 +81,9 @@ enum Cmd {
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
-    /// Triage a Trivy/Grype report with local reachability and emit OpenVEX JSON
+    /// Triage a Trivy, Grype or OSV-Scanner report with local reachability and emit OpenVEX JSON
     Vex {
-        /// trivy | grype (auto-detected when omitted)
+        /// trivy | grype | osv (auto-detected when omitted)
         #[arg(long)]
         scanner: Option<String>,
         /// Scanner JSON report
@@ -115,6 +116,18 @@ enum Cmd {
         /// OpenVEX author
         #[arg(long, default_value = "capyshield")]
         author: String,
+    },
+    /// Audit .github/workflows for unpinned actions, token exposure and script injection (offline)
+    Actions {
+        /// Repository root
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Exit 4 when a finding is at or above this severity: critical, high or medium
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
+        /// Print findings as JSON on stdout
+        #[arg(long)]
+        json: bool,
     },
     /// Write a capyshield.yaml template, .capyshield/vex-rules.yaml and a local root CA (~/.capyshield)
     Init {
@@ -185,6 +198,7 @@ async fn main() -> ExitCode {
             )
             .await
         }
+        Cmd::Actions { repo, fail_on, json } => actions(repo, fail_on, json),
         Cmd::Init { force, no_ca } => init(force, no_ca),
     };
     match result {
@@ -665,6 +679,48 @@ fn print_vex_summary(kind: &str, items: &[capyshield_vex::Analyzed], files: usiz
     if let Some(p) = output {
         eprintln!("{} wrote {}", "capyshield:".cyan().bold(), p.display());
     }
+}
+
+fn actions(repo: PathBuf, fail_on: Vec<String>, json: bool) -> Result<u8, String> {
+    use capyshield::actions;
+    if let Some(bad) = fail_on
+        .iter()
+        .find(|s| !actions::SEVERITIES.contains(&s.to_ascii_lowercase().as_str()))
+    {
+        return Err(format!("--fail-on {bad:?}: expected critical, high or medium"));
+    }
+    let (files, findings) = actions::audit_repo(&repo)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&findings).unwrap());
+    }
+    let count = |s: &str| findings.iter().filter(|f| f.severity == s).count();
+    eprintln!(
+        "{} {} finding(s) in {files} workflow(s): {} critical, {} high, {} medium",
+        "capyshield:".cyan().bold(),
+        findings.len(),
+        count("critical").to_string().red().bold(),
+        count("high").to_string().red(),
+        count("medium").to_string().yellow(),
+    );
+    if !json {
+        for f in &findings {
+            let sev = match f.severity {
+                "medium" => f.severity.yellow(),
+                _ => f.severity.red(),
+            };
+            eprintln!("  {sev} {} {}:{} {}", f.rule, f.file, f.line, f.message);
+        }
+    }
+    let bad = actions::violations(&findings, &fail_on);
+    if bad > 0 {
+        eprintln!(
+            "{} {bad} finding(s) at or above {}",
+            "capyshield: FAIL".red().bold(),
+            fail_on.join(",")
+        );
+        return Ok(EXIT_ACTIONS_FINDING);
+    }
+    Ok(0)
 }
 
 fn write_new(path: &Path, body: &str, force: bool) -> Result<bool, String> {

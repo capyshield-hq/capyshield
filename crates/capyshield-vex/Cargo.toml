@@ -1,6 +1,6 @@
 [package]
 name = "capyshield-vex"
-description = "Trivy/Grype ingestion, local VEX rules and OpenVEX v0.2 output"
+description = "Trivy/Grype/OSV-Scanner ingestion, local VEX rules and OpenVEX v0.2 output"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

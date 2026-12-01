@@ -1,0 +1,9 @@
+capyshield: 6 finding(s) in 1 workflow(s): 1 critical, 3 high, 2 medium
+  medium missing-permissions .github/workflows/pr-triage.yml:3 no `permissions:` for job(s) triage; the token gets the repository default, which can be write-all
+  high unpinned-uses .github/workflows/pr-triage.yml:7 `actions/checkout` is pinned to `v7`, not a commit SHA; a moved tag changes what runs
+  medium persist-credentials .github/workflows/pr-triage.yml:7 job `triage`: checkout leaves the token in .git/config; set `persist-credentials: false`
+  critical untrusted-checkout .github/workflows/pr-triage.yml:9 job `triage` checks out pull request code in a privileged `pull_request_target`/`workflow_run` workflow
+  high template-injection .github/workflows/pr-triage.yml:10 job `triage` interpolates `github.event.pull_request.title` into a script; pass it through `env:` instead
+  high unpinned-uses .github/workflows/pr-triage.yml:11 `actions/labeler` is pinned to `v6`, not a commit SHA; a moved tag changes what runs
+capyshield: FAIL 4 finding(s) at or above high
+exit code: 4

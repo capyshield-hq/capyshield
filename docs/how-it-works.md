@@ -19,12 +19,12 @@ The binary is a Cargo workspace of small, single-purpose crates. The CLI wires t
 
 ```mermaid
 flowchart TB
-    cli["capyshield-cli<br/>clap commands · terminal output · exit codes"]
+    cli["capyshield-cli<br/>clap commands · terminal output · exit codes ·<br/>actions workflow audit"]
     policy["capyshield-policy<br/>capyshield.yaml · validation · host presets"]
     scanner["capyshield-scanner<br/>secret patterns · ENV fingerprints · entropy · PII"]
     proxy["capyshield-proxy<br/>HTTP/HTTPS forward proxy · SNI · MITM CA"]
     reach["capyshield-reach<br/>lockfiles · manifests · import scanning"]
-    vex["capyshield-vex<br/>Trivy/Grype parsing · triage · OpenVEX"]
+    vex["capyshield-vex<br/>Trivy/Grype/OSV parsing · triage · OpenVEX"]
     sync["capyshield-sync<br/>optional cloud client"]
 
     cli -->|watch / guard| proxy
@@ -168,7 +168,7 @@ The entropy check runs separately on individual header and query values (Shannon
 
 ```mermaid
 flowchart TD
-    report["trivy --format json<br/>grype -o json"] --> parse["Parse report<br/>auto-detect scanner · normalize severity and purl"]
+    report["trivy --format json<br/>grype -o json<br/>osv-scanner --format json"] --> parse["Parse report<br/>auto-detect scanner · normalize severity and purl"]
     parse --> dedupe["Dedupe on vulnerability + purl"]
     repo[("Repository")] --> walk["Walk the tree<br/>skip node_modules, .venv, dot-dirs,<br/>tests and exclude_paths"]
     walk --> manifests["Manifests and lockfiles<br/>package.json · package-lock · pnpm-lock · yarn.lock<br/>pyproject · poetry.lock · uv.lock · requirements*.txt"]
@@ -243,6 +243,27 @@ sequenceDiagram
 
 The team policy rejects unknown fields. If the pull or the report fails, `guard` warns and keeps enforcing the local policy; the exit code still reflects blocked egress.
 
+## Workflow audit: `actions`
+
+`capyshield actions` reads `.github/workflows/*.yml` and runs a small, fixed rule set. It is offline: no GitHub API calls and nothing is executed. Each finding points at its line.
+
+```mermaid
+flowchart TD
+    wf[(".github/workflows/*.yml")] --> parse["Parse YAML<br/>triggers · permissions · jobs · steps"]
+    parse --> perms{"permissions"}
+    perms -->|write-all| wa["high: write-all-permissions"]
+    perms -->|none at workflow or job level| mp["medium: missing-permissions"]
+    parse --> uses{"uses: owner/action@ref"}
+    uses -->|ref is not a 40-char SHA<br/>local ./ and docker:// skipped| up["high: unpinned-uses"]
+    uses -->|actions/checkout without<br/>persist-credentials: false| pc["medium: persist-credentials"]
+    uses -->|checkout of PR head ref under<br/>pull_request_target / workflow_run| uc["critical: untrusted-checkout"]
+    parse --> scripts{"run: · github-script script:"}
+    scripts -->|"${{ github.event.issue.title }}, PR body,<br/>comment body, head_ref, …"| ti["high: template-injection"]
+    wa & mp & up & pc & uc & ti --> failon{"--fail-on severity<br/>at or above?"}
+    failon -->|yes| exit4(["exit 4"])
+    failon -->|no| exit0(["exit 0"])
+```
+
 ## Exit codes
 
 | Code | Meaning |
@@ -251,3 +272,4 @@ The team policy rejects unknown fields. If the pull or the report fails, `guard`
 | `1` | Internal error or invalid configuration |
 | `2` | Egress violation blocked |
 | `3` | `vex --fail-on` matched an `affected` finding |
+| `4` | `actions --fail-on` matched a workflow finding |

@@ -1,12 +1,21 @@
 # .github/workflows/capyshield.yml
 name: supply-chain
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   guard-and-vex:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: capyshield-hq/capyshield/action@v1
+      # Actions are pinned to commit SHAs (a moved tag can't change what runs); `capyshield actions` checks this.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: capyshield-hq/capyshield/action@dd8fad936b663d4f51837fa0c60824781667f528 # v0.2.0
+
+      # Exit code 4 on a high or critical workflow finding: unpinned actions, write-all tokens,
+      # pull request code checked out by pull_request_target, or untrusted input run as shell.
+      - run: capyshield actions --fail-on high
 
       # Fails with exit code 2 if an install script tries to reach a host outside
       # the allowlist or sends a secret (e.g. NPM_TOKEN, GITHUB_TOKEN) anywhere it shouldn't.
@@ -18,7 +27,8 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           # CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
 
-      - uses: aquasecurity/trivy-action@v0.36.0
+      # Or OSV-Scanner: osv-scanner scan source --format json -r . > osv.json, then --input osv.json.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           format: json
@@ -31,7 +41,7 @@ jobs:
       - if: always()
         run: cat vex-summary.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: capyshield
           path: |
