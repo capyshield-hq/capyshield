@@ -76,7 +76,7 @@ impl Client {
             .body(Full::new(Bytes::from(body.unwrap_or_default())))?;
         let tcp = TcpStream::connect((host.as_str(), port)).await?;
         let resp = if https {
-            let _ = rustls::crypto::ring::default_provider().install_default();
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
             let roots = rustls::RootCertStore {
                 roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
             };

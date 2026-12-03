@@ -97,7 +97,7 @@ pub struct Guard {
 impl Guard {
     /// `ca` is required for `tls_inspection: mitm`; without it CONNECT falls back to SNI mode.
     pub fn new(cfg: Config, scanner: Scanner, ca: Option<Ca>, agent_id: Option<String>) -> Arc<Guard> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let roots = rustls::RootCertStore {
             roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
         };
