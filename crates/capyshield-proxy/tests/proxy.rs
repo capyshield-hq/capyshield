@@ -104,7 +104,7 @@ async fn payload_limit_applies_to_unknown_hosts() {
 
 #[test]
 fn parses_real_client_hello() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
@@ -117,9 +117,42 @@ fn parses_real_client_hello() {
     assert_eq!(sni::parse(b"GET / HTTP/1.1\r\n"), sni::Hello::NotTls);
 }
 
+// Post-quantum key exchange: with the aws-lc-rs provider both sides offer and prefer the hybrid X25519MLKEM768, so a
+// handshake between our own client and server configs (the proxy's upstream and MITM sides) must pick it.
+#[test]
+fn tls_negotiates_post_quantum_key_exchange() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let ca = Ca::generate().unwrap();
+    let (cert, key) = ca.leaf("example.com").unwrap();
+    let server = rustls::ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert], key)
+        .unwrap();
+    let mut roots = rustls::RootCertStore::empty();
+    use rustls::pki_types::pem::PemObject;
+    roots
+        .add(rustls::pki_types::CertificateDer::from_pem_slice(ca.cert_pem.as_bytes()).unwrap())
+        .unwrap();
+    let client = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+    let mut c = rustls::ClientConnection::new(Arc::new(client), "example.com".try_into().unwrap()).unwrap();
+    let mut s = rustls::ServerConnection::new(Arc::new(server)).unwrap();
+    while c.is_handshaking() || s.is_handshaking() {
+        let mut buf = vec![];
+        c.write_tls(&mut buf).unwrap();
+        s.read_tls(&mut buf.as_slice()).unwrap();
+        s.process_new_packets().unwrap();
+        let mut buf = vec![];
+        s.write_tls(&mut buf).unwrap();
+        c.read_tls(&mut buf.as_slice()).unwrap();
+        c.process_new_packets().unwrap();
+    }
+    let group = c.negotiated_key_exchange_group().unwrap().name();
+    assert_eq!(group, rustls::NamedGroup::X25519MLKEM768);
+}
+
 #[test]
 fn ca_issues_leaf_certs() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let ca = Ca::generate().unwrap();
     let reloaded = Ca::load(&ca.cert_pem, &ca.key_pem).unwrap();
     let (a, _) = reloaded.leaf("example.com").unwrap();

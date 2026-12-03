@@ -408,6 +408,7 @@ None are required. CapyShield runs fully offline by default.
 - **Zero source-code exfiltration.** Import analysis runs locally and keeps only package names and file counts.
 - **Secrets stay in memory.** ENV values are fingerprinted in process memory. Logs, reports and terminal output contain only variable names and rule ids.
 - **No telemetry.** CapyShield makes no network calls of its own unless you run `vex --sync` or `guard --sync` with `CAPYSHIELD_TOKEN` set.
+- **Post-quantum transport.** TLS connections CapyShield opens itself (`--sync` to CapyShield Cloud, and upstream connections in `mitm` mode) offer and prefer the hybrid key exchange X25519MLKEM768, so traffic recorded today stays protected against a future quantum computer. `api.capyshield.com` supports it; servers that don't get classical X25519.
 - **Small, inspectable sync payloads.** They contain vulnerability ids, purls, VEX statuses and reachability facts, capped at 500 KB. `--redact-paths` replaces file paths and the project name with deterministic `sha256:` hashes. `--dry-run` prints the exact payload without sending it. `guard --sync` sends only blocked `host`, `port`, `rule_id` and `count`, never payloads or ENV values.
 
 ## Performance
@@ -420,7 +421,7 @@ Measured on an Apple Silicon laptop with a release build on macOS arm64:
 | Memory while proxying 4,000 keep-alive requests | 12.5 MB RSS |
 | Full-inspection overhead, empty body | +0.11 ms p95 |
 | Full-inspection overhead, 64 KB body | +1.47 ms p95 |
-| Binary size | 6.6 MB |
+| Binary size | 8.5 MB |
 
 Full inspection means the host policy check plus pattern, ENV, PII and entropy scans of the URL, headers and whole body. MITM mode adds TLS termination on top. SNI mode only parses the ClientHello and splices bytes.
 
