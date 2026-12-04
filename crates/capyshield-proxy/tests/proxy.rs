@@ -137,6 +137,7 @@ fn tls_negotiates_post_quantum_key_exchange() {
     let client = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
     let mut c = rustls::ClientConnection::new(Arc::new(client), "example.com".try_into().unwrap()).unwrap();
     let mut s = rustls::ServerConnection::new(Arc::new(server)).unwrap();
+    let mut server_flight = vec![];
     while c.is_handshaking() || s.is_handshaking() {
         let mut buf = vec![];
         c.write_tls(&mut buf).unwrap();
@@ -146,9 +147,20 @@ fn tls_negotiates_post_quantum_key_exchange() {
         s.write_tls(&mut buf).unwrap();
         c.read_tls(&mut buf.as_slice()).unwrap();
         c.process_new_packets().unwrap();
+        if server_flight.is_empty() {
+            server_flight = buf;
+        }
     }
     let group = c.negotiated_key_exchange_group().unwrap().name();
     assert_eq!(group, rustls::NamedGroup::X25519MLKEM768);
+    // The same handshake, read off the wire the way SNI mode does.
+    assert_eq!(
+        sni::parse_server_hello(&server_flight),
+        sni::ServerHello::Hello {
+            version: "1.3",
+            group: Some(0x11EC)
+        }
+    );
 }
 
 #[test]

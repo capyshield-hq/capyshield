@@ -127,6 +127,70 @@ pub fn is_draft(g: u16) -> bool {
     g == 0x6399
 }
 
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum ServerHello {
+    NeedMore,
+    /// Not a readable ServerHello: not TLS, split across records, over 16 KB, or malformed.
+    Unknown,
+    Hello {
+        version: &'static str,
+        group: Option<u16>,
+    },
+}
+
+/// Reads the server's first record: the TLS version (supported_versions, else the legacy field) and, for TLS 1.3, the
+/// selected group (key_share; a HelloRetryRequest carries the selected group alone). Never panics.
+pub fn parse_server_hello(buf: &[u8]) -> ServerHello {
+    match buf.first() {
+        None => return ServerHello::NeedMore,
+        Some(&0x16) => {}
+        Some(_) => return ServerHello::Unknown,
+    }
+    if buf.len() < 5 {
+        return ServerHello::NeedMore;
+    }
+    let len = u16::from_be_bytes([buf[3], buf[4]]) as usize;
+    if len > 16 * 1024 {
+        return ServerHello::Unknown;
+    }
+    match buf.get(5..5 + len) {
+        Some(hs) => server_hello_body(hs).unwrap_or(ServerHello::Unknown),
+        None => ServerHello::NeedMore,
+    }
+}
+
+fn server_hello_body(hs: &[u8]) -> Option<ServerHello> {
+    if *hs.first()? != 2 {
+        return None;
+    }
+    let mut r = Reader(hs.get(4..)?);
+    let mut version = match r.u16()? {
+        0x0303 => "1.2",
+        0x0302 => "1.1",
+        0x0301 => "1.0",
+        _ => return None,
+    };
+    r.take(32)?; // random (a HelloRetryRequest uses a fixed value; the parse is the same)
+    let n = r.u8()? as usize;
+    r.take(n)?; // session_id
+    r.take(2 + 1)?; // cipher_suite, compression_method
+    let mut group = None;
+    if !r.0.is_empty() {
+        let n = r.u16()? as usize;
+        for (ty, data) in extensions(r.take(n)?) {
+            match ty {
+                43 if data == [0x03, 0x04] => version = "1.3",
+                51 if data.len() >= 2 => group = Some(u16::from_be_bytes([data[0], data[1]])),
+                _ => {}
+            }
+        }
+    }
+    if version != "1.3" {
+        group = None; // TLS 1.2 picks its group in ServerKeyExchange; it's legacy either way
+    }
+    Some(ServerHello::Hello { version, group })
+}
+
 struct Reader<'a>(&'a [u8]);
 
 impl<'a> Reader<'a> {
