@@ -43,7 +43,7 @@ fn server_name(body: &[u8]) -> Option<Option<String>> {
     Some(String::from_utf8(d.take(n)?.to_vec()).ok())
 }
 
-/// Groups listed in the ClientHello's supported_groups (type 10): empty when absent, None when unparseable.
+/// Groups listed in the ClientHello's supported_groups (type 10): empty when absent, None when unparsable.
 pub fn client_groups(buf: &[u8]) -> Option<Vec<u16>> {
     if buf.first() != Some(&0x16) {
         return None;

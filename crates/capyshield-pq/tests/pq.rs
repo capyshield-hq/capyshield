@@ -74,7 +74,7 @@ fn probe_only() {
 fn fail_on_parsing() {
     assert_eq!(parse_fail_on("client,legacy").unwrap(), vec![Category::Client, Category::Legacy]);
     assert!(parse_fail_on("pq").is_err(), "pq is never a failure");
-    assert!(parse_fail_on("clinet").is_err());
+    assert!(parse_fail_on("clients").is_err(), "a typo is an error, not a silent pass");
 }
 
 fn event(host: &str, protocol: &'static str, tls: Option<TlsInfo>) -> capyshield_proxy::Event {
