@@ -6,7 +6,7 @@ set -euo pipefail
 
 version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
 # ponytail: hard-coded dependency order; update when a crate is added.
-crates=(capyshield-policy capyshield-reach capyshield-sync capyshield-scanner capyshield-vex capyshield-proxy capyshield)
+crates=(capyshield-policy capyshield-reach capyshield-sync capyshield-scanner capyshield-vex capyshield-proxy capyshield-pq capyshield)
 ua="capyshield-release (https://github.com/capyshield-hq/capyshield)"
 
 for crate in "${crates[@]}"; do
