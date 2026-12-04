@@ -205,6 +205,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "capyshield-pq"
+version = "0.2.2"
+dependencies = [
+ "capyshield-proxy",
+ "serde",
+]
+
+[[package]]
 name = "capyshield-proxy"
 version = "0.2.2"
 dependencies = [
