@@ -17,7 +17,7 @@ One static Rust binary. Runs locally. No account, no telemetry.
 [![npm](https://img.shields.io/npm/v/capyshield?logo=npm&color=cb3837)](https://www.npmjs.com/package/capyshield)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/capyshield-hq/capyshield/blob/main/LICENSE)
 
-[Install](#installation) · [Quickstart](#quickstart) · [Egress guard](#egress-guard) · [VEX & reachability](#vex--reachability) · [Configuration](#configuration) · [CI & agents](#integrations)
+[Install](#installation) · [Quickstart](#quickstart) · [Egress guard](#egress-guard) · [Post-quantum](#post-quantum-readiness) · [VEX & reachability](#vex--reachability) · [Configuration](#configuration) · [CI & agents](#integrations)
 
 <img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/demos/agent.gif" alt="Without CapyShield the agent sends the prod DB password (HTTP 200); with capyshield guard the same request is blocked (HTTP 403, exit code 2)" width="860">
 
@@ -39,7 +39,7 @@ CapyShield is a single static Rust binary with two jobs:
 - **Egress firewall.** An application-level, zero-trust egress firewall: it wraps any command (`npm install`, `pip install`, `cargo build`, a coding agent, an MCP server) and records every outbound connection. When you enforce a policy, it blocks credential and ENV-secret leaks and connections to hosts you haven't allowed.
 - **VEX & reachability.** It takes a Trivy, Grype or OSV-Scanner report and checks each finding against your lockfiles and production imports. It writes the result as standard **OpenVEX**, an open format for stating which CVEs actually affect your software, so scanners like Trivy and Grype can hide the rest. Your team, auditors and customers stop chasing CVEs your code never reaches.
 
-It also audits your GitHub Actions workflows (`capyshield actions`) for the CI weaknesses those leaks travel through: actions not pinned to a commit, tokens left on disk or granted `write-all`, and untrusted pull request text run as shell.
+It also audits your GitHub Actions workflows (`capyshield actions`) for the CI weaknesses those leaks travel through: actions not pinned to a commit, tokens left on disk or granted `write-all`, and untrusted pull request text run as shell. And it measures which TLS connections your builds and agents make are protected against "harvest now, decrypt later" (`capyshield pq`), with a CycloneDX CBOM as evidence.
 
 It runs entirely on your machine. There's no account, no API key, and no telemetry. Source code, git history and secret values never leave the host.
 
@@ -172,6 +172,7 @@ Run `capyshield <command> --help` for the full text. The wrapped command always 
 | `guard -- <cmd>` | Enforce `capyshield.yaml` (default `./capyshield.yaml`; without one, enforces the built-in secret, ENV and PII checks). Exits 2 on blocked egress. | `--config <file>` · `--mode audit\|enforce\|enforce_fail_open\|enforce_fail_closed` · `--fail-mode fail_open\|fail_closed` · `--tls sni\|mitm` · `--agent-id <id>` · `--report <events.json>` · `--sync` |
 | `vex --input <report.json>` | Triage a Trivy, Grype or OSV-Scanner report by reachability and write OpenVEX v0.2.0 (to stdout unless `--output`). | `--scanner trivy\|grype\|osv` (auto-detected) · `--repo <dir>` (default `.`) · `--output <file>` · `--summary <file.md>` · `--fail-on high,critical` · `--redact-paths` · `--sync` · `--dry-run` · `--config <file>` · `--author <name>` (default `capyshield`) |
 | `actions` | Audit `.github/workflows` offline for actions not pinned to a commit SHA, checkout credentials left on disk, missing or `write-all` token permissions, pull request code checked out by `pull_request_target`/`workflow_run`, and untrusted `${{ github.event.* }}` input interpolated into `run:` or `github-script`. | `--repo <dir>` (default `.`) · `--fail-on critical\|high\|medium` (exit `4` at or above it) · `--json` |
+| `pq -- <cmd>` or `pq <host[:port]>…` | Post-quantum readiness: run a command in audit mode (like `watch`) or probe hosts, and classify each TLS host as `pq`, `client`, `server`, `legacy`, `classical` or `unknown`. | `--config <file>` · `--tls sni\|mitm` · `--report <file.json>` · `--summary <file.md>` · `--cbom <file.json>` (CycloneDX 1.6) · `--fail-on client,server,legacy,classical,unknown` (exit `5`) · `--sync` |
 | `init` | Write `capyshield.yaml`, `.capyshield/vex-rules.yaml`, and a local root CA in `~/.capyshield/` (key mode `0600`). Existing files are kept. | `--force` overwrites `capyshield.yaml` · `--no-ca` skips the CA |
 | `presets` | List the built-in host presets for `egress.allow_presets`. | none |
 
@@ -179,7 +180,13 @@ CLI flags override the config file: `--mode`, `--fail-mode` and `--tls` win over
 
 ## Egress guard
 
-`watch` and `guard` start a local proxy on `127.0.0.1` and run your command with `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` (upper and lower case) pointing at it. Every connection is recorded with `timestamp`, `destination_host`, `port`, `protocol`, `bytes_sent`, `action` (`allowed` | `blocked` | `audited`) and `rule_id`. Add `--report events.json` to save the log.
+`watch` and `guard` start a local proxy on `127.0.0.1` and run your command with `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` (upper and lower case) pointing at it. Every connection is recorded with `timestamp`, `destination_host`, `port`, `protocol`, `bytes_sent`, `action` (`allowed` | `blocked` | `audited`), `rule_id` and `tls`. Add `--report events.json` to save the log. `tls` is read from the handshake without decrypting anything, and is `null` for plain HTTP:
+
+```json
+"tls": { "version": "1.3", "group": "X25519MLKEM768", "client_offered_pq": true, "cert_key": null, "pq": "pq" }
+```
+
+`pq` is `pq`, `classical`, `legacy` (TLS 1.2 or older) or `unknown`, and is shown in the table's `PQ` column. `cert_key` (e.g. `ECDSA P-256`) is filled in `mitm` mode only.
 
 <img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/demos/watch.gif" alt="capyshield watching npm install, then blocking an AWS secret exfiltration with exit code 2" width="760">
 
@@ -225,6 +232,37 @@ Clients that pin certificates go in `tls_bypass_hosts`, and fall back to SNI mod
 | `audit` | Logged, allowed | Allowed |
 | `enforce_fail_open` | Blocked | Allowed. If the proxy can't start, the command runs unguarded with a warning. |
 | `enforce_fail_closed` | Blocked | Blocked, e.g. non-TLS traffic inside a CONNECT tunnel or a certificate generation failure |
+
+## Post-quantum readiness
+
+A "harvest now, decrypt later" attacker records TLS traffic today to decrypt it once a quantum computer can break classical key exchange. TLS 1.3 with a hybrid key exchange such as X25519MLKEM768 (X25519 + ML-KEM-768, NIST FIPS 203) prevents that. `capyshield pq` tells you which connections already use one, and when one doesn't, whether your tooling or the server is the reason:
+
+<img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/demos/pq.gif" alt="capyshield pq classifying the TLS hosts npm ci reaches, then probing hosts and writing a CycloneDX CBOM" width="860">
+
+```console
+$ capyshield pq -- curl -s -o /dev/null https://www.google.com
+capyshield: 1 TLS host(s): 1 client
+host            port  tls  group   cert         pq      conns
+www.google.com  443   1.3  x25519  ECDSA P-256  client  1
+hint: client: the server supports post-quantum key exchange; update the TLS library your tools use
+```
+
+| Category | Meaning | Who acts |
+|---|---|---|
+| `pq` | The traffic used a post-quantum group | Nobody |
+| `client` | The traffic was classical, but the server negotiated post-quantum with the probe | You: update the TLS library your tool uses |
+| `server` | The probe offered post-quantum and the server still chose a classical group | The server operator |
+| `legacy` | TLS 1.2 or older: no post-quantum key exchange is possible | The server operator |
+| `classical` | Classical traffic, and the probe couldn't reach the host to tell whose side it is | Check the host |
+| `unknown` | Not TLS, or the handshake wasn't readable | |
+
+A host with several connections gets its most severe category. With `--tls mitm`, the proxy's own upstream handshake already shows the server's readiness, and the client's offered groups show yours.
+
+- **The probe.** For every TLS host seen (or given, as in `capyshield pq github.com pypi.org:443`), `pq` makes one TLS handshake with a post-quantum-preferring client, then closes the connection: no HTTP request, no application data. The **certificate is not validated while measuring**, so hosts behind a private CA can be measured too; the result is never used to trust a server. Probes connect directly (8 at a time, 5 s each), not through your proxy settings. `watch` and `guard` record the `tls` facts but never probe.
+- **CI gate.** `--fail-on client,legacy` exits `5` when a host is in one of those categories. Any other value is an error (exit `1`), so a typo can't make CI always pass. A failing wrapped command's exit code wins.
+- **Evidence.** `--cbom cbom.json` writes a CycloneDX 1.6 CBOM built from the traffic: TLS protocol versions, key-exchange algorithms (ML-KEM hybrids at NIST quantum security level 3, X25519 at 0), certificate keys, and one service per host with its dependencies, so an auditor sees which hosts still rely on classical algorithms. Set `SOURCE_DATE_EPOCH` for byte-for-byte reproducible output. `--summary pq.md` writes a Markdown table for a PR comment, `--report` the per-host results and the raw events.
+- **Certificates are still classical.** No public CA issues ML-DSA certificates yet, so certificate keys are reported as classical. Post-quantum here means the key exchange, which is what protects recorded traffic.
+- **Cloud.** `--sync` sends the per-host results (host, port, category, TLS version, group, certificate key, connection count) to CapyShield Cloud. Keeping the history is a Team plan feature.
 
 ## VEX & reachability
 
@@ -388,6 +426,7 @@ Complete examples are in [`examples/`](https://github.com/capyshield-hq/capyshie
 | `2` | Egress violation blocked (`secret_leak`, `disallowed_host`, `payload_limit`, `pii_detected`) |
 | `3` | `vex --fail-on` matched an `affected` finding at one of the listed severities |
 | `4` | `actions --fail-on` matched a workflow finding at or above the given severity |
+| `5` | `pq --fail-on` matched a host's post-quantum category (only when the wrapped command itself succeeded) |
 
 ## Environment variables
 
@@ -395,10 +434,10 @@ None are required. CapyShield runs fully offline by default.
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `CAPYSHIELD_TOKEN` (or `CAPYSHIELD_API_KEY`) | `vex --sync`, `guard --sync` | Authenticates to CapyShield Cloud. Sync is never attempted without `--sync`. `watch` and `guard` always remove both from the wrapped command's environment, so install scripts and agents never see the token. |
-| `CAPYSHIELD_API_URL` | `vex --sync`, `guard --sync` | Overrides the API endpoint (default `https://api.capyshield.com`). |
+| `CAPYSHIELD_TOKEN` (or `CAPYSHIELD_API_KEY`) | `vex --sync`, `guard --sync`, `pq --sync` | Authenticates to CapyShield Cloud. Sync is never attempted without `--sync`. `watch` and `guard` always remove both from the wrapped command's environment, so install scripts and agents never see the token. |
+| `CAPYSHIELD_API_URL` | `vex --sync`, `guard --sync`, `pq --sync` | Overrides the API endpoint (default `https://api.capyshield.com`). |
 | `CAPYSHIELD_LOG` | all commands | Log filter for diagnostics on stderr, e.g. `debug` or `capyshield_proxy=debug` (default `warn`). |
-| `SOURCE_DATE_EPOCH` | `vex` | Fixes the OpenVEX timestamp for byte-for-byte reproducible output. |
+| `SOURCE_DATE_EPOCH` | `vex`, `pq --cbom` | Fixes the OpenVEX and CBOM timestamps for byte-for-byte reproducible output. |
 | `SSL_CERT_FILE` | `guard`/`watch` with `mitm` | If set, used as the base trust bundle that the local CA is appended to for the wrapped process. |
 
 `watch` and `guard` also *set* variables for the wrapped process: `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` (and their lowercase forms) and `NO_PROXY`, plus the CA variables listed under [TLS modes](#tls-modes) in `mitm` mode.
@@ -407,8 +446,8 @@ None are required. CapyShield runs fully offline by default.
 
 - **Zero source-code exfiltration.** Import analysis runs locally and keeps only package names and file counts.
 - **Secrets stay in memory.** ENV values are fingerprinted in process memory. Logs, reports and terminal output contain only variable names and rule ids.
-- **No telemetry.** CapyShield makes no network calls of its own unless you run `vex --sync` or `guard --sync` with `CAPYSHIELD_TOKEN` set.
-- **Post-quantum transport.** TLS connections CapyShield opens itself (`--sync` to CapyShield Cloud, and upstream connections in `mitm` mode) offer and prefer the hybrid key exchange X25519MLKEM768, so traffic recorded today stays protected against a future quantum computer. `api.capyshield.com` supports it; servers that don't get classical X25519.
+- **No telemetry.** CapyShield makes no network calls of its own unless you run a command with `--sync` and `CAPYSHIELD_TOKEN` set, or `capyshield pq`, whose probe makes one TLS handshake to each host it reports.
+- **Post-quantum transport.** TLS connections CapyShield opens itself (`--sync` to CapyShield Cloud, and upstream connections in `mitm` mode) offer and prefer the hybrid key exchange X25519MLKEM768, so traffic recorded today stays protected against a future quantum computer. `api.capyshield.com` supports it; servers that don't get classical X25519. `capyshield pq` checks the same thing for the tools you run.
 - **Small, inspectable sync payloads.** They contain vulnerability ids, purls, VEX statuses and reachability facts, capped at 500 KB. `--redact-paths` replaces file paths and the project name with deterministic `sha256:` hashes. `--dry-run` prints the exact payload without sending it. `guard --sync` sends only blocked `host`, `port`, `rule_id` and `count`, never payloads or ENV values.
 
 ## Performance
@@ -467,6 +506,7 @@ crates/
 ├── capyshield-reach/     Lockfile & import reachability (Node.js, Python)
 ├── capyshield-vex/       Trivy/Grype/OSV ingestion, VEX rules, OpenVEX output
 ├── capyshield-policy/    capyshield.yaml schema, validation, host presets
+├── capyshield-pq/        Post-quantum categories, TLS probe, CycloneDX CBOM
 └── capyshield-sync/      Optional CapyShield Cloud client
 ```
 

@@ -34,10 +34,11 @@ CI also runs security scanners on every PR, on `main` and weekly: zizmor (workfl
 | `capyshield-proxy` | Forward proxy, SNI parsing, MITM CA, policy decisions, event log |
 | `capyshield-reach` | Manifest/lockfile parsing and import scanning for Node.js and Python |
 | `capyshield-vex` | Trivy/Grype/OSV-Scanner ingestion, triage, OpenVEX output |
+| `capyshield-pq` | Post-quantum categories, the TLS probe, table/Markdown/CycloneDX CBOM output |
 | `capyshield-sync` | Optional cloud client |
 | `capyshield` (`crates/capyshield-cli`) | CLI wiring, terminal output, exit codes, the `actions` workflow audit (`src/actions.rs`) |
 
-[docs/how-it-works.md](docs/how-it-works.md) has Mermaid diagrams of every decision path: the process wrapper, CONNECT/SNI/MITM, request inspection, the scanner pipeline, and VEX triage. If you change one of those flows, update its diagram in the same PR.
+[docs/how-it-works.md](docs/how-it-works.md) has Mermaid diagrams of every decision path: the process wrapper, CONNECT/SNI/MITM, request inspection, the scanner pipeline, post-quantum readiness, and VEX triage. If you change one of those flows, update its diagram in the same PR.
 
 ## Adding a secret pattern
 
@@ -62,6 +63,7 @@ cargo build --release
 vhs docs/demos/watch.tape
 vhs docs/demos/agent.tape   # AI-agent before/after demo
 vhs docs/demos/vex.tape     # VEX demo; uses the trimmed Trivy report in docs/demos/fixtures/
+vhs docs/demos/pq.tape      # post-quantum readiness demo
 ```
 
 - **What runs off-camera:** a hidden setup block puts `target/release` on `PATH`, uses a throwaway `HOME` (with a CA from `capyshield init`) and a fresh npm cache, and exports AWS's documented fake `EXAMPLE` key. No personal paths or real secrets appear.
