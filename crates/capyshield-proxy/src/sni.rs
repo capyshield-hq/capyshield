@@ -1,4 +1,5 @@
-//! Minimal TLS ClientHello parser: just enough to read the SNI without decrypting anything.
+//! Minimal TLS handshake parser: the ClientHello's SNI and offered groups, and the ServerHello's version and
+//! selected group. Nothing is decrypted.
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Hello {
@@ -30,6 +31,38 @@ pub fn parse(buf: &[u8]) -> Hello {
 }
 
 fn server_name(body: &[u8]) -> Option<Option<String>> {
+    let Some((_, data)) = extensions(client_extensions(body)?).find(|(ty, _)| *ty == 0) else {
+        return Some(None);
+    };
+    let mut d = Reader(data);
+    d.u16()?; // list length
+    if d.u8()? != 0 {
+        return Some(None);
+    }
+    let n = d.u16()? as usize;
+    Some(String::from_utf8(d.take(n)?.to_vec()).ok())
+}
+
+/// Groups listed in the ClientHello's supported_groups (type 10): empty when absent, None when unparseable.
+pub fn client_groups(buf: &[u8]) -> Option<Vec<u16>> {
+    if buf.first() != Some(&0x16) {
+        return None;
+    }
+    let len = u16::from_be_bytes([*buf.get(3)?, *buf.get(4)?]) as usize;
+    let hs = buf.get(5..5 + len)?;
+    if hs.first() != Some(&1) {
+        return None;
+    }
+    let Some((_, data)) = extensions(client_extensions(hs.get(4..)?)?).find(|(ty, _)| *ty == 10) else {
+        return Some(vec![]);
+    };
+    let mut r = Reader(data);
+    let n = r.u16()? as usize;
+    Some(r.take(n)?.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect())
+}
+
+/// The ClientHello body's extensions block (empty when it has none), or None when malformed.
+fn client_extensions(body: &[u8]) -> Option<&[u8]> {
     let mut r = Reader(body);
     r.take(2 + 32)?; // client_version, random
     let n = r.u8()? as usize;
@@ -39,24 +72,59 @@ fn server_name(body: &[u8]) -> Option<Option<String>> {
     let n = r.u8()? as usize;
     r.take(n)?; // compression_methods
     if r.0.is_empty() {
-        return Some(None);
+        return Some(&[]);
     }
     let n = r.u16()? as usize;
-    let mut ext = Reader(r.take(n)?);
-    while !ext.0.is_empty() {
-        let (ty, len) = (ext.u16()?, ext.u16()? as usize);
-        let data = ext.take(len)?;
-        if ty == 0 {
-            let mut d = Reader(data);
-            d.u16()?; // list length
-            if d.u8()? != 0 {
-                return Some(None);
-            }
-            let n = d.u16()? as usize;
-            return Some(String::from_utf8(d.take(n)?.to_vec()).ok());
-        }
-    }
-    Some(None)
+    r.take(n)
+}
+
+/// (type, data) for each extension in a block; stops at the first malformed entry.
+fn extensions(block: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
+    let mut r = Reader(block);
+    std::iter::from_fn(move || {
+        let (ty, len) = (r.u16()?, r.u16()? as usize);
+        Some((ty, r.take(len)?))
+    })
+}
+
+/// TLS Supported Groups we name (IANA registry, checked 2026-12-04); the flag marks post-quantum ones.
+const GROUPS: &[(u16, &str, bool)] = &[
+    (0x0017, "secp256r1", false),
+    (0x0018, "secp384r1", false),
+    (0x0019, "secp521r1", false),
+    (0x001D, "x25519", false),
+    (0x001E, "x448", false),
+    (0x0100, "ffdhe2048", false),
+    (0x0101, "ffdhe3072", false),
+    (0x0200, "MLKEM512", true),
+    (0x0201, "MLKEM768", true),
+    (0x0202, "MLKEM1024", true),
+    (0x11EB, "SecP256r1MLKEM768", true),
+    (0x11EC, "X25519MLKEM768", true),
+    (0x11ED, "SecP384r1MLKEM1024", true),
+    (0x6399, "X25519Kyber768Draft00", true),
+];
+
+/// Registry name of a group, or `0x....` when we don't know it.
+pub fn group_name(g: u16) -> String {
+    GROUPS
+        .iter()
+        .find(|x| x.0 == g)
+        .map_or_else(|| format!("{g:#06x}"), |x| x.1.to_string())
+}
+
+pub fn is_pq(g: u16) -> bool {
+    GROUPS.iter().any(|x| x.0 == g && x.2)
+}
+
+/// `is_pq` by the name `group_name` returns.
+pub fn is_pq_name(name: &str) -> bool {
+    GROUPS.iter().any(|x| x.1 == name && x.2)
+}
+
+/// Pre-standard Kyber draft: still post-quantum, but obsolete.
+pub fn is_draft(g: u16) -> bool {
+    g == 0x6399
 }
 
 struct Reader<'a>(&'a [u8]);

@@ -113,6 +113,7 @@ fn parses_real_client_hello() {
     let mut hello = vec![];
     conn.write_tls(&mut hello).unwrap();
     assert_eq!(sni::parse(&hello), sni::Hello::Sni(Some("example.com".into())));
+    assert_eq!(sni::client_groups(&hello).unwrap()[0], 0x11EC, "rustls offers X25519MLKEM768 first");
     assert_eq!(sni::parse(&hello[..3]), sni::Hello::NeedMore);
     assert_eq!(sni::parse(b"GET / HTTP/1.1\r\n"), sni::Hello::NotTls);
 }
