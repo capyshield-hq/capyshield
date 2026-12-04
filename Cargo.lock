@@ -209,8 +209,11 @@ name = "capyshield-pq"
 version = "0.2.2"
 dependencies = [
  "capyshield-proxy",
+ "hex",
  "rustls",
  "serde",
+ "serde_json",
+ "sha2",
  "tokio",
  "tokio-rustls",
 ]

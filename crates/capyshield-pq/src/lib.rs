@@ -1,6 +1,9 @@
 //! Post-quantum readiness: classify hosts from observed TLS facts plus an active probe, gate CI, render outputs.
 
+mod cbom;
+
 use capyshield_proxy::{Event, TlsInfo, sni};
+pub use cbom::cbom;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
@@ -212,6 +215,96 @@ pub async fn probe_all(targets: Vec<(String, u16)>) -> HashMap<(String, u16), Pr
         });
     }
     set.join_all().await.into_iter().collect()
+}
+
+/// Display order for counts and hints: best first, unknown last.
+const ORDER: [Category; 6] = [
+    Category::Pq,
+    Category::Client,
+    Category::Classical,
+    Category::Server,
+    Category::Legacy,
+    Category::Unknown,
+];
+
+fn counts(results: &[HostResult]) -> String {
+    let mut out = format!("{} TLS host(s)", results.len());
+    let parts: Vec<String> = ORDER
+        .iter()
+        .map(|c| (c, results.iter().filter(|r| r.category == *c).count()))
+        .filter(|(_, n)| *n > 0)
+        .map(|(c, n)| format!("{n} {}", c.as_str()))
+        .collect();
+    if !parts.is_empty() {
+        out += &format!(": {}", parts.join(", "));
+    }
+    out
+}
+
+fn cells(r: &HostResult) -> [String; 7] {
+    let dash = |v: &Option<String>| v.clone().unwrap_or_else(|| "-".into());
+    [
+        r.host.clone(),
+        r.port.to_string(),
+        dash(&r.tls_version),
+        dash(&r.group),
+        dash(&r.cert_key),
+        r.category.as_str().into(),
+        r.connections.to_string(),
+    ]
+}
+
+/// Terminal table: a counts line, then one aligned row per host.
+pub fn table(results: &[HostResult]) -> String {
+    let mut out = format!("capyshield: {}\n", counts(results));
+    if results.is_empty() {
+        return out;
+    }
+    let head = ["host", "port", "tls", "group", "cert", "pq", "conns"].map(String::from);
+    let rows: Vec<[String; 7]> = std::iter::once(head).chain(results.iter().map(cells)).collect();
+    let width = |i: usize| rows.iter().map(|r| r[i].len()).max().unwrap_or(0);
+    let widths: Vec<usize> = (0..7).map(width).collect();
+    for r in &rows {
+        let line: Vec<String> = r.iter().zip(&widths).map(|(c, w)| format!("{c:<w$}")).collect();
+        out += line.join("  ").trim_end();
+        out.push('\n');
+    }
+    out
+}
+
+/// One line per category present (pq needs none).
+pub fn hints(results: &[HostResult]) -> Vec<String> {
+    ORDER
+        .iter()
+        .filter(|c| results.iter().any(|r| r.category == **c))
+        .filter_map(|c| {
+            let hint = match c {
+                Category::Pq => return None,
+                Category::Client => "the server supports post-quantum key exchange; update the TLS library your tools use",
+                Category::Server => "the server doesn't offer post-quantum key exchange yet; nothing to change on your side",
+                Category::Legacy => "TLS 1.2 or older: no post-quantum key exchange is possible; ask the operator to enable TLS 1.3",
+                Category::Classical => "classical key exchange; the probe couldn't reach the host to tell whose side it is",
+                Category::Unknown => "the handshake wasn't readable (not TLS, or split across records)",
+            };
+            Some(format!("{}: {hint}", c.as_str()))
+        })
+        .collect()
+}
+
+/// Markdown for a PR comment: counts, the table, hints.
+pub fn markdown(results: &[HostResult]) -> String {
+    let mut md = format!("### Post-quantum readiness\n\n{}\n\n", counts(results));
+    if !results.is_empty() {
+        md += "| Host | Port | TLS | Group | Certificate | PQ | Connections |\n|---|---|---|---|---|---|---|\n";
+        for r in results {
+            md += &format!("| {} |\n", cells(r).join(" | "));
+        }
+        md.push('\n');
+    }
+    for h in hints(results) {
+        md += &format!("- {h}\n");
+    }
+    md
 }
 
 /// `--fail-on` categories; anything else is an error so a typo can't make CI always pass.
