@@ -38,6 +38,19 @@ pub fn policy_from_events(events: &[Event]) -> String {
     out
 }
 
+/// `pq` target: `host`, `host:port` or `[v6]:port`; the port defaults to 443.
+pub fn parse_target(t: &str) -> Result<(String, u16), String> {
+    let (host, port) = match t.rsplit_once(':') {
+        Some((h, p)) if !h.contains(':') || h.ends_with(']') => (h, p.parse().map_err(|_| format!("{t:?}: bad port"))?),
+        _ => (t, 443),
+    };
+    let host = host.trim_matches(['[', ']']);
+    if host.is_empty() {
+        return Err(format!("{t:?}: expected host or host:port"));
+    }
+    Ok((host.to_string(), port))
+}
+
 /// Blocked connections grouped by (host, port, rule): metadata only, never payloads or ENV values.
 pub fn blocked_report(events: &[Event]) -> Vec<serde_json::Value> {
     let mut rows: BTreeMap<(&str, u16, &str), usize> = BTreeMap::new();

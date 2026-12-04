@@ -1,4 +1,4 @@
-use capyshield::{blocked_report, policy_from_events};
+use capyshield::{blocked_report, parse_target, policy_from_events};
 use capyshield_policy::{Config, Mode};
 use capyshield_proxy::{Action, Event};
 use serde_json::json;
@@ -13,6 +13,7 @@ fn event(host: &str, action: Action, rule: Option<&str>) -> Event {
         action,
         rule_id: rule.map(String::from),
         agent_id: None,
+        tls: None,
     }
 }
 
@@ -52,4 +53,15 @@ fn emitted_policy_allows_seen_hosts_and_parses() {
     assert_eq!(cfg.mode, Mode::Enforce);
     assert_eq!(cfg.egress.allow_hosts, ["gitlab.com", "internal.example.com", "registry.npmjs.org"]);
     assert!(Config::parse(&policy_from_events(&[])).unwrap().egress.allow_hosts.is_empty());
+}
+
+#[test]
+fn pq_targets_default_to_port_443() {
+    let t = |s: &str| parse_target(s).unwrap();
+    assert_eq!(t("example.com"), ("example.com".into(), 443));
+    assert_eq!(t("example.com:8443"), ("example.com".into(), 8443));
+    assert_eq!(t("[::1]:8443"), ("::1".into(), 8443));
+    assert_eq!(t("::1"), ("::1".into(), 443));
+    assert!(parse_target("example.com:https").is_err());
+    assert!(parse_target("").is_err());
 }

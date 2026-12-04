@@ -1,4 +1,4 @@
-use capyshield::{blocked_report, policy_from_events};
+use capyshield::{blocked_report, parse_target, policy_from_events};
 use capyshield_policy::{Config, FailMode, Mode, TlsInspection};
 use capyshield_proxy::{Action, Ca, Event, Guard};
 use capyshield_scanner::Scanner;
@@ -13,6 +13,7 @@ const EXIT_ERROR: u8 = 1;
 const EXIT_EGRESS_VIOLATION: u8 = 2;
 const EXIT_VULNERABLE: u8 = 3;
 const EXIT_ACTIONS_FINDING: u8 = 4;
+const EXIT_PQ: u8 = 5;
 
 const VEX_RULES_TEMPLATE: &str = r#"# Local VEX triage decisions, committed with your repo. They take precedence over reachability analysis.
 rules: []
@@ -129,6 +130,35 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Post-quantum readiness: run a command (or probe hosts) and report which TLS connections use post-quantum key
+    /// exchange (exit 5 with --fail-on)
+    Pq {
+        /// Optional capyshield.yaml (mode is always forced to audit)
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// TLS handling for the wrapped command: sni (no decryption) or mitm
+        #[arg(long)]
+        tls: Option<String>,
+        /// Write per-host results and all connection events as JSON
+        #[arg(long)]
+        report: Option<PathBuf>,
+        /// Also write a Markdown summary
+        #[arg(long)]
+        summary: Option<PathBuf>,
+        /// Write a CycloneDX 1.6 CBOM (cryptography bill of materials)
+        #[arg(long)]
+        cbom: Option<PathBuf>,
+        /// Exit 5 when a host is in one of these categories, e.g. client,legacy (client, server, legacy, classical, unknown)
+        #[arg(long)]
+        fail_on: Option<String>,
+        /// Send per-host results to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
+        #[arg(long)]
+        sync: bool,
+        /// Hosts to probe instead of running a command: host or host:port (default port 443)
+        targets: Vec<String>,
+        #[arg(last = true)]
+        command: Vec<String>,
+    },
     /// Write a capyshield.yaml template, .capyshield/vex-rules.yaml and a local root CA (~/.capyshield)
     Init {
         /// Overwrite an existing capyshield.yaml
@@ -199,6 +229,17 @@ async fn main() -> ExitCode {
             .await
         }
         Cmd::Actions { repo, fail_on, json } => actions(repo, fail_on, json),
+        Cmd::Pq {
+            config,
+            tls,
+            report,
+            summary,
+            cbom,
+            fail_on,
+            sync,
+            targets,
+            command,
+        } => pq(config, tls, report, summary, cbom, fail_on, sync, targets, command).await,
         Cmd::Init { force, no_ca } => init(force, no_ca),
     };
     match result {
@@ -303,6 +344,18 @@ fn project_slug(dir: &Path) -> String {
         .collect()
 }
 
+/// Cloud project identity, shared by `vex --sync` and `pq --sync`: the slug, or its hash when paths are redacted.
+fn project_id(dir: &Path, redact: bool) -> String {
+    if !redact {
+        return project_slug(dir);
+    }
+    let name = std::fs::canonicalize(dir)
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "repo".into());
+    capyshield_vex::redact(&name)
+}
+
 /// RFC 3339 UTC now, or SOURCE_DATE_EPOCH for reproducible output.
 fn now_rfc3339() -> String {
     std::env::var("SOURCE_DATE_EPOCH")
@@ -358,6 +411,46 @@ async fn run_guarded(
     cloud: Option<(capyshield_sync::Client, String)>,
     command: Vec<String>,
 ) -> Result<u8, String> {
+    let mitm = cfg.egress.tls_inspection == TlsInspection::Mitm;
+    let (events, status) = run_proxied(cfg, agent_id, &command).await?;
+    print_events(&events, mitm);
+    if let Some((client, project)) = cloud {
+        let blocked = blocked_report(&events);
+        let n: usize = blocked.iter().map(|r| r["count"].as_u64().unwrap_or(0) as usize).sum();
+        let payload = json!({
+            "project": project, "generated_at": now_rfc3339(),
+            "cli_version": env!("CARGO_PKG_VERSION"), "blocked": blocked,
+        });
+        match client.push_egress_report(&payload).await {
+            Ok(_) => eprintln!("capyshield: synced {n} blocked connection(s) to CapyShield Cloud"),
+            Err(e) => eprintln!("capyshield: could not report blocked hosts to CapyShield Cloud ({e})"),
+        }
+    }
+    if let Some(path) = report {
+        let body = serde_json::to_string_pretty(&json!({ "events": events })).unwrap();
+        std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    if let Some(path) = emit_policy {
+        std::fs::write(&path, policy_from_events(&events)).map_err(|e| format!("{}: {e}", path.display()))?;
+        eprintln!(
+            "{} wrote {} (review it, then: capyshield guard --config {} -- ...)",
+            "capyshield:".cyan().bold(),
+            path.display(),
+            path.display()
+        );
+    }
+    if events.iter().any(|e| e.action == Action::Blocked) {
+        return Ok(EXIT_EGRESS_VIOLATION);
+    }
+    Ok(exit_code(status))
+}
+
+fn exit_code(status: std::process::ExitStatus) -> u8 {
+    status.code().map_or(EXIT_ERROR, |c| c.clamp(0, 255) as u8)
+}
+
+/// Starts the proxy, runs `command` through it, and returns every connection event plus the command's exit status.
+async fn run_proxied(cfg: Config, agent_id: Option<String>, command: &[String]) -> Result<(Vec<Event>, std::process::ExitStatus), String> {
     let scanner = Scanner::new(&cfg.egress.scan, std::env::vars());
     let mitm = cfg.egress.tls_inspection == TlsInspection::Mitm;
     let ca = if mitm { Some(load_or_ephemeral_ca()?) } else { None };
@@ -424,38 +517,7 @@ async fn run_guarded(
     });
     let status = cmd.status().await.map_err(|e| format!("{}: {e}", command[0]))?;
     let _ = std::fs::remove_dir_all(&tmp);
-
-    let events = guard.events();
-    print_events(&events, mitm);
-    if let Some((client, project)) = cloud {
-        let blocked = blocked_report(&events);
-        let n: usize = blocked.iter().map(|r| r["count"].as_u64().unwrap_or(0) as usize).sum();
-        let payload = json!({
-            "project": project, "generated_at": now_rfc3339(),
-            "cli_version": env!("CARGO_PKG_VERSION"), "blocked": blocked,
-        });
-        match client.push_egress_report(&payload).await {
-            Ok(_) => eprintln!("capyshield: synced {n} blocked connection(s) to CapyShield Cloud"),
-            Err(e) => eprintln!("capyshield: could not report blocked hosts to CapyShield Cloud ({e})"),
-        }
-    }
-    if let Some(path) = report {
-        let body = serde_json::to_string_pretty(&json!({ "events": events })).unwrap();
-        std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
-    }
-    if let Some(path) = emit_policy {
-        std::fs::write(&path, policy_from_events(&events)).map_err(|e| format!("{}: {e}", path.display()))?;
-        eprintln!(
-            "{} wrote {} (review it, then: capyshield guard --config {} -- ...)",
-            "capyshield:".cyan().bold(),
-            path.display(),
-            path.display()
-        );
-    }
-    if events.iter().any(|e| e.action == Action::Blocked) {
-        return Ok(EXIT_EGRESS_VIOLATION);
-    }
-    Ok(status.code().map_or(EXIT_ERROR, |c| c.clamp(0, 255) as u8))
+    Ok((guard.events(), status))
 }
 
 fn human_bytes(n: u64) -> String {
@@ -466,8 +528,8 @@ fn human_bytes(n: u64) -> String {
     }
 }
 
-/// (host, port, protocol, action, rule) -> (connections, bytes sent)
-type EventRows<'a> = BTreeMap<(String, u16, &'a str, &'a str, String), (usize, u64)>;
+/// (host, port, protocol, pq, action, rule) -> (connections, bytes sent)
+type EventRows<'a> = BTreeMap<(String, u16, &'a str, &'a str, &'a str, String), (usize, u64)>;
 
 fn print_events(events: &[Event], mitm: bool) {
     let mut rows = EventRows::new();
@@ -482,6 +544,7 @@ fn print_events(events: &[Event], mitm: bool) {
                 e.destination_host.clone(),
                 e.port,
                 e.protocol,
+                e.tls.as_ref().map_or("-", |t| t.pq),
                 action,
                 e.rule_id.clone().unwrap_or_default(),
             ))
@@ -498,19 +561,19 @@ fn print_events(events: &[Event], mitm: bool) {
     eprintln!(
         "{}",
         format!(
-            "{:<8} {:<w$} {:<10} {:>5} {:>10}  RULE",
-            "ACTION", "DESTINATION", "PROTOCOL", "CONNS", "SENT"
+            "{:<8} {:<w$} {:<10} {:<9} {:>5} {:>10}  RULE",
+            "ACTION", "DESTINATION", "PROTOCOL", "PQ", "CONNS", "SENT"
         )
         .bold()
     );
-    for ((host, port, proto, action, rule), (count, bytes)) in &rows {
+    for ((host, port, proto, pq, action, rule), (count, bytes)) in &rows {
         let a = match *action {
             "blocked" => action.red().bold(),
             "audited" => action.yellow().bold(),
             _ => action.green(),
         };
         eprintln!(
-            "{a:<8} {:<w$} {proto:<10} {count:>5} {:>10}  {rule}",
+            "{a:<8} {:<w$} {proto:<10} {pq:<9} {count:>5} {:>10}  {rule}",
             format!("{host}:{port}"),
             human_bytes(*bytes)
         );
@@ -544,6 +607,139 @@ fn print_events(events: &[Event], mitm: bool) {
 }
 
 #[allow(clippy::too_many_arguments)]
+async fn pq(
+    config: Option<PathBuf>,
+    tls: Option<String>,
+    report: Option<PathBuf>,
+    summary: Option<PathBuf>,
+    cbom: Option<PathBuf>,
+    fail_on: Option<String>,
+    sync: bool,
+    targets: Vec<String>,
+    command: Vec<String>,
+) -> Result<u8, String> {
+    let fail_on = match fail_on {
+        Some(s) => capyshield_pq::parse_fail_on(&s)?,
+        None => vec![],
+    };
+    if command.is_empty() == targets.is_empty() {
+        return Err("pq needs a command after -- or host[:port] targets to probe, not both".into());
+    }
+    let targets = targets.iter().map(|t| parse_target(t)).collect::<Result<Vec<_>, _>>()?;
+    let mut cfg = load_config(config, Path::new("."))?.unwrap_or_default();
+    let cloud = if sync {
+        let client = capyshield_sync::Client::from_env().ok_or("--sync needs CAPYSHIELD_TOKEN (or CAPYSHIELD_API_KEY)")?;
+        Some((client, project_id(Path::new("."), cfg.vex.redact_paths)))
+    } else {
+        None
+    };
+    let (events, code) = if command.is_empty() {
+        (vec![], 0)
+    } else {
+        cfg.mode = Mode::Audit;
+        cfg.fail_mode = FailMode::FailOpen;
+        parse_tls(tls, &mut cfg)?;
+        let (events, status) = run_proxied(cfg, None, &command).await?;
+        (events, exit_code(status))
+    };
+
+    let mut hosts = capyshield_pq::hosts_from_events(&events);
+    for (h, p) in targets {
+        if !hosts.iter().any(|x| x.0 == h && x.1 == p) {
+            hosts.push((h, p, vec![]));
+        }
+    }
+    if !hosts.is_empty() {
+        eprintln!(
+            "{} probing {} host(s): one TLS handshake each, certificate not validated, no data sent",
+            "capyshield:".cyan().bold(),
+            hosts.len()
+        );
+    }
+    let probes = capyshield_pq::probe_all(hosts.iter().map(|(h, p, _)| (h.clone(), *p)).collect()).await;
+    let mut results: Vec<capyshield_pq::HostResult> = hosts
+        .into_iter()
+        .map(|(h, p, conns)| {
+            let probe = probes.get(&(h.clone(), p));
+            capyshield_pq::summarize(h, p, &conns, probe)
+        })
+        .collect();
+    results.sort_by(|a, b| (a.category, &a.host, a.port).cmp(&(b.category, &b.host, b.port)));
+    print_pq(&results);
+
+    let write = |p: &Path, body: String| std::fs::write(p, body).map_err(|e| format!("{}: {e}", p.display()));
+    if let Some(p) = &report {
+        write(
+            p,
+            serde_json::to_string_pretty(&json!({ "hosts": results, "events": events })).unwrap(),
+        )?;
+    }
+    if let Some(p) = &summary {
+        write(p, capyshield_pq::markdown(&results))?;
+    }
+    if let Some(p) = &cbom {
+        write(
+            p,
+            serde_json::to_string_pretty(&capyshield_pq::cbom(&results, &now_rfc3339())).unwrap(),
+        )?;
+        eprintln!("{} wrote {}", "capyshield:".cyan().bold(), p.display());
+    }
+    if let Some((client, project)) = cloud {
+        // ponytail: the API takes up to 500 hosts; results are sorted most severe first, so the tail is what's cut.
+        let hosts: Vec<_> = results
+            .iter()
+            .take(500)
+            .map(|r| {
+                json!({
+                    "host": r.host, "port": r.port, "category": r.category, "tls_version": r.tls_version,
+                    "group": r.group, "cert_key": r.cert_key, "connections": r.connections,
+                })
+            })
+            .collect();
+        let payload = json!({
+            "project": project, "generated_at": now_rfc3339(),
+            "cli_version": env!("CARGO_PKG_VERSION"), "hosts": hosts,
+        });
+        match client.push_pq_report(&payload).await {
+            Ok(r) if r["dropped"] == true => {
+                eprintln!("capyshield: post-quantum history is a Team feature; results were not stored")
+            }
+            Ok(_) => eprintln!("capyshield: synced {} host(s) to CapyShield Cloud", hosts.len()),
+            Err(e) => eprintln!("capyshield: could not sync post-quantum results to CapyShield Cloud ({e})"),
+        }
+    }
+
+    if code != 0 {
+        return Ok(code);
+    }
+    let bad = results.iter().filter(|r| fail_on.contains(&r.category)).count();
+    if bad > 0 {
+        let names: Vec<&str> = fail_on.iter().map(|c| c.as_str()).collect();
+        eprintln!("{} {bad} host(s) in {}", "capyshield: FAIL".red().bold(), names.join(","));
+        return Ok(EXIT_PQ);
+    }
+    Ok(0)
+}
+
+fn print_pq(results: &[capyshield_pq::HostResult]) {
+    let table = capyshield_pq::table(results);
+    let mut lines = table.lines();
+    eprintln!();
+    if let Some(counts) = lines.next() {
+        eprintln!("{} {}", "capyshield:".cyan().bold(), counts.trim_start_matches("capyshield: "));
+    }
+    if let Some(head) = lines.next() {
+        eprintln!("{}", head.bold());
+    }
+    for l in lines {
+        eprintln!("{l}");
+    }
+    for h in capyshield_pq::hints(results) {
+        eprintln!("{} {h}", "hint:".dimmed());
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn vex(
     scanner: Option<String>,
     input: PathBuf,
@@ -567,15 +763,7 @@ async fn vex(
         Err(_) => vec![],
     };
     let redact = redact_paths || cfg.vex.redact_paths;
-    let name = std::fs::canonicalize(&repo)
-        .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "repo".into());
-    let project = if redact {
-        capyshield_vex::redact(&name)
-    } else {
-        project_slug(&repo)
-    };
+    let project = project_id(&repo, redact);
 
     let client = if sync && !dry_run {
         Some(capyshield_sync::Client::from_env().ok_or("--sync needs CAPYSHIELD_TOKEN (or CAPYSHIELD_API_KEY); use --dry-run to preview")?)

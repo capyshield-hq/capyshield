@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio_rustls::{TlsAcceptor, TlsConnector};
+use tokio_rustls::{LazyConfigAcceptor, TlsConnector};
 
 type Body = BoxBody<Bytes, hyper::Error>;
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -82,6 +82,83 @@ pub struct Event {
     pub rule_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
+    /// TLS facts read from the handshake; `null` for plain HTTP and non-TLS tunnels.
+    pub tls: Option<TlsInfo>,
+}
+
+/// TLS facts for one connection, read from the handshake without decrypting anything.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct TlsInfo {
+    /// "1.3", "1.2", "1.1" or "1.0"; None when the ServerHello wasn't readable.
+    pub version: Option<&'static str>,
+    /// Selected key-exchange group, e.g. "X25519MLKEM768".
+    pub group: Option<String>,
+    /// The client offered at least one post-quantum group.
+    pub client_offered_pq: bool,
+    /// Server certificate key, e.g. "ECDSA P-256" (MITM mode only).
+    pub cert_key: Option<String>,
+    /// "pq" | "classical" | "legacy" | "unknown"
+    pub pq: &'static str,
+}
+
+impl TlsInfo {
+    pub fn new(version: Option<&'static str>, group: Option<u16>, client_offered_pq: bool) -> TlsInfo {
+        let pq = match (version, group) {
+            (Some("1.3"), Some(g)) if sni::is_pq(g) => "pq",
+            (Some("1.3"), Some(_)) => "classical",
+            (Some("1.3"), None) => "unknown", // PSK-only resumption: no key exchange to judge
+            (Some(_), _) => "legacy",
+            _ => "unknown",
+        };
+        TlsInfo {
+            version,
+            group: group.map(sni::group_name),
+            client_offered_pq,
+            cert_key: None,
+            pq,
+        }
+    }
+
+    /// Facts from a finished handshake we took part in (the MITM upstream leg, or a probe).
+    pub fn from_conn(conn: &rustls::CommonState, client_offered_pq: bool) -> TlsInfo {
+        let version = match conn.protocol_version() {
+            Some(rustls::ProtocolVersion::TLSv1_3) => Some("1.3"),
+            Some(rustls::ProtocolVersion::TLSv1_2) => Some("1.2"),
+            _ => None,
+        };
+        let group = conn.negotiated_key_exchange_group().map(|g| u16::from(g.name()));
+        let mut info = TlsInfo::new(version, if version == Some("1.3") { group } else { None }, client_offered_pq);
+        info.cert_key = conn.peer_certificates().and_then(|c| c.first()).and_then(|c| cert_key(c));
+        info
+    }
+}
+
+/// A certificate's public key as "ECDSA P-256", "RSA 2048", "Ed25519", "ML-DSA-65", else its algorithm OID.
+pub fn cert_key(der: &[u8]) -> Option<String> {
+    let (_, cert) = x509_parser::parse_x509_certificate(der).ok()?;
+    let spki = cert.public_key();
+    let curve = || {
+        spki.algorithm
+            .parameters
+            .as_ref()
+            .and_then(|p| p.as_oid().ok())
+            .map(|o| o.to_id_string())
+    };
+    Some(match spki.algorithm.algorithm.to_id_string().as_str() {
+        "1.2.840.10045.2.1" => match curve().as_deref() {
+            Some("1.2.840.10045.3.1.7") => "ECDSA P-256".into(),
+            Some("1.3.132.0.34") => "ECDSA P-384".into(),
+            Some("1.3.132.0.35") => "ECDSA P-521".into(),
+            other => format!("ECDSA {}", other.unwrap_or("?")),
+        },
+        "1.2.840.113549.1.1.1" => format!("RSA {}", spki.parsed().map_or(0, |k| k.key_size())),
+        "1.3.101.112" => "Ed25519".into(),
+        "1.3.101.113" => "Ed448".into(),
+        "2.16.840.1.101.3.4.3.17" => "ML-DSA-44".into(),
+        "2.16.840.1.101.3.4.3.18" => "ML-DSA-65".into(),
+        "2.16.840.1.101.3.4.3.19" => "ML-DSA-87".into(),
+        oid => oid.to_string(),
+    })
 }
 
 pub struct Guard {
@@ -154,7 +231,7 @@ impl Guard {
             return text(StatusCode::BAD_REQUEST, "capyshield: proxy requests need an absolute URI\n");
         };
         let port = req.uri().port_u16().unwrap_or(80);
-        self.forward(req, host, port, false).await
+        self.forward(req, host, port, None).await
     }
 
     fn connect(self: Arc<Self>, req: Request<Incoming>) -> Response<Body> {
@@ -231,10 +308,22 @@ impl Guard {
         // Recorded at open (keep-alive tunnels often outlive the wrapped command); bytes update live.
         let action = self.decide(&violation);
         let idx = self.record(&host, port, protocol, 0, action, violation.clone(), agent);
-        let over = pump(client, upstream, &hello, limit, enforce, |sent| {
-            self.update(idx, |e| e.bytes_sent = sent)
-        })
-        .await;
+        let tls = protocol == "https-sni";
+        let offered_pq = sni::client_groups(&hello).is_some_and(|g| g.iter().any(|x| sni::is_pq(*x)));
+        if tls {
+            self.update(idx, |e| e.tls = Some(TlsInfo::new(None, None, offered_pq)));
+        }
+        // The ServerHello is read as it passes through; bytes are forwarded unchanged and never held back.
+        let on_server = |seen: &[u8]| match sni::parse_server_hello(seen) {
+            sni::ServerHello::NeedMore => false,
+            sni::ServerHello::Unknown => true,
+            sni::ServerHello::Hello { version, group } => {
+                self.update(idx, |e| e.tls = Some(TlsInfo::new(Some(version), group, offered_pq)));
+                true
+            }
+        };
+        let progress = |sent| self.update(idx, |e| e.bytes_sent = sent);
+        let over = pump(client, upstream, &hello, limit, enforce, progress, tls.then_some(on_server)).await;
         if over && violation.is_none() {
             self.update(idx, |e| {
                 e.action = self.decide(&Some(String::new()));
@@ -269,7 +358,17 @@ impl Guard {
                 return;
             }
         };
-        let tls = match TlsAcceptor::from(server_cfg).accept(client).await {
+        // Lazy accept: the ClientHello's offered groups are the client's post-quantum readiness.
+        let mut offered_pq = false;
+        let handshake = async {
+            let start = LazyConfigAcceptor::new(rustls::server::Acceptor::default(), client).await?;
+            offered_pq = start
+                .client_hello()
+                .named_groups()
+                .is_some_and(|g| g.iter().any(|x| sni::is_pq(u16::from(*x))));
+            start.into_stream(server_cfg).await
+        };
+        let tls = match handshake.await {
             Ok(t) => t,
             Err(e) => {
                 eprintln!(
@@ -280,7 +379,7 @@ impl Guard {
         };
         let svc = service_fn(move |req| {
             let (g, host) = (self.clone(), host.clone());
-            async move { Ok::<_, Infallible>(g.forward(req, host, port, true).await) }
+            async move { Ok::<_, Infallible>(g.forward(req, host, port, Some(offered_pq)).await) }
         });
         if let Err(e) = hyper::server::conn::http1::Builder::new()
             .serve_connection(TokioIo::new(tls), svc)
@@ -291,7 +390,9 @@ impl Guard {
     }
 
     /// Inspect a full HTTP request (plain or decrypted), then forward it upstream.
-    async fn forward(self: Arc<Self>, req: Request<Incoming>, host: String, port: u16, tls: bool) -> Response<Body> {
+    /// `client_pq` is Some(the client offered post-quantum groups) for requests decrypted in MITM mode.
+    async fn forward(self: Arc<Self>, req: Request<Incoming>, host: String, port: u16, client_pq: Option<bool>) -> Response<Body> {
+        let tls = client_pq.is_some();
         let protocol = if tls { "https-mitm" } else { "http" };
         let (mut parts, body) = req.into_parts();
         let agent = self.agent(&parts.headers);
@@ -313,9 +414,13 @@ impl Guard {
         let path = parts.uri.path_and_query().map_or("/", |p| p.as_str()).to_string();
         violation = violation.or_else(|| self.request_violation(&host, agent.as_deref(), &path, &parts.headers, &body));
         let action = self.decide(&violation);
-        self.record(&host, port, protocol, body.len() as u64, action, violation, agent);
+        let idx = self.record(&host, port, protocol, body.len() as u64, action, violation, agent);
         if action == Action::Blocked {
             return text(StatusCode::FORBIDDEN, "capyshield: request blocked by policy\n");
+        }
+        // Until the upstream handshake finishes, only the client's side is known.
+        if let Some(offered) = client_pq {
+            self.update(idx, |e| e.tls = Some(TlsInfo::new(None, None, offered)));
         }
 
         parts.uri = path.parse().expect("path_and_query is a valid origin-form URI");
@@ -336,19 +441,33 @@ impl Guard {
                 .headers
                 .insert(HOST, HeaderValue::from_str(&value).unwrap_or(HeaderValue::from_static("localhost")));
         }
-        match self.send(Request::from_parts(parts, Full::new(body)), &host, port, tls).await {
+        // The upstream leg is our own rustls client (always offers post-quantum), so it shows the server's readiness.
+        let on_tls =
+            |conn: &rustls::CommonState| self.update(idx, |e| e.tls = Some(TlsInfo::from_conn(conn, client_pq.unwrap_or_default())));
+        match self
+            .send(Request::from_parts(parts, Full::new(body)), &host, port, tls, on_tls)
+            .await
+        {
             Ok(resp) => resp.map(|b| b.boxed()),
             Err(e) => text(StatusCode::BAD_GATEWAY, format!("capyshield: upstream {host}:{port}: {e}\n")),
         }
     }
 
-    async fn send(&self, req: Request<Full<Bytes>>, host: &str, port: u16, tls: bool) -> Result<Response<Incoming>, BoxError> {
+    async fn send(
+        &self,
+        req: Request<Full<Bytes>>,
+        host: &str,
+        port: u16,
+        tls: bool,
+        on_tls: impl FnOnce(&rustls::CommonState),
+    ) -> Result<Response<Incoming>, BoxError> {
         let tcp = TcpStream::connect((host, port)).await?;
         if !tls {
             return http1_send(tcp, req).await;
         }
         let name = rustls::pki_types::ServerName::try_from(host.to_string())?;
         let stream = TlsConnector::from(self.tls_client.clone()).connect(name, tcp).await?;
+        on_tls(stream.get_ref().1);
         http1_send(stream, req).await
     }
 
@@ -497,6 +616,7 @@ impl Guard {
             action,
             rule_id,
             agent_id,
+            tls: None,
         };
         announce(&ev);
         let mut events = self.events.lock().unwrap();
@@ -538,6 +658,7 @@ async fn read_client_hello<S: AsyncRead + Unpin>(s: &mut S, buf: &mut Vec<u8>) -
 }
 
 /// Splice client <-> upstream, reporting bytes sent upstream. Returns whether `limit` was exceeded.
+/// `on_server` sees the upstream bytes so far (up to 16 KB) until it returns true.
 async fn pump<S: AsyncRead + AsyncWrite + Unpin>(
     client: S,
     upstream: TcpStream,
@@ -545,6 +666,7 @@ async fn pump<S: AsyncRead + AsyncWrite + Unpin>(
     limit: Option<u64>,
     enforce: bool,
     mut progress: impl FnMut(u64),
+    mut on_server: Option<impl FnMut(&[u8]) -> bool>,
 ) -> bool {
     let (mut cr, mut cw) = tokio::io::split(client);
     let (mut ur, mut uw) = upstream.into_split();
@@ -571,6 +693,19 @@ async fn pump<S: AsyncRead + AsyncWrite + Unpin>(
         }
     };
     let down = async {
+        let (mut buf, mut seen) = (vec![0u8; 16 * 1024], vec![]);
+        while let Some(f) = on_server.as_mut() {
+            let n = ur.read(&mut buf).await?;
+            if n == 0 {
+                return cw.shutdown().await;
+            }
+            seen.extend_from_slice(&buf[..n]);
+            // Parsing is synchronous and in memory, so the chunk goes out right after it.
+            if f(&seen) || seen.len() > 16 * 1024 + 5 {
+                on_server = None;
+            }
+            cw.write_all(&buf[..n]).await?;
+        }
         tokio::io::copy(&mut ur, &mut cw).await?;
         cw.shutdown().await
     };

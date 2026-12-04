@@ -5,3 +5,4 @@ PRD.md
 .env*
 venv/
 /npm/dist
+docs/superpowers/

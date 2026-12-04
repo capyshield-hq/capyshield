@@ -1,6 +1,6 @@
 # How CapyShield works
 
-This document explains what happens inside `capyshield` when you run `watch`, `guard` or `vex`. Everything described here runs locally, in a single process.
+This document explains what happens inside `capyshield` when you run `watch`, `guard`, `pq` or `vex`. Everything described here runs locally, in a single process.
 
 - [Architecture](#architecture)
 - [Process wrapper: `watch` and `guard`](#process-wrapper-watch-and-guard)
@@ -8,6 +8,7 @@ This document explains what happens inside `capyshield` when you run `watch`, `g
   - [CONNECT tunnels: SNI and MITM](#connect-tunnels-sni-and-mitm)
   - [Request inspection](#request-inspection)
   - [Scanner pipeline](#scanner-pipeline)
+- [Post-quantum readiness: `pq`](#post-quantum-readiness-pq)
 - [VEX & reachability: `vex`](#vex--reachability-vex)
   - [Triage decision](#triage-decision)
   - [Cloud sync (optional)](#cloud-sync-optional)
@@ -15,7 +16,7 @@ This document explains what happens inside `capyshield` when you run `watch`, `g
 
 ## Architecture
 
-The binary is a Cargo workspace of small, single-purpose crates. The CLI wires them together. Only `capyshield-sync` talks to the network on its own, and only with `vex --sync` or `guard --sync`.
+The binary is a Cargo workspace of small, single-purpose crates. The CLI wires them together. Only two things talk to the network on their own: `capyshield-sync`, only with `--sync`, and the `capyshield-pq` probe, only in `capyshield pq`.
 
 ```mermaid
 flowchart TB
@@ -26,10 +27,13 @@ flowchart TB
     reach["capyshield-reach<br/>lockfiles · manifests · import scanning"]
     vex["capyshield-vex<br/>Trivy/Grype/OSV parsing · triage · OpenVEX"]
     sync["capyshield-sync<br/>optional cloud client"]
+    pq["capyshield-pq<br/>post-quantum categories · probe · CBOM"]
 
     cli -->|watch / guard| proxy
     cli -->|vex| vex
-    cli -->|vex --sync / guard --sync| sync
+    cli -->|vex --sync / guard --sync / pq --sync| sync
+    cli -->|pq| pq
+    pq --> proxy
     proxy --> scanner
     proxy --> policy
     scanner --> policy
@@ -65,7 +69,7 @@ Proxy variables are cooperative: tools that honor them (npm, pip, uv, curl, git,
 
 ## Egress proxy
 
-The proxy speaks plain HTTP/1.1 forward-proxy requests and `CONNECT` tunnels. Every decision produces one event: `timestamp`, `destination_host`, `port`, `protocol`, `bytes_sent`, `action` and `rule_id`.
+The proxy speaks plain HTTP/1.1 forward-proxy requests and `CONNECT` tunnels. Every decision produces one event: `timestamp`, `destination_host`, `port`, `protocol`, `bytes_sent`, `action`, `rule_id` and `tls` (TLS version, key-exchange group, whether the client offered post-quantum, `null` for plain HTTP).
 
 The **host policy** check runs first for every connection, request and SNI name:
 
@@ -101,6 +105,8 @@ sequenceDiagram
             C->>P: TLS ClientHello
             P->>P: Parse SNI, re-check policy if it differs from the CONNECT host
             P->>U: TCP connect + replay ClientHello
+            U-->>C: ServerHello, forwarded unchanged
+            P->>P: Read TLS version + key-exchange group from it (first 16 KB only)
             loop Encrypted bytes, never decrypted
                 C->>P: bytes
                 P->>P: Count bytes_sent, cut past max_outbound_bytes (non-allowlisted hosts)
@@ -109,11 +115,13 @@ sequenceDiagram
             end
         else MITM mode
             C->>P: TLS handshake
+            P->>P: Record the client's offered key-exchange groups
             P-->>C: Leaf cert for the host, signed by the local CA
             loop Each HTTP request inside the tunnel
                 C->>P: Decrypted request
                 P->>P: Request inspection (below)
                 P->>U: New TLS connection, upstream cert verified against public roots
+                P->>P: Record the negotiated version, group and certificate key
                 U-->>C: Response streamed back
             end
         end
@@ -163,6 +171,38 @@ flowchart LR
 ```
 
 The entropy check runs separately on individual header and query values (Shannon entropy ≥ `entropy_threshold`, tokens of 24+ characters, skipping SRI hashes like `sha512-…`).
+
+## Post-quantum readiness: `pq`
+
+`capyshield pq` measures whether the TLS connections a command makes use a post-quantum key exchange (a hybrid group such as X25519MLKEM768), and whose side to fix when they don't. It reuses the `watch` code path (audit mode, nothing blocked), then probes every TLS host it saw, or only probes the hosts given on the command line.
+
+```mermaid
+flowchart TD
+    start(["capyshield pq -- cmd"]) --> proxy["Proxy in audit mode (same path as watch)"]
+    targets(["capyshield pq host:port …"]) --> group
+    proxy --> hello["ClientHello: offered groups<br/>→ client_offered_pq"]
+    proxy --> server["ServerHello: TLS version + selected group<br/>MITM: our upstream handshake + certificate key"]
+    hello & server --> events["Events with tls facts"]
+    events --> group["Group by host:port"]
+    group --> probe["Probe each host: one TLS handshake, then close<br/>post-quantum-preferring rustls · 8 at a time · 5 s<br/>certificate not validated, no data sent"]
+    probe --> cat{"Category per host<br/>(worst connection wins)"}
+    cat --> pq["pq: traffic used a PQ group"]
+    cat --> client["client: traffic classical, probe got PQ"]
+    cat --> srv["server: probe offered PQ, server chose classical"]
+    cat --> legacy["legacy: TLS 1.2 or older"]
+    cat --> classical["classical: probe failed"]
+    cat --> unknown["unknown: not readable"]
+    pq & client & srv & legacy & classical & unknown --> out["Table + hints · --report JSON · --summary Markdown<br/>--cbom CycloneDX 1.6 · --sync"]
+    out --> code{"Wrapped command failed?"}
+    code -->|yes| passthrough(["exit with cmd's own code"])
+    code -->|no| failon{"Host in a --fail-on category?"}
+    failon -->|yes| exit5(["exit 5"])
+    failon -->|no| exit0(["exit 0"])
+```
+
+- **No decryption in SNI mode.** The ServerHello is read as it passes through; bytes are forwarded unchanged. A ServerHello split across records or larger than 16 KB is `unknown`.
+- **The probe is measurement only.** It accepts any certificate so hosts behind a private CA can be measured, never uses the result to trust a server, sends no application data and connects directly (not through proxy settings). `watch` and `guard` never probe.
+- **Certificates are still classical.** Public CAs don't issue ML-DSA certificates yet, so the CBOM lists certificate keys with NIST quantum security level 0.
 
 ## VEX & reachability: `vex`
 
@@ -273,3 +313,4 @@ flowchart TD
 | `2` | Egress violation blocked |
 | `3` | `vex --fail-on` matched an `affected` finding |
 | `4` | `actions --fail-on` matched a workflow finding |
+| `5` | `pq --fail-on` matched a host's post-quantum category |

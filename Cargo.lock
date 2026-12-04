@@ -181,6 +181,7 @@ name = "capyshield"
 version = "0.2.2"
 dependencies = [
  "capyshield-policy",
+ "capyshield-pq",
  "capyshield-proxy",
  "capyshield-reach",
  "capyshield-scanner",
@@ -205,6 +206,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "capyshield-pq"
+version = "0.2.2"
+dependencies = [
+ "capyshield-proxy",
+ "hex",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "capyshield-proxy"
 version = "0.2.2"
 dependencies = [
@@ -222,6 +237,7 @@ dependencies = [
  "tokio-rustls",
  "tracing",
  "webpki-roots",
+ "x509-parser",
 ]
 
 [[package]]

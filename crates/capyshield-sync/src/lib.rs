@@ -1,6 +1,6 @@
 //! Optional CapyShield Cloud client. Only used when the user passes `--sync` and a token is set;
 //! nothing here runs otherwise. Payloads are metadata only (ids, purls, reachability facts,
-//! blocked host/port/rule counts), never request bodies or ENV values.
+//! blocked host/port/rule counts, post-quantum readiness per host), never request bodies or ENV values.
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
@@ -53,6 +53,12 @@ impl Client {
 
     pub async fn push_egress_report(&self, payload: &Value) -> Result<Value, BoxError> {
         self.post("/v1/egress/report", payload).await
+    }
+
+    /// `{project, generated_at, cli_version, hosts: [{host, port, category, tls_version, group, cert_key,
+    /// connections}]}`, up to 500 hosts. Returns `{ok}`, plus `dropped: true` when the team plan doesn't store it.
+    pub async fn push_pq_report(&self, payload: &Value) -> Result<Value, BoxError> {
+        self.post("/v1/pq/report", payload).await
     }
 
     async fn post(&self, path: &str, payload: &Value) -> Result<Value, BoxError> {
