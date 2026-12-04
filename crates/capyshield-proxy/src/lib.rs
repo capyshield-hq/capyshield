@@ -415,11 +415,12 @@ impl Guard {
         violation = violation.or_else(|| self.request_violation(&host, agent.as_deref(), &path, &parts.headers, &body));
         let action = self.decide(&violation);
         let idx = self.record(&host, port, protocol, body.len() as u64, action, violation, agent);
-        if let Some(offered) = client_pq {
-            self.update(idx, |e| e.tls = Some(TlsInfo::new(None, None, offered)));
-        }
         if action == Action::Blocked {
             return text(StatusCode::FORBIDDEN, "capyshield: request blocked by policy\n");
+        }
+        // Until the upstream handshake finishes, only the client's side is known.
+        if let Some(offered) = client_pq {
+            self.update(idx, |e| e.tls = Some(TlsInfo::new(None, None, offered)));
         }
 
         parts.uri = path.parse().expect("path_and_query is a valid origin-form URI");
