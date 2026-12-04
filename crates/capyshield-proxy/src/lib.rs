@@ -82,6 +82,42 @@ pub struct Event {
     pub rule_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent_id: Option<String>,
+    /// TLS facts read from the handshake; `null` for plain HTTP and non-TLS tunnels.
+    pub tls: Option<TlsInfo>,
+}
+
+/// TLS facts for one connection, read from the handshake without decrypting anything.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct TlsInfo {
+    /// "1.3", "1.2", "1.1" or "1.0"; None when the ServerHello wasn't readable.
+    pub version: Option<&'static str>,
+    /// Selected key-exchange group, e.g. "X25519MLKEM768".
+    pub group: Option<String>,
+    /// The client offered at least one post-quantum group.
+    pub client_offered_pq: bool,
+    /// Server certificate key, e.g. "ECDSA P-256" (MITM mode only).
+    pub cert_key: Option<String>,
+    /// "pq" | "classical" | "legacy" | "unknown"
+    pub pq: &'static str,
+}
+
+impl TlsInfo {
+    pub fn new(version: Option<&'static str>, group: Option<u16>, client_offered_pq: bool) -> TlsInfo {
+        let pq = match (version, group) {
+            (Some("1.3"), Some(g)) if sni::is_pq(g) => "pq",
+            (Some("1.3"), Some(_)) => "classical",
+            (Some("1.3"), None) => "unknown", // PSK-only resumption: no key exchange to judge
+            (Some(_), _) => "legacy",
+            _ => "unknown",
+        };
+        TlsInfo {
+            version,
+            group: group.map(sni::group_name),
+            client_offered_pq,
+            cert_key: None,
+            pq,
+        }
+    }
 }
 
 pub struct Guard {
@@ -231,10 +267,22 @@ impl Guard {
         // Recorded at open (keep-alive tunnels often outlive the wrapped command); bytes update live.
         let action = self.decide(&violation);
         let idx = self.record(&host, port, protocol, 0, action, violation.clone(), agent);
-        let over = pump(client, upstream, &hello, limit, enforce, |sent| {
-            self.update(idx, |e| e.bytes_sent = sent)
-        })
-        .await;
+        let tls = protocol == "https-sni";
+        let offered_pq = sni::client_groups(&hello).is_some_and(|g| g.iter().any(|x| sni::is_pq(*x)));
+        if tls {
+            self.update(idx, |e| e.tls = Some(TlsInfo::new(None, None, offered_pq)));
+        }
+        // The ServerHello is read as it passes through; bytes are forwarded unchanged and never held back.
+        let on_server = |seen: &[u8]| match sni::parse_server_hello(seen) {
+            sni::ServerHello::NeedMore => false,
+            sni::ServerHello::Unknown => true,
+            sni::ServerHello::Hello { version, group } => {
+                self.update(idx, |e| e.tls = Some(TlsInfo::new(Some(version), group, offered_pq)));
+                true
+            }
+        };
+        let progress = |sent| self.update(idx, |e| e.bytes_sent = sent);
+        let over = pump(client, upstream, &hello, limit, enforce, progress, tls.then_some(on_server)).await;
         if over && violation.is_none() {
             self.update(idx, |e| {
                 e.action = self.decide(&Some(String::new()));
@@ -497,6 +545,7 @@ impl Guard {
             action,
             rule_id,
             agent_id,
+            tls: None,
         };
         announce(&ev);
         let mut events = self.events.lock().unwrap();
@@ -538,6 +587,7 @@ async fn read_client_hello<S: AsyncRead + Unpin>(s: &mut S, buf: &mut Vec<u8>) -
 }
 
 /// Splice client <-> upstream, reporting bytes sent upstream. Returns whether `limit` was exceeded.
+/// `on_server` sees the upstream bytes so far (up to 16 KB) until it returns true.
 async fn pump<S: AsyncRead + AsyncWrite + Unpin>(
     client: S,
     upstream: TcpStream,
@@ -545,6 +595,7 @@ async fn pump<S: AsyncRead + AsyncWrite + Unpin>(
     limit: Option<u64>,
     enforce: bool,
     mut progress: impl FnMut(u64),
+    mut on_server: Option<impl FnMut(&[u8]) -> bool>,
 ) -> bool {
     let (mut cr, mut cw) = tokio::io::split(client);
     let (mut ur, mut uw) = upstream.into_split();
@@ -571,6 +622,19 @@ async fn pump<S: AsyncRead + AsyncWrite + Unpin>(
         }
     };
     let down = async {
+        let (mut buf, mut seen) = (vec![0u8; 16 * 1024], vec![]);
+        while let Some(f) = on_server.as_mut() {
+            let n = ur.read(&mut buf).await?;
+            if n == 0 {
+                return cw.shutdown().await;
+            }
+            seen.extend_from_slice(&buf[..n]);
+            // Parsing is synchronous and in memory, so the chunk goes out right after it.
+            if f(&seen) || seen.len() > 16 * 1024 + 5 {
+                on_server = None;
+            }
+            cw.write_all(&buf[..n]).await?;
+        }
         tokio::io::copy(&mut ur, &mut cw).await?;
         cw.shutdown().await
     };

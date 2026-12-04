@@ -13,6 +13,7 @@ fn event(host: &str, action: Action, rule: Option<&str>) -> Event {
         action,
         rule_id: rule.map(String::from),
         agent_id: None,
+        tls: None,
     }
 }
 

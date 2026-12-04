@@ -102,6 +102,101 @@ async fn payload_limit_applies_to_unknown_hosts() {
     assert!(raw(proxy, post(up, &up.to_string(), "short")).await.starts_with("HTTP/1.1 200"));
 }
 
+/// A local TLS server (leaf for `localhost` from a fresh CA) that answers "ok"; `classical` limits it to X25519.
+async fn tls_server(classical: bool) -> (SocketAddr, Ca) {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let ca = Ca::generate().unwrap();
+    let (cert, key) = ca.leaf("localhost").unwrap();
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    if classical {
+        provider.kx_groups = vec![rustls::crypto::aws_lc_rs::kx_group::X25519];
+    }
+    let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert], key)
+        .unwrap();
+    let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(cfg));
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((s, _)) = l.accept().await {
+            let a = acceptor.clone();
+            tokio::spawn(async move {
+                if let Ok(mut t) = a.accept(s).await {
+                    let _ = t.write_all(b"ok").await;
+                    let _ = t.shutdown().await;
+                }
+            });
+        }
+    });
+    (addr, ca)
+}
+
+/// CONNECT through the proxy, then a TLS handshake that trusts `ca`; returns what the server sent.
+async fn tls_via_proxy(proxy: SocketAddr, target: SocketAddr, ca: &Ca) -> String {
+    use rustls::pki_types::pem::PemObject;
+    let mut roots = rustls::RootCertStore::empty();
+    roots
+        .add(rustls::pki_types::CertificateDer::from_pem_slice(ca.cert_pem.as_bytes()).unwrap())
+        .unwrap();
+    let client = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+    let mut s = TcpStream::connect(proxy).await.unwrap();
+    s.write_all(format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n").as_bytes())
+        .await
+        .unwrap();
+    let mut head = vec![];
+    while !head.ends_with(b"\r\n\r\n") {
+        head.push(s.read_u8().await.unwrap());
+    }
+    assert!(head.starts_with(b"HTTP/1.1 200"), "{}", String::from_utf8_lossy(&head));
+    let mut tls = tokio_rustls::TlsConnector::from(Arc::new(client))
+        .connect("localhost".try_into().unwrap(), s)
+        .await
+        .unwrap();
+    let mut out = String::new();
+    let _ = tls.read_to_string(&mut out).await;
+    out
+}
+
+#[tokio::test]
+async fn sni_tunnel_records_post_quantum_key_exchange() {
+    let (up, ca) = tls_server(false).await;
+    let (g, proxy) = guard("mode: audit").await;
+    assert_eq!(tls_via_proxy(proxy, up, &ca).await, "ok");
+    let ev = g.events();
+    assert_eq!(ev.len(), 1, "{ev:?}");
+    assert_eq!(
+        ev[0].tls,
+        Some(TlsInfo {
+            version: Some("1.3"),
+            group: Some("X25519MLKEM768".into()),
+            client_offered_pq: true,
+            cert_key: None,
+            pq: "pq",
+        })
+    );
+}
+
+#[tokio::test]
+async fn sni_tunnel_records_classical_server() {
+    let (up, ca) = tls_server(true).await;
+    let (g, proxy) = guard("mode: audit").await;
+    assert_eq!(tls_via_proxy(proxy, up, &ca).await, "ok");
+    let tls = g.events()[0].tls.clone().unwrap();
+    assert_eq!(tls.group.as_deref(), Some("x25519"));
+    assert_eq!((tls.pq, tls.client_offered_pq), ("classical", true));
+}
+
+#[tokio::test]
+async fn plain_http_has_no_tls_facts() {
+    let up = upstream().await;
+    let (g, proxy) = guard("mode: audit").await;
+    raw(proxy, post(up, &up.to_string(), "x")).await;
+    assert_eq!(g.events()[0].tls, None);
+}
+
 #[test]
 fn parses_real_client_hello() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
