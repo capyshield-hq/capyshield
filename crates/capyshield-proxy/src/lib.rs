@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio_rustls::{TlsAcceptor, TlsConnector};
+use tokio_rustls::{LazyConfigAcceptor, TlsConnector};
 
 type Body = BoxBody<Bytes, hyper::Error>;
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -118,6 +118,47 @@ impl TlsInfo {
             pq,
         }
     }
+
+    /// Facts from a finished handshake we took part in (the MITM upstream leg, or a probe).
+    pub fn from_conn(conn: &rustls::CommonState, client_offered_pq: bool) -> TlsInfo {
+        let version = match conn.protocol_version() {
+            Some(rustls::ProtocolVersion::TLSv1_3) => Some("1.3"),
+            Some(rustls::ProtocolVersion::TLSv1_2) => Some("1.2"),
+            _ => None,
+        };
+        let group = conn.negotiated_key_exchange_group().map(|g| u16::from(g.name()));
+        let mut info = TlsInfo::new(version, if version == Some("1.3") { group } else { None }, client_offered_pq);
+        info.cert_key = conn.peer_certificates().and_then(|c| c.first()).and_then(|c| cert_key(c));
+        info
+    }
+}
+
+/// A certificate's public key as "ECDSA P-256", "RSA 2048", "Ed25519", "ML-DSA-65", else its algorithm OID.
+pub fn cert_key(der: &[u8]) -> Option<String> {
+    let (_, cert) = x509_parser::parse_x509_certificate(der).ok()?;
+    let spki = cert.public_key();
+    let curve = || {
+        spki.algorithm
+            .parameters
+            .as_ref()
+            .and_then(|p| p.as_oid().ok())
+            .map(|o| o.to_id_string())
+    };
+    Some(match spki.algorithm.algorithm.to_id_string().as_str() {
+        "1.2.840.10045.2.1" => match curve().as_deref() {
+            Some("1.2.840.10045.3.1.7") => "ECDSA P-256".into(),
+            Some("1.3.132.0.34") => "ECDSA P-384".into(),
+            Some("1.3.132.0.35") => "ECDSA P-521".into(),
+            other => format!("ECDSA {}", other.unwrap_or("?")),
+        },
+        "1.2.840.113549.1.1.1" => format!("RSA {}", spki.parsed().map_or(0, |k| k.key_size())),
+        "1.3.101.112" => "Ed25519".into(),
+        "1.3.101.113" => "Ed448".into(),
+        "2.16.840.1.101.3.4.3.17" => "ML-DSA-44".into(),
+        "2.16.840.1.101.3.4.3.18" => "ML-DSA-65".into(),
+        "2.16.840.1.101.3.4.3.19" => "ML-DSA-87".into(),
+        oid => oid.to_string(),
+    })
 }
 
 pub struct Guard {
@@ -190,7 +231,7 @@ impl Guard {
             return text(StatusCode::BAD_REQUEST, "capyshield: proxy requests need an absolute URI\n");
         };
         let port = req.uri().port_u16().unwrap_or(80);
-        self.forward(req, host, port, false).await
+        self.forward(req, host, port, None).await
     }
 
     fn connect(self: Arc<Self>, req: Request<Incoming>) -> Response<Body> {
@@ -317,7 +358,17 @@ impl Guard {
                 return;
             }
         };
-        let tls = match TlsAcceptor::from(server_cfg).accept(client).await {
+        // Lazy accept: the ClientHello's offered groups are the client's post-quantum readiness.
+        let mut offered_pq = false;
+        let handshake = async {
+            let start = LazyConfigAcceptor::new(rustls::server::Acceptor::default(), client).await?;
+            offered_pq = start
+                .client_hello()
+                .named_groups()
+                .is_some_and(|g| g.iter().any(|x| sni::is_pq(u16::from(*x))));
+            start.into_stream(server_cfg).await
+        };
+        let tls = match handshake.await {
             Ok(t) => t,
             Err(e) => {
                 eprintln!(
@@ -328,7 +379,7 @@ impl Guard {
         };
         let svc = service_fn(move |req| {
             let (g, host) = (self.clone(), host.clone());
-            async move { Ok::<_, Infallible>(g.forward(req, host, port, true).await) }
+            async move { Ok::<_, Infallible>(g.forward(req, host, port, Some(offered_pq)).await) }
         });
         if let Err(e) = hyper::server::conn::http1::Builder::new()
             .serve_connection(TokioIo::new(tls), svc)
@@ -339,7 +390,9 @@ impl Guard {
     }
 
     /// Inspect a full HTTP request (plain or decrypted), then forward it upstream.
-    async fn forward(self: Arc<Self>, req: Request<Incoming>, host: String, port: u16, tls: bool) -> Response<Body> {
+    /// `client_pq` is Some(the client offered post-quantum groups) for requests decrypted in MITM mode.
+    async fn forward(self: Arc<Self>, req: Request<Incoming>, host: String, port: u16, client_pq: Option<bool>) -> Response<Body> {
+        let tls = client_pq.is_some();
         let protocol = if tls { "https-mitm" } else { "http" };
         let (mut parts, body) = req.into_parts();
         let agent = self.agent(&parts.headers);
@@ -361,7 +414,10 @@ impl Guard {
         let path = parts.uri.path_and_query().map_or("/", |p| p.as_str()).to_string();
         violation = violation.or_else(|| self.request_violation(&host, agent.as_deref(), &path, &parts.headers, &body));
         let action = self.decide(&violation);
-        self.record(&host, port, protocol, body.len() as u64, action, violation, agent);
+        let idx = self.record(&host, port, protocol, body.len() as u64, action, violation, agent);
+        if let Some(offered) = client_pq {
+            self.update(idx, |e| e.tls = Some(TlsInfo::new(None, None, offered)));
+        }
         if action == Action::Blocked {
             return text(StatusCode::FORBIDDEN, "capyshield: request blocked by policy\n");
         }
@@ -384,19 +440,33 @@ impl Guard {
                 .headers
                 .insert(HOST, HeaderValue::from_str(&value).unwrap_or(HeaderValue::from_static("localhost")));
         }
-        match self.send(Request::from_parts(parts, Full::new(body)), &host, port, tls).await {
+        // The upstream leg is our own rustls client (always offers post-quantum), so it shows the server's readiness.
+        let on_tls =
+            |conn: &rustls::CommonState| self.update(idx, |e| e.tls = Some(TlsInfo::from_conn(conn, client_pq.unwrap_or_default())));
+        match self
+            .send(Request::from_parts(parts, Full::new(body)), &host, port, tls, on_tls)
+            .await
+        {
             Ok(resp) => resp.map(|b| b.boxed()),
             Err(e) => text(StatusCode::BAD_GATEWAY, format!("capyshield: upstream {host}:{port}: {e}\n")),
         }
     }
 
-    async fn send(&self, req: Request<Full<Bytes>>, host: &str, port: u16, tls: bool) -> Result<Response<Incoming>, BoxError> {
+    async fn send(
+        &self,
+        req: Request<Full<Bytes>>,
+        host: &str,
+        port: u16,
+        tls: bool,
+        on_tls: impl FnOnce(&rustls::CommonState),
+    ) -> Result<Response<Incoming>, BoxError> {
         let tcp = TcpStream::connect((host, port)).await?;
         if !tls {
             return http1_send(tcp, req).await;
         }
         let name = rustls::pki_types::ServerName::try_from(host.to_string())?;
         let stream = TlsConnector::from(self.tls_client.clone()).connect(name, tcp).await?;
+        on_tls(stream.get_ref().1);
         http1_send(stream, req).await
     }
 

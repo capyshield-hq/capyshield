@@ -248,6 +248,17 @@ fn tls_negotiates_post_quantum_key_exchange() {
     }
     let group = c.negotiated_key_exchange_group().unwrap().name();
     assert_eq!(group, rustls::NamedGroup::X25519MLKEM768);
+    // What MITM mode records for its upstream leg.
+    assert_eq!(
+        TlsInfo::from_conn(&c, true),
+        TlsInfo {
+            version: Some("1.3"),
+            group: Some("X25519MLKEM768".into()),
+            client_offered_pq: true,
+            cert_key: Some("ECDSA P-256".into()),
+            pq: "pq",
+        }
+    );
     // The same handshake, read off the wire the way SNI mode does.
     assert_eq!(
         sni::parse_server_hello(&server_flight),
@@ -256,6 +267,75 @@ fn tls_negotiates_post_quantum_key_exchange() {
             group: Some(0x11EC)
         }
     );
+}
+
+#[test]
+fn names_certificate_keys() {
+    use rcgen::{CertificateParams, KeyPair, RsaKeySize};
+    let name = |key: KeyPair| {
+        let cert = CertificateParams::new(vec!["example.com".into()])
+            .unwrap()
+            .self_signed(&key)
+            .unwrap();
+        cert_key(cert.der())
+    };
+    assert_eq!(name(KeyPair::generate().unwrap()).as_deref(), Some("ECDSA P-256"));
+    assert_eq!(
+        name(KeyPair::generate_for(&rcgen::PKCS_ECDSA_P384_SHA384).unwrap()).as_deref(),
+        Some("ECDSA P-384")
+    );
+    assert_eq!(
+        name(KeyPair::generate_for(&rcgen::PKCS_ED25519).unwrap()).as_deref(),
+        Some("Ed25519")
+    );
+    assert_eq!(
+        name(KeyPair::generate_rsa_for(&rcgen::PKCS_RSA_SHA256, RsaKeySize::_2048).unwrap()).as_deref(),
+        Some("RSA 2048")
+    );
+    assert_eq!(cert_key(b"not a certificate"), None);
+}
+
+// MITM: the client leg's offered groups are recorded per request. The upstream here is closed (a local server can't
+// chain to the proxy's webpki roots), so the server side is "unknown"; `tls_negotiates_post_quantum_key_exchange`
+// covers what a successful upstream handshake records.
+#[tokio::test]
+async fn mitm_records_client_offered_groups() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let ca = Ca::generate().unwrap();
+    let client_ca = Ca::load(&ca.cert_pem, &ca.key_pem).unwrap();
+    let cfg = Config::parse("mode: audit\negress:\n  tls_inspection: mitm").unwrap();
+    let g = Guard::new(cfg, Scanner::new(&Scan::default(), []), Some(ca), None);
+    let proxy = g.listen("127.0.0.1:0".parse().unwrap()).await.unwrap();
+    let closed = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+
+    use rustls::pki_types::pem::PemObject;
+    let mut roots = rustls::RootCertStore::empty();
+    roots
+        .add(rustls::pki_types::CertificateDer::from_pem_slice(client_ca.cert_pem.as_bytes()).unwrap())
+        .unwrap();
+    let client = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+    let target = format!("localhost:{}", closed.port());
+    let mut s = TcpStream::connect(proxy).await.unwrap();
+    s.write_all(format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n").as_bytes())
+        .await
+        .unwrap();
+    let mut head = vec![];
+    while !head.ends_with(b"\r\n\r\n") {
+        head.push(s.read_u8().await.unwrap());
+    }
+    let mut tls = tokio_rustls::TlsConnector::from(Arc::new(client))
+        .connect("localhost".try_into().unwrap(), s)
+        .await
+        .unwrap();
+    tls.write_all(format!("GET / HTTP/1.1\r\nHost: {target}\r\nConnection: close\r\n\r\n").as_bytes())
+        .await
+        .unwrap();
+    let mut out = String::new();
+    let _ = tls.read_to_string(&mut out).await;
+    assert!(out.starts_with("HTTP/1.1 502"), "{out}");
+    let ev = g.events();
+    assert_eq!(ev[0].protocol, "https-mitm");
+    assert_eq!(ev[0].tls, Some(TlsInfo::new(None, None, true)));
 }
 
 #[test]
