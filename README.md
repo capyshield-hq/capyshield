@@ -118,7 +118,7 @@ CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glib
 | **Homebrew** (coming soon) | `brew install capyshield-hq/tap/capyshield` |
 | **Docker** | `docker run --rm -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest --help` |
 | **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), with a SHA-256 checksum and SLSA build provenance for every archive |
-| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@dd8fad936b663d4f51837fa0c60824781667f528 # v0.2.0` (pin the commit; the `version` input picks the binary, default `latest`) |
+| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@377d2afd8b467a063e449b74ede54ed1a2cfde89 # v0.3.0` (pin the commit; the `version` input picks the binary, default `latest`) |
 
 The PyPI and npm packages contain only the native binary. PyPI ships it as a platform wheel. npm ships a small launcher plus a per-platform `@capyshield/<os>-<cpu>` package, and installs only the one that matches your machine. Neither has runtime dependencies.
 
@@ -370,7 +370,7 @@ To build a tight allowlist, run your build once with `capyshield watch --emit-po
 ### GitHub Actions
 
 ```yaml
-- uses: capyshield-hq/capyshield/action@dd8fad936b663d4f51837fa0c60824781667f528 # v0.2.0
+- uses: capyshield-hq/capyshield/action@377d2afd8b467a063e449b74ede54ed1a2cfde89 # v0.3.0
 - run: capyshield guard --config capyshield.yaml --report egress.json -- npm ci
 - run: |
     trivy fs --format json -o trivy.json .
