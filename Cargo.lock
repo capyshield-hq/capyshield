@@ -209,7 +209,10 @@ name = "capyshield-pq"
 version = "0.2.2"
 dependencies = [
  "capyshield-proxy",
+ "rustls",
  "serde",
+ "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]

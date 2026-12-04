@@ -12,3 +12,6 @@ keywords = ["security", "capyshield", "post-quantum", "tls", "cbom"]
 [dependencies]
 capyshield-proxy.workspace = true
 serde.workspace = true
+tokio.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true

@@ -76,3 +76,44 @@ fn fail_on_parsing() {
     assert!(parse_fail_on("pq").is_err(), "pq is never a failure");
     assert!(parse_fail_on("clinet").is_err());
 }
+
+fn event(host: &str, protocol: &'static str, tls: Option<TlsInfo>) -> capyshield_proxy::Event {
+    capyshield_proxy::Event {
+        timestamp: String::new(),
+        destination_host: host.into(),
+        port: 443,
+        protocol,
+        bytes_sent: 0,
+        action: capyshield_proxy::Action::Allowed,
+        rule_id: None,
+        agent_id: None,
+        tls,
+    }
+}
+
+#[test]
+fn hosts_group_tls_events_and_summary_explains_the_worst() {
+    let events = [
+        event("pypi.org", "https-sni", tls("1.3", "X25519MLKEM768", true, "pq")),
+        event("a.example", "https-sni", tls("1.3", "X25519MLKEM768", true, "pq")),
+        event("pypi.org", "https-sni", tls("1.3", "x25519", false, "classical")),
+        event("plain.example", "http", None),
+    ];
+    let hosts = hosts_from_events(&events);
+    assert_eq!(
+        hosts.iter().map(|(h, p, c)| (h.as_str(), *p, c.len())).collect::<Vec<_>>(),
+        [("a.example", 443, 1), ("pypi.org", 443, 2)]
+    );
+    let (host, port, conns) = hosts[1].clone();
+    let r = summarize(host, port, &conns, Some(&probe("X25519MLKEM768", "1.3")));
+    assert_eq!(r.category, Category::Client);
+    assert_eq!(
+        r.group.as_deref(),
+        Some("x25519"),
+        "the group shown is the one that set the category"
+    );
+    assert_eq!(r.cert_key.as_deref(), Some("ECDSA P-256"), "SNI mode gets the key from the probe");
+    assert_eq!((r.connections, r.verified), (2, true));
+    let r = summarize("gone.example".into(), 443, &[], Some(&Probe::Failed));
+    assert_eq!((r.category, r.tls_version, r.verified), (Category::Unknown, None, false));
+}

@@ -1,7 +1,19 @@
 //! Post-quantum readiness: classify hosts from observed TLS facts plus an active probe, gate CI, render outputs.
 
-use capyshield_proxy::{TlsInfo, sni};
+use capyshield_proxy::{Event, TlsInfo, sni};
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::crypto::CryptoProvider;
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{DigitallySignedStruct, SignatureScheme};
 use serde::Serialize;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::AsyncWriteExt;
+use tokio::net::TcpStream;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
+use tokio_rustls::TlsConnector;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -45,29 +57,26 @@ impl Probe {
     }
 }
 
+fn conn_category(t: &TlsInfo, probe: Option<&Probe>) -> Category {
+    // ponytail: only MITM events carry cert_key (a handshake we made); add an explicit mode flag if that changes.
+    let mitm = t.cert_key.is_some();
+    match t.pq {
+        "pq" if mitm && !t.client_offered_pq => Category::Client,
+        "pq" => Category::Pq,
+        "legacy" => Category::Legacy,
+        "classical" if mitm => Category::Server,
+        "classical" => match probe {
+            Some(p) if p.is_pq() => Category::Client,
+            Some(Probe::Ok { version: "1.3", .. }) => Category::Server,
+            _ => Category::Classical,
+        },
+        _ => Category::Unknown,
+    }
+}
+
 /// One host's category from its connections (TLS facts; None when the proxy saw none) and an optional probe.
 pub fn categorize(conns: &[Option<TlsInfo>], probe: Option<&Probe>) -> Category {
-    let worst = conns
-        .iter()
-        .flatten()
-        .map(|t| {
-            // ponytail: only MITM events carry cert_key (a handshake we made); add an explicit mode flag if that changes.
-            let mitm = t.cert_key.is_some();
-            match t.pq {
-                "pq" if mitm && !t.client_offered_pq => Category::Client,
-                "pq" => Category::Pq,
-                "legacy" => Category::Legacy,
-                "classical" if mitm => Category::Server,
-                "classical" => match probe {
-                    Some(p) if p.is_pq() => Category::Client,
-                    Some(Probe::Ok { version: "1.3", .. }) => Category::Server,
-                    _ => Category::Classical,
-                },
-                _ => Category::Unknown,
-            }
-        })
-        .min();
-    if let Some(c) = worst {
+    if let Some(c) = conns.iter().flatten().map(|t| conn_category(t, probe)).min() {
         return c;
     }
     // No TLS facts observed (probe-only mode, or no handshake reached the proxy): the probe decides.
@@ -77,6 +86,132 @@ pub fn categorize(conns: &[Option<TlsInfo>], probe: Option<&Probe>) -> Category 
         Some(Probe::Ok { .. }) => Category::Legacy,
         _ => Category::Unknown,
     }
+}
+
+/// One row of the report.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HostResult {
+    pub host: String,
+    pub port: u16,
+    pub category: Category,
+    pub tls_version: Option<String>,
+    pub group: Option<String>,
+    pub cert_key: Option<String>,
+    pub connections: u64,
+    /// An active probe completed a handshake with this host.
+    pub verified: bool,
+}
+
+/// TLS connections (protocol `https-*`) grouped by (host, port), sorted.
+pub fn hosts_from_events(events: &[Event]) -> Vec<(String, u16, Vec<Option<TlsInfo>>)> {
+    let mut hosts: BTreeMap<(String, u16), Vec<Option<TlsInfo>>> = BTreeMap::new();
+    for e in events.iter().filter(|e| e.protocol.starts_with("https")) {
+        hosts.entry((e.destination_host.clone(), e.port)).or_default().push(e.tls.clone());
+    }
+    hosts.into_iter().map(|((h, p), c)| (h, p, c)).collect()
+}
+
+/// A host's row. Version and group come from a connection that set its category (so the row explains itself),
+/// else from the probe; the certificate key from MITM traffic, else from the probe.
+pub fn summarize(host: String, port: u16, conns: &[Option<TlsInfo>], probe: Option<&Probe>) -> HostResult {
+    let category = categorize(conns, probe);
+    let seen = conns.iter().flatten();
+    let shown = seen.clone().find(|t| conn_category(t, probe) == category && t.version.is_some());
+    let (p_version, p_group, p_key) = match probe {
+        Some(Probe::Ok { version, group, cert_key }) => (Some(*version), group.clone(), cert_key.clone()),
+        _ => (None, None, None),
+    };
+    let (tls_version, group) = match shown {
+        Some(t) => (t.version, t.group.clone()),
+        None => (p_version, p_group),
+    };
+    HostResult {
+        host,
+        port,
+        category,
+        tls_version: tls_version.map(String::from),
+        group,
+        cert_key: seen.filter_map(|t| t.cert_key.clone()).next().or(p_key),
+        connections: conns.len() as u64,
+        verified: matches!(probe, Some(Probe::Ok { .. })),
+    }
+}
+
+/// Measuring only: accepts any certificate, so hosts behind a private CA can be measured too. The result is never
+/// used to trust the server, and no application data is ever sent.
+#[derive(Debug)]
+struct AcceptAny(Arc<CryptoProvider>);
+
+impl ServerCertVerifier for AcceptAny {
+    fn verify_server_cert(
+        &self,
+        _: &CertificateDer<'_>,
+        _: &[CertificateDer<'_>],
+        _: &ServerName<'_>,
+        _: &[u8],
+        _: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        Ok(ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(message, cert, dss, &self.0.signature_verification_algorithms)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.0.signature_verification_algorithms)
+    }
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+/// One TLS handshake to `host:port` (SNI = host) with the same post-quantum-preferring rustls as the proxy, then close.
+/// Connects directly, not through any proxy settings. Any failure or timeout is `Probe::Failed`.
+pub async fn probe(host: &str, port: u16, timeout: Duration) -> Probe {
+    let attempt = async {
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let cfg = rustls::ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .ok()?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(AcceptAny(provider)))
+            .with_no_client_auth();
+        let name = ServerName::try_from(host.to_string()).ok()?;
+        let tcp = TcpStream::connect((host, port)).await.ok()?;
+        let mut tls = TlsConnector::from(Arc::new(cfg)).connect(name, tcp).await.ok()?;
+        let info = TlsInfo::from_conn(tls.get_ref().1, true);
+        let _ = tls.shutdown().await; // close_notify only; no application data
+        Some(Probe::Ok {
+            version: info.version?,
+            group: info.group,
+            cert_key: info.cert_key,
+        })
+    };
+    tokio::time::timeout(timeout, attempt).await.ok().flatten().unwrap_or(Probe::Failed)
+}
+
+/// Probes every target, 8 at a time, 5 s each.
+pub async fn probe_all(targets: Vec<(String, u16)>) -> HashMap<(String, u16), Probe> {
+    let limit = Arc::new(Semaphore::new(8));
+    let mut set = JoinSet::new();
+    for (host, port) in targets {
+        let limit = limit.clone();
+        set.spawn(async move {
+            let _permit = limit.acquire_owned().await;
+            let p = probe(&host, port, Duration::from_secs(5)).await;
+            ((host, port), p)
+        });
+    }
+    set.join_all().await.into_iter().collect()
 }
 
 /// `--fail-on` categories; anything else is an error so a typo can't make CI always pass.
