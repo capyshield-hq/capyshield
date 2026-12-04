@@ -22,6 +22,7 @@ capyshield-proxy.workspace = true
 capyshield-reach.workspace = true
 capyshield-vex.workspace = true
 capyshield-sync.workspace = true
+capyshield-pq.workspace = true
 tokio.workspace = true
 serde_json.workspace = true
 serde.workspace = true
