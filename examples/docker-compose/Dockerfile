@@ -1,7 +1,7 @@
 # Base images are pinned by digest (Dependabot keeps them current); the tag shows which release.
-FROM ghcr.io/capyshield-hq/capyshield:v0.2.0@sha256:e9e41c6548047282980c6eb9d6ecee3d0c1ce882032c7875a141d4516865cbae AS capyshield
+FROM ghcr.io/capyshield-hq/capyshield:v0.3.0@sha256:d1adec6be56fa5a4764e12d37e86327da1811a122d839e841334987cade79930 AS capyshield
 
-FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4
+FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 COPY --from=capyshield /usr/local/bin/capyshield /usr/local/bin/capyshield
 WORKDIR /app
 COPY . .
