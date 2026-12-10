@@ -18,7 +18,7 @@ pub struct Ca {
 
 impl Ca {
     pub fn generate() -> Result<Ca, rcgen::Error> {
-        let key = KeyPair::generate()?;
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)?;
         let mut p = CertificateParams::default();
         p.distinguished_name.push(DnType::CommonName, "CapyShield Local Root CA");
         p.distinguished_name
@@ -47,7 +47,7 @@ impl Ca {
             issuer: Issuer::from_ca_cert_pem(&cert_pem, key)?,
             cert_pem,
             cert_der,
-            leaf_key: KeyPair::generate()?,
+            leaf_key: KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)?,
             serial: AtomicU64::new(OffsetDateTime::now_utc().unix_timestamp_nanos() as u64),
         })
     }

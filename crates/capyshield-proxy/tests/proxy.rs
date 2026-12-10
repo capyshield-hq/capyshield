@@ -279,7 +279,10 @@ fn names_certificate_keys() {
             .unwrap();
         cert_key(cert.der())
     };
-    assert_eq!(name(KeyPair::generate().unwrap()).as_deref(), Some("ECDSA P-256"));
+    assert_eq!(
+        name(KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap()).as_deref(),
+        Some("ECDSA P-256")
+    );
     assert_eq!(
         name(KeyPair::generate_for(&rcgen::PKCS_ECDSA_P384_SHA384).unwrap()).as_deref(),
         Some("ECDSA P-384")
