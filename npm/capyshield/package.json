@@ -1,6 +1,6 @@
 {
   "name": "capyshield",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Deterministic zero-trust egress guard and local VEX/reachability engine",
   "keywords": [
     "security",
@@ -27,9 +27,9 @@
     "node": ">=16"
   },
   "optionalDependencies": {
-    "@capyshield/darwin-arm64": "0.3.0",
-    "@capyshield/darwin-x64": "0.3.0",
-    "@capyshield/linux-arm64": "0.3.0",
-    "@capyshield/linux-x64": "0.3.0"
+    "@capyshield/darwin-arm64": "0.3.1",
+    "@capyshield/darwin-x64": "0.3.1",
+    "@capyshield/linux-arm64": "0.3.1",
+    "@capyshield/linux-x64": "0.3.1"
   }
 }
