@@ -333,10 +333,13 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
             </li>
           </ol>
         </nav>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">{page.data.title}</h1>
-        {page.data.description && (
-          <p className="mt-2 text-lg text-slate-600">{page.data.description}</p>
-        )}
+        {/* Same 12-column grid as the body below, so the title and description end where the article text does. */}
+        <div className="xl:grid xl:grid-cols-12 xl:gap-8">
+          <div className="xl:col-span-8">
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">{page.data.title}</h1>
+            {page.data.description && <p className="mt-2 text-lg text-slate-600">{page.data.description}</p>}
+          </div>
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
         <div className="min-w-0 xl:col-span-8">
