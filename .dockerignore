@@ -1,3 +1,18 @@
 target
 .git
 *.openvex.json
+
+# Not needed to build the binary (both Dockerfiles COPY from the context):
+# the docs site with its demo tapes/GIFs (its node_modules/.next/out alone are
+# ~800MB of context), and example fixtures.
+docs
+examples
+
+# Local-only files: never send secrets or editor/agent state to the build context.
+.env*
+venv
+.vscode
+.claude
+.playwright-mcp
+PRD.md
+npm/dist
