@@ -185,6 +185,9 @@ function SnapshotNotice({
   );
 }
 
+/** "Getting started" -> "getting-started": anchor for a landing section. */
+const groupAnchor = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 function Landing({ versions }: { versions: string[] }) {
   const base = process.env.NEXT_BASE_PATH ?? "";
   const latest = versions[0] ?? "";
@@ -206,7 +209,7 @@ function Landing({ versions }: { versions: string[] }) {
         to check a whole project in one command.
       </p>
       {DOC_GROUPS.map((group) => (
-        <section key={group.heading} className="mt-12">
+        <section key={group.heading} id={groupAnchor(group.heading)} className="mt-12 scroll-mt-24">
           <h2 className="text-xl font-bold tracking-tight text-slate-900">{group.heading}</h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {group.items.map((item) => (
@@ -233,6 +236,27 @@ function Landing({ versions }: { versions: string[] }) {
         </section>
       ))}
     </div>
+    {/* Same right rail as article pages: jump links to the sections above, then the CTA. */}
+    <aside className="hidden xl:col-span-4 xl:block">
+      <div className="space-y-6 xl:sticky xl:top-24">
+        <nav aria-label="On this page">
+          <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">On this page</p>
+          <ul className="space-y-0.5 text-sm">
+            {DOC_GROUPS.map((group) => (
+              <li key={group.heading}>
+                <a
+                  href={`#${groupAnchor(group.heading)}`}
+                  className="block rounded px-2 py-1 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                >
+                  {group.heading}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <DocsCta className="xl:max-w-64" />
+      </div>
+    </aside>
     </div>
   );
 }
