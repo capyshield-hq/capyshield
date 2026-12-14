@@ -1,4 +1,41 @@
 # Cloudflare static-assets redirects. The docs used to live under /docs/;
-# they are now served at the site root. First matching rule wins.
+# they are now served at the site root. First matching rule wins, so the
+# per-page moves of the old docs.capyshield.com/docs/<slug> pages (with and
+# without a trailing slash) come before the generic /docs rules.
+/docs/install        /installation/          301
+/docs/install/       /installation/          301
+/docs/quickstart     /quickstart/            301
+/docs/quickstart/    /quickstart/            301
+/docs/cli-reference  /commands/scan/         301
+/docs/cli-reference/ /commands/scan/         301
+/docs/egress-policy  /configuration/         301
+/docs/egress-policy/ /configuration/         301
+/docs/vex            /commands/vex/          301
+/docs/vex/           /commands/vex/          301
+/docs/post-quantum   /commands/post-quantum/ 301
+/docs/post-quantum/  /commands/post-quantum/ 301
+/docs/ci-recipes     /integrations/          301
+/docs/ci-recipes/    /integrations/          301
+/docs/cli            /integrations/          301
+/docs/cli/           /integrations/          301
+/docs/sign-in        /cloud/sign-in/         301
+/docs/sign-in/       /cloud/sign-in/         301
+/docs/teams          /cloud/teams/           301
+/docs/teams/         /cloud/teams/           301
+/docs/tokens         /cloud/tokens/          301
+/docs/tokens/        /cloud/tokens/          301
+/docs/sync           /cloud/sync/            301
+/docs/sync/          /cloud/sync/            301
+/docs/rules          /cloud/rules/           301
+/docs/rules/         /cloud/rules/           301
+/docs/trust-portal   /cloud/trust-portal/    301
+/docs/trust-portal/  /cloud/trust-portal/    301
+/docs/domain-scans   /cloud/domain-scans/    301
+/docs/domain-scans/  /cloud/domain-scans/    301
+/docs/plans          /cloud/plans/           301
+/docs/plans/         /cloud/plans/           301
+/docs/privacy        /cloud/privacy/         301
+/docs/privacy/       /cloud/privacy/         301
+/docs/               /                       301
 /docs /  301
 /docs/* /:splat 301

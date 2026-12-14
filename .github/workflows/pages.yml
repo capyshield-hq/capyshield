@@ -1,7 +1,14 @@
 name: pages
-# Builds the docs site on every PR that touches it (catches broken MDX/links
-# before merge) and deploys to GitHub Pages from main.
-# One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+# Docs site (docs.capyshield.com, docs/) on Cloudflare Pages. Every PR that touches it builds it (catches broken
+# MDX/links before merge) without deploying; a push to main, or a manual run on main, builds and deploys.
+#
+# One-time setup (repo Settings):
+#   Environments -> "production" (deployment branches: main only), with
+#     secrets: CLOUDFLARE_API_TOKEN  (Cloudflare API token with "Account / Cloudflare Pages: Edit")
+#              CLOUDFLARE_ACCOUNT_ID
+#   Variables (repository or the production environment):
+#     CF_PAGES_PROJECT_DOCS  (Cloudflare Pages project name; its custom domain is docs.capyshield.com)
+# The deploy job fails loudly when any of these is missing; PR builds need none of them.
 on:
   push:
     branches: [main]
@@ -18,7 +25,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  # PR builds cancel superseded runs; main deploys queue and never cancel.
+  # PR builds cancel superseded runs; main deploys queue and never cancel mid-upload.
   group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
@@ -37,7 +44,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-          cache: pnpm
+          # Only PR builds use the pnpm cache: a deploy never restores a cache a PR run could have poisoned.
+          cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }}
           cache-dependency-path: docs/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: docs
@@ -46,23 +54,46 @@ jobs:
         env:
           # lib/releases.ts lists releases via the GitHub API; unauthenticated calls are rate-limited per runner IP.
           GITHUB_TOKEN: ${{ github.token }}
-          # Project page: https://capyshield-hq.github.io/capyshield/
-          # For a custom domain / user site, remove the base path (set to "").
-          NEXT_BASE_PATH: /capyshield
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+          # Served at the domain root on Cloudflare Pages, so no NEXT_BASE_PATH.
+          SITE_URL: https://docs.capyshield.com
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
+          name: docs-site
           path: docs/out
+          if-no-files-found: error
+          retention-days: 1
   deploy:
-    if: github.event_name != 'pull_request'
+    # Production only from main: a manual run on another branch builds but never deploys.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
+      contents: read
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: production
+      url: https://docs.capyshield.com
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: docs-site
+          path: docs/out
+      - name: Cloudflare settings are present
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PAGES_PROJECT_DOCS: ${{ vars.CF_PAGES_PROJECT_DOCS }}
+        run: |
+          missing=0
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CF_PAGES_PROJECT_DOCS; do
+            if [ -z "${!v}" ]; then echo "::error::$v is not set (see the header of .github/workflows/pages.yml)"; missing=1; fi
+          done
+          exit "$missing"
+      # --branch=main: the Pages project's production branch (its live site), not the git branch.
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.171.0'
+          command: pages deploy docs/out --project-name=${{ vars.CF_PAGES_PROJECT_DOCS }} --branch=main

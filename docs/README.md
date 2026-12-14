@@ -14,24 +14,27 @@ pnpm dev           # http://localhost:3000
 ## Production build (static export to `out/`)
 
 ```bash
-pnpm build
-# GitHub project page (https://capyshield-hq.github.io/capyshield/):
-NEXT_BASE_PATH=/capyshield pnpm build
-# Custom domain: leave NEXT_BASE_PATH unset
+pnpm build        # production: served at the domain root, no base path
+# Optional: NEXT_BASE_PATH=/sub pnpm build  (only if hosted under a sub-path)
 pnpm start         # preview out/
 ```
 
 ## CI/CD
 
+Production is Cloudflare Pages, served at the root of docs.capyshield.com.
 `.github/workflows/pages.yml` builds the site on every PR that touches `docs/`
-and deploys `main` to GitHub Pages via `actions/deploy-pages`. Enable it once in
-repo Settings -> Pages -> Source: "GitHub Actions".
+(no deploy) and deploys `docs/out` with `wrangler pages deploy` on a push to
+`main` or a manual run on `main`. It needs, once, in repo Settings: a
+`production` environment with the secrets `CLOUDFLARE_API_TOKEN` (Cloudflare
+Pages: Edit) and `CLOUDFLARE_ACCOUNT_ID`, and the variable
+`CF_PAGES_PROJECT_DOCS` (the Pages project name). The deploy fails loudly if
+any is missing.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `content/docs/` | Pages (MDX). Sidebar order: `content/docs/meta.json`, `content/docs/commands/meta.json` |
+| `content/docs/` | Pages (MDX). Sidebar order: `content/docs/meta.json`, `content/docs/commands/meta.json`, `content/docs/cloud/meta.json` |
 | `public/demos/` | Terminal demo GIFs (also embedded in the root README) |
 | `public/assets/` | Logo and mark |
 | `public/images/how-it-works/` | Rendered diagrams |

@@ -81,12 +81,17 @@ const ICONS: Record<string, ReactNode> = {
 function iconFor(slug: string): ReactNode {
   const leaf = slug.split("/").pop() ?? slug;
   return (
-    ICONS[leaf] ?? (
+    ICONS[leaf] ??
+    (slug.startsWith("cloud/") ? (
+      <svg {...iconProps} className="h-full w-full">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+      </svg>
+    ) : (
       <svg {...iconProps} className="h-full w-full">
         <polyline points="4 17 10 11 4 5" />
         <line x1="12" y1="19" x2="20" y2="19" />
       </svg>
-    )
+    ))
   );
 }
 
@@ -185,8 +190,8 @@ function Landing({ versions }: { versions: string[] }) {
   const latest = versions[0] ?? "";
   const ver = latest;
   return (
-    <div className="lg:grid lg:grid-cols-12 lg:gap-8">
-    <div className="lg:col-span-8">
+    <div className="xl:grid xl:grid-cols-12 xl:gap-8">
+    <div className="xl:col-span-8">
       <p className="font-mono text-xs tracking-widest text-emerald-700 uppercase">Documentation</p>
       <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
         One security layer for your code, dependencies, infrastructure, and AI agents.
@@ -333,8 +338,8 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
           <p className="mt-2 text-lg text-slate-600">{page.data.description}</p>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-8">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8">
           <DocsBody>
             <MDX
               components={getMDXComponents({
@@ -365,7 +370,7 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
             </nav>
           )}
         </div>
-        <aside className="hidden lg:col-span-4 lg:block">
+        <aside className="hidden xl:col-span-4 xl:block">
           <div className="space-y-6 lg:sticky lg:top-24">
             {headings.length > 0 && (
               <nav aria-label="On this page">

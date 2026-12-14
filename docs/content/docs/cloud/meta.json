@@ -1,0 +1,4 @@
+{
+  "title": "Cloud",
+  "pages": ["sign-in", "teams", "tokens", "sync", "rules", "trust-portal", "domain-scans", "plans", "privacy"]
+}

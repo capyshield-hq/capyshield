@@ -1,0 +1,25 @@
+---
+title: 'Data & privacy'
+description: 'What CapyShield Cloud receives from the CLI and domain scans, what it never receives (source code, secrets, payloads), and how to export or delete your data.'
+---
+
+CapyShield Cloud's privacy model is simple: the Cloud never receives source code, secrets or egress payloads. It only receives the results the CLI sends, plus what a domain scan finds on domains you have verified.
+
+## What the Cloud receives
+
+- Vulnerability IDs and package URLs.
+- Statuses and <Term id="reachability">reachability</Term> facts.
+- The project name (the scanned folder's name) and file paths, sent as real relative paths unless `--redact-paths` or `vex.redact_paths: true` is set; then both are hashed.
+- Blocked host names and counts (never payloads or env values).
+- Domain scan results, if you run scans: host names, open ports, exposed files and settings found on domains you have proven you own, with the evidence and the fix. Kept until you delete the domain or the team.
+- From `pq --sync`: host names, ports and <Term id="tls">TLS</Term> facts (version, key-exchange group, certificate key type, connection count), never URLs, payloads or certificates.
+
+## What it never receives
+
+- Source code, git remotes or git history.
+- Secrets or environment values.
+- Egress request payloads.
+
+## Your controls
+
+Data is encrypted in transit and at rest, scoped to your team and never sold. Connections to CapyShield use post-quantum hybrid key exchange (<Term id="mlkem">X25519MLKEM768</Term>) whenever your browser or client supports it. Export it any time from a project page (`Export → OpenVEX for this sync (JSON)` or `Sync history (CSV)`), or delete it. The [Privacy Policy](https://capyshield.com/privacy) lists providers.

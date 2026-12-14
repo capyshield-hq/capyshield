@@ -1,0 +1,52 @@
+---
+title: 'Trust portal'
+description: 'The CapyShield trust portal shows customers and auditors how your team handles known vulnerabilities, with a live medal, private links and an evidence pack.'
+---
+
+The trust portal shows auditors and customers how your team handles known vulnerabilities, without listing a single open one publicly. Each product gets a public page with a live medal, private links that give one customer the full assessment, and an evidence pack for audits (EU CRA, SOC 2, ISO 27001). Every plan includes it: Free has 1 domain and 1 published page, and private customer links are Team and Business. Owners and admins manage it, members can view it.
+
+<Callout type="info" title="In plain terms">
+Instead of answering "are you affected by this CVE?" by email, you publish a page that proves you assess and fix known bugs quickly, and send customers a private link when they need the full detail.
+</Callout>
+
+## Set it up
+
+1. **Verify your domain.** In `Domains → Add a domain`, enter the domain your customers know you by, then add the TXT record it shows (name `_capyshield.your-domain.com`, value `capyshield-verify=…`) at your DNS provider and click `Check now`. Some providers add the domain for you: then the name is just `_capyshield`. TXT records can't be proxied, so there's no extra setting.
+2. **Create a product.** Pick the projects behind something you sell, like "Acme Invoicing". It updates after each sync from those projects.
+3. **Publish.** The page goes live at [trust.capyshield.com](https://trust.capyshield.com)`/your-domain.com/product`. Share it, or embed the medal with the HTML or Markdown snippet from `Share`. Visitors get the same `Share` menu on the public page and on your company page.
+
+We check the DNS record every day. If it's missing for 7 days in a row, that domain's pages go offline until it's back.
+
+A domain can be verified by one team at a time. If another team already has yours, adding it is refused before any DNS work (we never say which team); email support@capyshield.com if it's yours.
+
+## What's public, and what never is
+
+- The public page shows the medal, the process rating and how quickly you assess, decide and fix, never which vulnerabilities are open, and never counts of them.
+- Visitors can check one vulnerability ID. They see "not affected" or "fixed" once that statement is 14 days old; anything else, open issues included, shows "no public statement".
+- The public numbers and the medal reflect your record as of 14 days ago (only "last assessed" is current), so they never give away a vulnerability opened today. A fix shows up publicly 14 days later; customer links and the evidence pack are always current.
+- Package names, file paths, project names and people are never shown.
+- Published products are listed in the public directory unless you turn that off on the product. Listed pages are also in the trust portal's sitemap, so search engines and AI assistants can find them; unlisted pages still work by link but aren't in the sitemap.
+
+## Medals and the process rating
+
+- `Verified` on day one: your domain is verified, the page is published and the assessment is under 30 days old. `Silver` after 6 months in a row up to date with a rating of 4.0 or more; `Gold` after 12 months with 4.5 or more.
+- The rating (0 to 5 stars, after 30 days of history) weighs how recent the assessment is, time to decide, time to fix, the share of vulnerabilities decided, and decisions that held. It rates the process, not how secure the product is.
+- Medals move both ways: no new assessment for 30 days shows `Out of date`, and the streak starts over. The full rules are on the [badges page](https://trust.capyshield.com/badges).
+
+## Customer links
+
+- A private link shows one customer the full assessment: every known vulnerability with its status, reason and date, open ones included. Still no package names, file paths or people.
+- Links expire after 1 day to 1 year (you choose), can be revoked any time, and count their views. The link is shown once when you create it; if a customer loses it, send a new one.
+- **Only people I name:** limit a link to specific emails or a company domain (`@globex.com`). The visitor enters their work email and gets a 6-digit code (10 minutes, 5 tries); access then lasts up to 12 hours on that browser. A forwarded link opens for no one else, and the dashboard shows who opened it.
+
+## Evidence pack
+
+`Download evidence pack` on a product gives one JSON file with every stored assessment, each decision and when it was made, and the product's history: what an auditor asks for.
+
+## Domains and billing
+
+- Free includes 1 domain and 1 published page. Team includes 10 domains with as many products as you like; Business up to 50.
+- Each extra domain above 10, for another brand or product line, is $5/month, billed monthly on monthly and yearly Team alike.
+- Remove a domain and its seat stays paid until your next renewal, then comes off your bill. Add another domain before then and it takes the paid place at no extra cost.
+- If you pay for fewer domains than you have, the extra ones get a 7-day notice, then their pages and customer links go offline until you pay for them again. Choose `Keep online instead` on a domain to decide which ones stay. Nothing is deleted.
+- If the team leaves Team, pages and customer links stay up for the 30-day grace period, then go offline until you upgrade again.
