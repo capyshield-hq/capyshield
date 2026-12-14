@@ -1,7 +1,7 @@
-# Cloudflare static-assets redirects. The docs used to live under /docs/;
-# they are now served at the site root. First matching rule wins, so the
-# per-page moves of the old docs.capyshield.com/docs/<slug> pages (with and
-# without a trailing slash) come before the generic /docs rules.
+# Old-URL map: the docs used to live under docs.capyshield.com/docs/<slug>; they are now served at the
+# site root. GitHub Pages can't send redirects, so scripts/redirect-stubs.mjs turns every exact rule below
+# into a static page that redirects instantly (with a canonical link). Wildcard rules are kept for hosts
+# that honor this file (Cloudflare/Netlify) and are skipped by the stub generator.
 /docs/install        /installation/          301
 /docs/install/       /installation/          301
 /docs/quickstart     /quickstart/            301

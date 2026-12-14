@@ -21,14 +21,20 @@ pnpm start         # preview out/
 
 ## CI/CD
 
-Production is Cloudflare Pages, served at the root of docs.capyshield.com.
-`.github/workflows/pages.yml` builds the site on every PR that touches `docs/`
-(no deploy) and deploys `docs/out` with `wrangler pages deploy` on a push to
-`main` or a manual run on `main`. It needs, once, in repo Settings: a
-`production` environment with the secrets `CLOUDFLARE_API_TOKEN` (Cloudflare
-Pages: Edit) and `CLOUDFLARE_ACCOUNT_ID`, and the variable
-`CF_PAGES_PROJECT_DOCS` (the Pages project name). The deploy fails loudly if
-any is missing.
+Production is GitHub Pages, served at the root of docs.capyshield.com (`public/CNAME`).
+`.github/workflows/pages.yml` builds the site on every PR that touches `docs/` (no
+deploy) and deploys `docs/out` from `main` with `actions/deploy-pages`. No secrets:
+the deploy job uses the workflow's own token. One-time setup: Settings → Pages →
+Source "GitHub Actions", custom domain `docs.capyshield.com`, Enforce HTTPS; verify
+the domain in the org's Pages settings; DNS `CNAME docs → capyshield-hq.github.io`
+(unproxied).
+
+GitHub Pages sets no custom headers and no redirects:
+
+- Security comes from the per-page `<meta>` CSP (`scripts/csp-hashes.mjs`, inline
+  scripts allowed by sha256 only), GitHub's enforced HTTPS, and capyshield.com's
+  HSTS policy (`includeSubDomains; preload`). Framing can't be blocked from a meta tag.
+- Old `/docs/<slug>` URLs are static redirect pages (`scripts/redirect-stubs.mjs`).
 
 ## Layout
 
@@ -42,5 +48,6 @@ any is missing.
 | `demos/` | VHS tapes and fixtures that render `public/demos/*.gif` |
 | `scripts/snapshots.mjs` | Snapshots each release tag's docs for versioned documentation |
 | `scripts/csp-hashes.mjs` | Post-build: per-page `<meta>` CSP that allows inline scripts by sha256 only |
-| `public/_headers` | Cloudflare security headers (HSTS, CSP, COOP/COEP/CORP, nosniff) and caching |
-| `public/_redirects` | 301s from the old `/docs/*` URLs to the site root |
+| `scripts/redirect-stubs.mjs` | Post-build: a static redirect page for every exact rule in `public/_redirects` |
+| `public/CNAME` | Custom domain for GitHub Pages |
+| `public/_redirects` | Old `/docs/*` → new URL map (source for the redirect pages) |
