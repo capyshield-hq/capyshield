@@ -71,8 +71,8 @@ export function DocsShell({
       <div data-docs-content className="transition-[padding] duration-300 lg:pl-64">
         <header className="sticky top-0 z-40 border-b border-slate-200 bg-background/90 backdrop-blur">
           {/* Same 12-column grid as the article, so the right cluster ends at the article column (live docs). */}
-          <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-12 lg:gap-8">
-            <div className="flex items-center gap-2 lg:col-span-8 lg:justify-between">
+          <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 xl:grid xl:grid-cols-12 xl:gap-8">
+            <div className="flex items-center gap-2 xl:col-span-8 xl:justify-between">
               <button
                 ref={menuRef}
                 type="button"

@@ -94,6 +94,21 @@ article figure.shiki::before {
   color: #94a3b8;
   pointer-events: none;
 }
+/* A titled block (```yaml title="file") already has Fumadocs' header row: it replaces the
+   ">_ terminal" bar and takes the same dark look (its default border is the light page border). */
+article figure.shiki:has(> div > figcaption) {
+  padding-top: 0;
+}
+article figure.shiki:has(> div > figcaption)::before {
+  content: none;
+}
+article figure.shiki > div:has(> figcaption) {
+  border-bottom: 1px solid #1e293b;
+  background: #0f172a;
+  color: #94a3b8;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+}
 article figure.shiki pre {
   background: transparent !important;
 }
@@ -129,15 +144,25 @@ article .prose h2 {
   }
 }
 
-/* <Term> toggletip (components/term.tsx): hover (real pointers only), keyboard focus or tap. */
+/* <Term> toggletip (components/term.tsx): hover (real pointers only), keyboard focus or tap.
+   Closed tips are display:none so they take no layout: an invisible 18rem box next to a term near
+   the right edge would otherwise widen the page and cut it off. */
 @media (hover: hover) {
   .term:hover:not([data-dismissed]) .term-tip {
-    visibility: visible;
-    opacity: 1;
+    display: block;
   }
 }
 .term:focus-within:not([data-dismissed]) .term-tip,
 .term[data-open] .term-tip {
-  visibility: visible;
-  opacity: 1;
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .term-tip {
+    transition: opacity 0.15s;
+  }
+  @starting-style {
+    .term-tip {
+      opacity: 0;
+    }
+  }
 }

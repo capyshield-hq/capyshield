@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import { GLOSSARY, isExternal, type TermId } from "@/lib/glossary";
 
 const base = process.env.NEXT_BASE_PATH ?? "";
@@ -16,6 +16,12 @@ export function Term({ id, children }: { id: TermId; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [hovered, setHovered] = useState(false);
+  // Open towards the left when the 18rem tip would run past the viewport's right edge.
+  const [alignEnd, setAlignEnd] = useState(false);
+  const place = (e: SyntheticEvent<HTMLElement>) => {
+    const { left } = e.currentTarget.getBoundingClientRect();
+    setAlignEnd(left + 288 > document.documentElement.clientWidth - 16);
+  };
   const external = isExternal(entry.href);
 
   // WCAG 1.4.13: Escape dismisses a hover/tap-shown tip even when focus is elsewhere.
@@ -42,7 +48,12 @@ export function Term({ id, children }: { id: TermId; children?: ReactNode }) {
           setDismissed(true);
         }
       }}
-      onMouseEnter={() => setHovered(true)}
+      onMouseEnter={(e) => {
+        place(e);
+        setHovered(true);
+      }}
+      onFocus={place}
+      onPointerDown={place}
       onMouseLeave={() => {
         setHovered(false);
         setDismissed(false);
@@ -70,7 +81,7 @@ export function Term({ id, children }: { id: TermId; children?: ReactNode }) {
       <span
         role="tooltip"
         id={tipId}
-        className="term-tip invisible absolute top-full left-0 z-50 w-72 pt-2 opacity-0 transition-opacity max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-4 max-sm:w-auto max-sm:pt-0"
+        className={`term-tip absolute top-full ${alignEnd ? "right-0" : "left-0"} z-50 hidden w-72 pt-2 max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-4 max-sm:w-auto max-sm:pt-0`}
       >
         <span className="block rounded-lg border border-slate-200 bg-popover p-3 text-[13px] leading-relaxed font-normal text-popover-foreground shadow-lg">
           <span className="block font-semibold">{entry.term}</span>
