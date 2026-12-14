@@ -619,8 +619,9 @@ async fn guard(
     }
     parse_tls(tls, &mut cfg)?;
     let cloud = if sync {
-        let client = capyshield_sync::Client::from_env().ok_or("--sync needs CAPYSHIELD_TOKEN (or CAPYSHIELD_API_KEY)")?;
-        let project = project_slug(Path::new("."));
+        let client = capyshield_sync::Client::from_env()?;
+        // Same project identity as `vex --sync` / `pq --sync` (hashed when vex.redact_paths is set).
+        let project = project_id(Path::new("."), cfg.vex.redact_paths);
         match client.pull_egress_policy(&project).await {
             Ok(t) => cfg.merge_team_egress(&t).map_err(|e| format!("cloud egress policy: {e}"))?,
             Err(e) => eprintln!("capyshield: could not pull the team egress policy ({e}); continuing with the local policy"),
@@ -927,7 +928,7 @@ async fn pq(
     let targets = targets.iter().map(|t| parse_target(t)).collect::<Result<Vec<_>, _>>()?;
     let mut cfg = load_config(config, Path::new("."))?.unwrap_or_default();
     let cloud = if sync {
-        let client = capyshield_sync::Client::from_env().ok_or("--sync needs CAPYSHIELD_TOKEN (or CAPYSHIELD_API_KEY)")?;
+        let client = capyshield_sync::Client::from_env()?;
         Some((client, project_id(Path::new("."), cfg.vex.redact_paths)))
     } else {
         None
@@ -1065,7 +1066,7 @@ async fn vex(
     let project = project_id(&repo, redact);
 
     let client = if sync && !dry_run {
-        Some(capyshield_sync::Client::from_env().ok_or("--sync needs CAPYSHIELD_TOKEN (or CAPYSHIELD_API_KEY); use --dry-run to preview")?)
+        Some(capyshield_sync::Client::from_env().map_err(|e| format!("{e}; use --dry-run to preview"))?)
     } else {
         None
     };
