@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="CapyShield %%VERSION%%">
+<title>%%PROJECT%% · CapyShield security report</title>
+<link rel="icon" type="image/png" href="%%LOGO%%">
+<script>
+(function () {
+  try {
+    var mode = localStorage.getItem("capyshield-theme") || "system";
+    var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    if (dark) document.documentElement.classList.add("dark");
+  } catch (e) {}
+})();
+</script>
+<style>%%CSS%%</style>
+</head>
+<body>
+<a class="skip-link" href="#findings">Skip to findings</a>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <a class="brand-link" href="https://capyshield.com" target="_blank" rel="noopener noreferrer" aria-label="CapyShield website"><img src="%%LOGO%%" alt="" width="28" height="28"><span class="brand-name">CapyShield</span></a>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-sub">Security report</span>
+    </div>
+    <div class="actions no-print">
+      <div class="seg" role="group" aria-label="Color theme">
+        <button type="button" class="seg-btn" data-theme-mode="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+        <button type="button" class="seg-btn" data-theme-mode="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+        <button type="button" class="seg-btn" data-theme-mode="system" aria-pressed="false" aria-label="System theme" title="System"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+      </div>
+      <button type="button" id="export-json" class="btn" aria-label="Export JSON" title="Download the findings currently shown as JSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg><span class="btn-text">Export JSON</span></button>
+      <button type="button" id="print-report" class="btn" aria-label="Print or save as PDF" title="Print or save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span class="btn-text">Print / PDF</span></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Security report</p>
+    <h1>%%PROJECT%%</h1>
+    <dl class="meta">
+      <div><dt>Target</dt><dd><code>%%TARGET%%</code></dd></div>
+      <div><dt>Generated</dt><dd><time id="generated" datetime="%%GENERATED%%">%%GENERATED%%</time></dd></div>
+      <div><dt>Scanner</dt><dd>CapyShield v%%VERSION%%</dd></div>
+    </dl>
+  </section>
+  %%VERDICT%%
+  <section class="kpis" aria-label="Findings by severity">%%CARDS%%</section>
+  %%INSIGHTS%%
+  <section id="findings" class="findings" aria-labelledby="findings-title">
+    <h2 id="findings-title" class="section-title">Findings</h2>
+    <div class="toolbar no-print">
+      <div class="toolbar-row">
+        <div class="search" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search findings" aria-keyshortcuts="/" placeholder="Search messages, rules, files…">
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+        <label class="select"><span class="sr-only">Module</span><select id="module-filter">%%MODULE_OPTIONS%%</select></label>
+        <label class="select"><span class="select-prefix">Group by</span><select id="group-by"><option value="severity">Severity</option><option value="module">Module</option><option value="file">File</option></select></label>
+        <button type="button" id="expand-all" class="btn" aria-pressed="false">Expand all</button>
+      </div>
+      <div class="toolbar-row">
+        <div class="chips" role="group" aria-label="Filter by severity">%%SEV_CHIPS%%</div>
+        <span class="spacer"></span>
+        <button type="button" id="clear-filters" class="btn btn-ghost" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Clear filters</button>
+        <p id="showing" class="count" aria-live="polite">%%TOTAL%% findings</p>
+      </div>
+    </div>
+    <div id="findings-list" class="list">%%LIST%%</div>
+    <div id="no-results" class="empty" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+      <h3>No findings match your filters</h3>
+      <p>Try a different search term, severity or module.</p>
+      <button type="button" class="btn js-clear-filters">Clear filters</button>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <a class="brand-link footer-brand" href="https://capyshield.com" target="_blank" rel="noopener noreferrer" aria-label="CapyShield website"><img src="%%LOGO%%" alt="" width="20" height="20"><span>CapyShield</span></a>
+    <p class="footer-note">Generated by CapyShield v%%VERSION%% · secret values are never included; secret findings carry sha256 fingerprints only.</p>
+    <a href="https://docs.capyshield.com/commands/report">Report documentation</a>
+  </div>
+</footer>
+<p id="sr-status" class="sr-only" aria-live="polite"></p>
+<script type="application/json" id="findings-data">%%FINDINGS_JSON%%</script>
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  var list = $("findings-list");
+  var rows = Array.prototype.slice.call(list.querySelectorAll(".f"));
+  // ponytail: lowercase text cached once; a linear scan per keystroke is fine well past 1000 rows.
+  var text = rows.map(function (r) { return r.textContent.toLowerCase(); });
+  var state = { q: "", sev: {}, mod: "" };
+  var search = $("search"), modSel = $("module-filter"), groupSel = $("group-by");
+  var showing = $("showing"), clearBtn = $("clear-filters"), noResults = $("no-results"), expandBtn = $("expand-all");
+  var groups = [];
+  var SEV = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };
+
+  // Rebuild group headings; groups keep first-seen order, so the group holding the most severe finding leads.
+  function regroup() {
+    if (!rows.length) return;
+    var mode = groupSel.value, order = [], by = {};
+    rows.forEach(function (r) {
+      var k = mode === "module" ? r.dataset.mod : mode === "file" ? r.dataset.file : r.dataset.sev;
+      if (!by[k]) { by[k] = []; order.push(k); }
+      by[k].push(r);
+    });
+    var frag = document.createDocumentFragment();
+    groups = order.map(function (k) {
+      var h = document.createElement("h3"), label = document.createElement("span"), n = document.createElement("span");
+      h.className = "g g-" + mode;
+      if (mode === "severity") h.setAttribute("data-sev", k);
+      label.className = "g-label";
+      label.textContent = mode === "severity" ? SEV[k] || k : k;
+      n.className = "g-n";
+      h.appendChild(label); h.appendChild(n); frag.appendChild(h);
+      var g = { el: h, n: n, c: 0 };
+      by[k].forEach(function (r) { r._g = g; frag.appendChild(r); });
+      return g;
+    });
+    list.textContent = "";
+    list.appendChild(frag);
+    apply();
+  }
+
+  function activeSev() { return Object.keys(state.sev).filter(function (k) { return state.sev[k]; }); }
+  function apply() {
+    var q = state.q.trim().toLowerCase(), act = activeSev(), shown = 0;
+    groups.forEach(function (g) { g.c = 0; });
+    rows.forEach(function (r, i) {
+      var ok = (!act.length || state.sev[r.dataset.sev]) && (!state.mod || r.dataset.mod === state.mod) && (!q || text[i].indexOf(q) !== -1);
+      r.hidden = !ok;
+      if (ok) { shown++; r._g.c++; }
+    });
+    groups.forEach(function (g) { g.el.hidden = !g.c; g.n.textContent = g.c; });
+    noResults.hidden = shown !== 0 || !rows.length;
+    var noun = rows.length === 1 ? " finding" : " findings";
+    showing.textContent = shown === rows.length ? rows.length + noun : "Showing " + shown + " of " + rows.length + noun;
+    clearBtn.hidden = !(q || act.length || state.mod);
+    document.querySelectorAll("[data-sev-chip]").forEach(function (el) {
+      var s = el.getAttribute("data-sev-chip");
+      el.setAttribute("aria-pressed", String(s === "" ? !act.length : !!state.sev[s]));
+    });
+    document.querySelectorAll("[data-sev-card]").forEach(function (el) {
+      var s = el.getAttribute("data-sev-card");
+      el.setAttribute("aria-pressed", String(act.length === 1 && !!state.sev[s]));
+    });
+  }
+  function toFindings() { $("findings").scrollIntoView({ behavior: "smooth", block: "start" }); }
+
+  document.querySelectorAll("[data-sev-chip]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var s = el.getAttribute("data-sev-chip");
+      if (s === "") state.sev = {}; else state.sev[s] = !state.sev[s];
+      apply();
+    });
+  });
+  // KPI cards select one severity exclusively; clicking the active card again clears it.
+  document.querySelectorAll("[data-sev-card]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var s = el.getAttribute("data-sev-card"), was = el.getAttribute("aria-pressed") === "true";
+      state.sev = {};
+      if (!was) state.sev[s] = true;
+      apply(); toFindings();
+    });
+  });
+  document.querySelectorAll("[data-mod-filter]").forEach(function (el) {
+    el.addEventListener("click", function () { modSel.value = state.mod = el.getAttribute("data-mod-filter"); apply(); toFindings(); });
+  });
+  document.querySelectorAll("[data-search]").forEach(function (el) {
+    el.addEventListener("click", function () { search.value = state.q = el.getAttribute("data-search"); apply(); toFindings(); });
+  });
+  search.addEventListener("input", function () { state.q = search.value; apply(); });
+  search.addEventListener("keydown", function (e) { if (e.key === "Escape" && search.value) { e.preventDefault(); search.value = state.q = ""; apply(); } });
+  modSel.addEventListener("change", function () { state.mod = modSel.value; apply(); });
+  groupSel.addEventListener("change", regroup);
+  function clearAll() {
+    state = { q: "", sev: {}, mod: "" };
+    search.value = ""; modSel.value = ""; apply(); search.focus();
+  }
+  clearBtn.addEventListener("click", clearAll);
+  document.querySelectorAll(".js-clear-filters").forEach(function (b) { b.addEventListener("click", clearAll); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && !e.metaKey && !e.ctrlKey && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+      e.preventDefault(); search.focus(); search.select();
+    }
+  });
+
+  function setOpen(r, open) {
+    r.querySelector(".f-toggle").setAttribute("aria-expanded", String(open));
+    r.classList.toggle("open", open);
+  }
+  expandBtn.addEventListener("click", function () {
+    var open = expandBtn.getAttribute("aria-pressed") !== "true";
+    rows.forEach(function (r) { setOpen(r, open); });
+    expandBtn.setAttribute("aria-pressed", String(open));
+    expandBtn.textContent = open ? "Collapse all" : "Expand all";
+  });
+  function announce(msg) { $("sr-status").textContent = msg; }
+  function copy(btn) {
+    var v = btn.getAttribute("data-copy");
+    function done() {
+      btn.classList.add("copied"); announce("Copied " + v);
+      setTimeout(function () { btn.classList.remove("copied"); }, 1200);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = v; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { if (document.execCommand("copy")) done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(v).then(done, fallback);
+    else fallback();
+  }
+  // One delegated listener instead of two per row.
+  list.addEventListener("click", function (e) {
+    var c = e.target.closest(".copy");
+    if (c) { copy(c); return; }
+    var t = e.target.closest(".f-toggle");
+    if (t) setOpen(t.closest(".f"), t.getAttribute("aria-expanded") !== "true");
+  });
+
+  var gen = $("generated");
+  try {
+    var d = new Date(gen.getAttribute("datetime"));
+    if (!isNaN(d)) {
+      gen.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(d);
+      gen.title = gen.getAttribute("datetime");
+    }
+  } catch (e) {}
+
+  var themeBtns = document.querySelectorAll("[data-theme-mode]");
+  var media = window.matchMedia("(prefers-color-scheme: dark)");
+  function savedMode() { try { return localStorage.getItem("capyshield-theme") || "system"; } catch (e) { return "system"; } }
+  function setTheme(mode, save) {
+    document.documentElement.classList.toggle("dark", mode === "dark" || (mode === "system" && media.matches));
+    themeBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-mode") === mode)); });
+    if (save) { try { localStorage.setItem("capyshield-theme", mode); } catch (e) {} }
+  }
+  themeBtns.forEach(function (b) { b.addEventListener("click", function () { setTheme(b.getAttribute("data-theme-mode"), true); }); });
+  media.addEventListener("change", function () { if (savedMode() === "system") setTheme("system", false); });
+  setTheme(savedMode(), false);
+  // Paper is light: print in the light theme, then restore.
+  window.addEventListener("beforeprint", function () { document.documentElement.classList.remove("dark"); });
+  window.addEventListener("afterprint", function () { setTheme(savedMode(), false); });
+  $("print-report").addEventListener("click", function () { window.print(); });
+
+  $("export-json").addEventListener("click", function () {
+    // Same envelope as `capyshield report generate --format json`, narrowed to the findings
+    // currently shown, with the summary recomputed and the active filters recorded.
+    var doc = JSON.parse($("findings-data").textContent || "{}");
+    var findings = (doc.findings || []).filter(function (_f, i) { return rows[i] && !rows[i].hidden; });
+    var bySev = {}, byMod = {};
+    findings.forEach(function (f) {
+      bySev[f.severity] = (bySev[f.severity] || 0) + 1;
+      byMod[f.module] = (byMod[f.module] || 0) + 1;
+    });
+    doc.summary = { total: findings.length, by_severity: bySev, by_module: byMod, sbom: doc.summary ? doc.summary.sbom : null };
+    doc.findings = findings;
+    doc.exported_at = new Date().toISOString();
+    doc.filters = { search: state.q.trim(), severities: activeSev(), module: state.mod, total_before_filters: rows.length };
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" }));
+    a.download = "capyshield-report-" + String(doc.project || "export").replace(/[^A-Za-z0-9._-]+/g, "-") + ".json";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  regroup();
+})();
+</script>
+</body>
+</html>

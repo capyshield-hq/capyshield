@@ -1,0 +1,6 @@
+services:
+  app:
+    privileged: true
+    network_mode: host
+    cap_add: ["SYS_ADMIN"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]

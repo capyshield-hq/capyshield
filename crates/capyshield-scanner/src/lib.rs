@@ -27,6 +27,14 @@ impl Finding {
     }
 }
 
+/// One builtin-rule match at a byte span (see `Scanner::scan_matches`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Match {
+    pub id: String,
+    pub start: usize,
+    pub end: usize,
+}
+
 pub struct Scanner {
     prefilter: Option<AhoCorasick>,
     /// Prefilter pattern index -> rule index.
@@ -192,6 +200,29 @@ impl Scanner {
             }
         }
         out.into_iter().collect()
+    }
+
+    /// Every builtin-rule match with its byte span (for file scanners that need locations).
+    /// ENV/PII findings are not included; their spans are not tracked by the payload scan.
+    pub fn scan_matches(&self, data: &[u8]) -> Vec<Match> {
+        let Some(pf) = &self.prefilter else { return vec![] };
+        let candidates: BTreeSet<usize> = pf
+            .find_overlapping_iter(data)
+            .map(|m| self.keyword_rule[m.pattern().as_usize()])
+            .collect();
+        let mut out: Vec<Match> = candidates
+            .into_iter()
+            .flat_map(|i| {
+                let (id, re) = &self.rules[i];
+                re.find_iter(data).map(move |m| Match {
+                    id: id.to_string(),
+                    start: m.start(),
+                    end: m.end(),
+                })
+            })
+            .collect();
+        out.sort_by_key(|m| (m.start, m.end));
+        out
     }
 
     /// High-entropy token check for a header value or query parameter value.

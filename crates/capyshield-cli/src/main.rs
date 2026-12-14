@@ -14,6 +14,11 @@ const EXIT_EGRESS_VIOLATION: u8 = 2;
 const EXIT_VULNERABLE: u8 = 3;
 const EXIT_ACTIONS_FINDING: u8 = 4;
 const EXIT_PQ: u8 = 5;
+const EXIT_SECRETS: u8 = 6;
+const EXIT_CONTAINER: u8 = 7;
+const EXIT_K8S: u8 = 8;
+const EXIT_REPORT: u8 = 9;
+const EXIT_AGENT: u8 = 10;
 
 const VEX_RULES_TEMPLATE: &str = r#"# Local VEX triage decisions, committed with your repo. They take precedence over reachability analysis.
 rules: []
@@ -28,7 +33,7 @@ rules: []
 #[command(
     name = "capyshield",
     version,
-    about = "Deterministic zero-trust egress guard and local VEX/reachability engine"
+    about = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, and CI, container, Kubernetes and MCP audits"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -159,6 +164,56 @@ enum Cmd {
         #[arg(last = true)]
         command: Vec<String>,
     },
+    /// Scan a whole folder at once: secrets, Actions, containers, Kubernetes, MCP configs and lockfiles
+    #[command(after_help = "Runs the same checks as `report generate`. Examples:\n  \
+                            capyshield scan .\n  \
+                            capyshield scan my-app/\n  \
+                            capyshield scan my-app/ --fail-on critical\n  \
+                            capyshield scan my-app/ --format sarif -o capyshield.sarif")]
+    Scan {
+        /// Folder to scan [default: current directory]
+        #[arg(default_value = ".", hide_default_value = true)]
+        path: PathBuf,
+        /// Output format
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "json", "sarif"])]
+        format: String,
+        /// Write to this file instead of stdout
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+        /// Exit 9 if any finding is at or above this severity: critical | high | medium | low [default: high]
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
+    },
+    /// Scan files, staged changes or Git history for leaked secrets (matched values are never printed)
+    Secrets {
+        #[command(subcommand)]
+        secrets: SecretsCmd,
+    },
+    /// Generate a CycloneDX or SPDX SBOM from lockfiles in a directory (offline)
+    Sbom {
+        #[command(subcommand)]
+        sbom: SbomCmd,
+    },
+    /// Audit Dockerfiles and docker-compose files (or inspect a local image with --image)
+    Container {
+        #[command(subcommand)]
+        container: ContainerCmd,
+    },
+    /// Audit Kubernetes YAML manifests (offline; no cluster contact)
+    K8s {
+        #[command(subcommand)]
+        k8s: K8sCmd,
+    },
+    /// Local security controls for AI coding agents and MCP servers (egress enforcement only)
+    Agent {
+        #[command(subcommand)]
+        agent: AgentCmd,
+    },
+    /// Write one offline report (terminal, JSON, HTML or SARIF) covering every scanner module
+    Report {
+        #[command(subcommand)]
+        report: ReportCmd,
+    },
     /// Write a capyshield.yaml template, .capyshield/vex-rules.yaml and a local root CA (~/.capyshield)
     Init {
         /// Overwrite an existing capyshield.yaml
@@ -167,6 +222,195 @@ enum Cmd {
         /// Skip creating the local root CA
         #[arg(long)]
         no_ca: bool,
+        /// Also install a pre-commit Git hook running `capyshield secrets scan --staged`
+        #[arg(long)]
+        git_hook: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum SecretsCmd {
+    /// Scan a file or directory, staged changes, or Git history
+    Scan {
+        /// File or directory to scan
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Scan staged (index) contents instead of the working tree
+        #[arg(long)]
+        staged: bool,
+        /// Scan lines added anywhere in Git history (findings are marked "historical")
+        #[arg(long)]
+        history: bool,
+        /// Output format
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "json", "sarif"])]
+        format: String,
+        /// Exit 6 if any finding is at or above this severity: critical | high | medium | low [default: high]
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
+        /// Custom pattern NAME=REGEX (repeatable)
+        #[arg(long = "pattern")]
+        patterns: Vec<String>,
+        /// Exclude path glob (repeatable), e.g. 'fixtures/**'
+        #[arg(long)]
+        exclude: Vec<String>,
+        /// Allowlist file, one entry per line: a path glob, `rule:<id>` or `fingerprint:sha256:<hex>`
+        #[arg(long)]
+        allowlist: Option<PathBuf>,
+        /// Suppress findings already recorded in this baseline JSON file
+        #[arg(long)]
+        baseline: Option<PathBuf>,
+        /// Record current findings (before allowlist/baseline filtering) as a baseline JSON file
+        #[arg(long)]
+        write_baseline: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum SbomCmd {
+    /// Generate an SBOM from lockfiles in a directory
+    Generate {
+        /// Directory holding the lockfile(s): Cargo.lock, package-lock.json, poetry.lock, requirements.txt, go.mod
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// SBOM format
+        #[arg(long, default_value = "cyclonedx", value_parser = ["cyclonedx", "spdx"])]
+        format: String,
+        /// Write to this file instead of stdout
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum ContainerCmd {
+    /// Audit Dockerfiles/compose in a directory, or a local image with --image
+    Scan {
+        /// File or directory to scan
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Inspect an already-pulled local Docker image instead of scanning files
+        #[arg(long)]
+        image: Option<String>,
+        /// Output format
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "json", "sarif"])]
+        format: String,
+        /// Exit 7 if any finding is at or above this severity: critical | high | medium | low [default: high]
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum K8sCmd {
+    /// Audit Kubernetes YAML manifests (offline)
+    Scan {
+        /// File or directory of manifests
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Output format
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "json", "sarif"])]
+        format: String,
+        /// Exit 8 if any finding is at or above this severity: critical | high | medium | low [default: high]
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum AgentCmd {
+    /// Write a capyshield.yaml agent egress policy and a wrapped .mcp.json (network enforcement only)
+    Init {
+        /// claude | cursor | codex | windsurf | grok | kimi | gemini | qwen | opencode | aider (claude-code is accepted as an alias for claude)
+        #[arg(long, default_value = "claude")]
+        agent: String,
+        /// Directory to write into
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+        /// Overwrite existing files
+        #[arg(long)]
+        force: bool,
+    },
+    /// Check capyshield.yaml, MCP configs and the agent binary (exit 1 on any failed check)
+    Doctor {
+        /// Agent to check for on PATH: claude | cursor | codex | windsurf | grok | kimi | gemini | qwen | opencode | aider
+        #[arg(long)]
+        agent: Option<String>,
+        /// Project directory
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+    },
+    /// Validate agent-related configuration
+    Policy {
+        #[command(subcommand)]
+        policy: PolicyCmd,
+    },
+    /// Inspect MCP server configurations
+    Mcp {
+        #[command(subcommand)]
+        mcp: McpCmd,
+    },
+    /// Run an agent binary through the egress guard under an agent profile (network enforcement only)
+    Run {
+        /// Agent profile name from capyshield.yaml `agents:` (e.g. strict, claude)
+        #[arg(long)]
+        profile: Option<String>,
+        /// Policy file (default: ./capyshield.yaml if present)
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// TLS handling: sni (no decryption) or mitm (inspect HTTPS payloads with a local CA)
+        #[arg(long)]
+        tls: Option<String>,
+        /// Agent command to run, after `--` (e.g. -- claude)
+        #[arg(last = true, required = true)]
+        command: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum PolicyCmd {
+    /// Validate capyshield.yaml and any MCP configs in the directory
+    Validate {
+        /// Project directory
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+        /// Explicit policy file instead of <dir>/capyshield.yaml
+        #[arg(long)]
+        config: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum McpCmd {
+    /// Scan an MCP config file or a directory of them
+    Scan {
+        /// MCP config file, or a directory holding .mcp.json, .cursor/mcp.json, ...
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Output format
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "json", "sarif"])]
+        format: String,
+        /// Exit 10 if any finding is at or above this severity: critical | high | medium | low [default: high]
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum ReportCmd {
+    /// Generate the unified report
+    Generate {
+        /// Folder to scan [default: current directory]
+        #[arg(default_value = ".", hide_default_value = true)]
+        path: PathBuf,
+        /// Output format
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "json", "html", "sarif"])]
+        format: String,
+        /// Write to this file instead of stdout
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+        /// Exit 9 if any finding is at or above this severity: critical | high | medium | low [default: high]
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
     },
 }
 
@@ -240,12 +484,67 @@ async fn main() -> ExitCode {
             targets,
             command,
         } => pq(config, tls, report, summary, cbom, fail_on, sync, targets, command).await,
-        Cmd::Init { force, no_ca } => init(force, no_ca),
+        // Shares the `report generate` code path; only the format set differs (no HTML).
+        Cmd::Scan {
+            path,
+            format,
+            output,
+            fail_on,
+        } => report_cmd(path, &format, output, fail_on),
+        Cmd::Secrets { secrets } => match secrets {
+            SecretsCmd::Scan {
+                path,
+                staged,
+                history,
+                format,
+                fail_on,
+                patterns,
+                exclude,
+                allowlist,
+                baseline,
+                write_baseline,
+            } => secrets_cmd(
+                path,
+                staged,
+                history,
+                &format,
+                fail_on,
+                &patterns,
+                &exclude,
+                allowlist,
+                baseline,
+                write_baseline,
+            ),
+        },
+        Cmd::Sbom { sbom } => match sbom {
+            SbomCmd::Generate { path, format, output } => sbom_cmd(path, &format, output),
+        },
+        Cmd::Container { container } => match container {
+            ContainerCmd::Scan {
+                path,
+                image,
+                format,
+                fail_on,
+            } => container_cmd(path, image, &format, fail_on),
+        },
+        Cmd::K8s { k8s } => match k8s {
+            K8sCmd::Scan { path, format, fail_on } => k8s_cmd(path, &format, fail_on),
+        },
+        Cmd::Agent { agent } => agent_cmd(agent).await,
+        Cmd::Report { report } => match report {
+            ReportCmd::Generate {
+                path,
+                format,
+                output,
+                fail_on,
+            } => report_cmd(path, &format, output, fail_on),
+        },
+        Cmd::Init { force, no_ca, git_hook } => init(force, no_ca, git_hook),
     };
     match result {
         Ok(code) => ExitCode::from(code),
         Err(e) => {
-            eprintln!("{} {e}", "capyshield: error:".red().bold());
+            eprintln!("{} {}", "capyshield: error:".red().bold(), capyshield::scan::term_safe(&e));
             ExitCode::from(EXIT_ERROR)
         }
     }
@@ -896,7 +1195,8 @@ fn actions(repo: PathBuf, fail_on: Vec<String>, json: bool) -> Result<u8, String
                 "medium" => f.severity.yellow(),
                 _ => f.severity.red(),
             };
-            eprintln!("  {sev} {} {}:{} {}", f.rule, f.file, f.line, f.message);
+            let t = capyshield::scan::term_safe;
+            eprintln!("  {sev} {} {}:{} {}", t(f.rule), t(&f.file), f.line, t(&f.message));
         }
     }
     let bad = actions::violations(&findings, &fail_on);
@@ -911,9 +1211,310 @@ fn actions(repo: PathBuf, fail_on: Vec<String>, json: bool) -> Result<u8, String
     Ok(0)
 }
 
+fn local_scanner() -> Scanner {
+    // No runtime ENV fingerprints for file scans: files are compared against builtin patterns only.
+    Scanner::new(&capyshield_policy::Scan::default(), std::iter::empty::<(String, String)>())
+}
+
+fn fail_on_or_default(fail_on: Vec<String>) -> Result<Vec<String>, String> {
+    if fail_on.is_empty() {
+        Ok(vec!["high".into()])
+    } else {
+        capyshield::scan::parse_fail_on(&fail_on)
+    }
+}
+
+fn emit_findings(findings: &[capyshield::scan::Finding], format: &str) -> Result<(), String> {
+    match format {
+        "terminal" => {
+            for f in findings {
+                let sev = match f.severity {
+                    "critical" | "high" => f.severity.red(),
+                    "medium" => f.severity.yellow(),
+                    _ => f.severity.normal(),
+                };
+                let t = capyshield::scan::term_safe;
+                println!("  {sev} {} {}:{} {}", t(&f.rule), t(&f.file), f.line, t(&f.message));
+            }
+        }
+        "json" => println!("{}", serde_json::to_string_pretty(findings).unwrap()),
+        "sarif" => println!("{}", serde_json::to_string_pretty(&capyshield::scan::sarif(findings)).unwrap()),
+        other => return Err(format!("--format {other:?}: expected terminal, json or sarif")),
+    }
+    Ok(())
+}
+
+fn report_findings(findings: &[capyshield::scan::Finding], fail_on: &[String], exit: u8, label: &str) -> u8 {
+    let counts = capyshield::report::summary_counts(findings);
+    eprintln!(
+        "{} {} finding(s): {} critical, {} high, {} medium, {} low",
+        "capyshield:".cyan().bold(),
+        findings.len(),
+        counts.get("critical").copied().unwrap_or(0),
+        counts.get("high").copied().unwrap_or(0),
+        counts.get("medium").copied().unwrap_or(0),
+        counts.get("low").copied().unwrap_or(0),
+    );
+    let bad = capyshield::scan::violations(findings, fail_on);
+    if bad > 0 {
+        eprintln!(
+            "{} {bad} {label} finding(s) at or above {}",
+            "capyshield: FAIL".red().bold(),
+            fail_on.join(",")
+        );
+        return exit;
+    }
+    0
+}
+
+#[allow(clippy::too_many_arguments)]
+fn secrets_cmd(
+    path: PathBuf,
+    staged: bool,
+    history: bool,
+    format: &str,
+    fail_on: Vec<String>,
+    patterns: &[String],
+    exclude: &[String],
+    allowlist: Option<PathBuf>,
+    baseline: Option<PathBuf>,
+    write_baseline: Option<PathBuf>,
+) -> Result<u8, String> {
+    if staged && history {
+        return Err("--staged and --history cannot be used together".into());
+    }
+    let fail_on = fail_on_or_default(fail_on)?;
+    let custom = capyshield::secrets::parse_custom(patterns)?;
+    let scanner = local_scanner();
+    let mut findings = if staged {
+        capyshield::secrets::scan_staged(&path, &scanner, &custom)?
+    } else if history {
+        capyshield::secrets::scan_history(&path, &scanner, &custom)?
+    } else {
+        capyshield::secrets::scan_path(&path, &scanner, &custom, exclude)?
+    };
+    // scan_path applies --exclude while walking; staged/history findings are filtered here.
+    findings.retain(|f| !exclude.iter().any(|g| capyshield::scan::glob_match(g, &f.file)));
+    if let Some(out) = &write_baseline {
+        let body = serde_json::to_string_pretty(&capyshield::secrets::baseline_of(&findings)).unwrap();
+        std::fs::write(out, body).map_err(|e| format!("{}: {e}", out.display()))?;
+        eprintln!("{} wrote baseline {}", "capyshield:".cyan().bold(), out.display());
+    }
+    let allow = match &allowlist {
+        Some(p) => {
+            let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            capyshield::secrets::Allowlist::parse(&text)?
+        }
+        None => capyshield::secrets::Allowlist::default(),
+    };
+    let base = match &baseline {
+        Some(p) => {
+            let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            capyshield::secrets::parse_baseline(&text)?
+        }
+        None => vec![],
+    };
+    findings = capyshield::secrets::filter_findings(findings, &allow, &base);
+    emit_findings(&findings, format)?;
+    Ok(report_findings(&findings, &fail_on, EXIT_SECRETS, "secret"))
+}
+
+fn sbom_cmd(path: PathBuf, format: &str, output: Option<PathBuf>) -> Result<u8, String> {
+    if !matches!(format, "cyclonedx" | "spdx") {
+        return Err(format!("--format {format:?}: expected cyclonedx or spdx"));
+    }
+    let (comps, edges, ecos) = capyshield::sbom::generate(&path)?;
+    let ts = now_rfc3339();
+    let doc = if format == "spdx" {
+        capyshield::sbom::spdx(&comps, &edges, &ts, &project_slug(&path))
+    } else {
+        capyshield::sbom::cyclonedx(&comps, &edges, &ts)
+    };
+    let body = serde_json::to_string_pretty(&doc).unwrap();
+    match &output {
+        Some(p) => {
+            std::fs::write(p, format!("{body}\n")).map_err(|e| format!("{}: {e}", p.display()))?;
+            eprintln!(
+                "{} wrote {} ({} components: {})",
+                "capyshield:".cyan().bold(),
+                p.display(),
+                comps.len(),
+                ecos.join(", ")
+            );
+        }
+        None => println!("{body}"),
+    }
+    Ok(0)
+}
+
+fn container_cmd(path: PathBuf, image: Option<String>, format: &str, fail_on: Vec<String>) -> Result<u8, String> {
+    let fail_on = fail_on_or_default(fail_on)?;
+    let scanner = local_scanner();
+    let findings = match &image {
+        Some(img) => {
+            let out = std::process::Command::new("docker")
+                .args(["image", "inspect", "--", img])
+                .output()
+                .map_err(|e| format!("docker: {e} (--image needs a local Docker daemon; no registry is contacted)"))?;
+            if !out.status.success() {
+                return Err(format!(
+                    "docker image inspect {img}: {}",
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ));
+            }
+            capyshield::container::audit_image_inspect(img, &String::from_utf8_lossy(&out.stdout))?
+        }
+        None => capyshield::container::scan_path(&path, &scanner)?,
+    };
+    emit_findings(&findings, format)?;
+    Ok(report_findings(&findings, &fail_on, EXIT_CONTAINER, "container"))
+}
+
+fn k8s_cmd(path: PathBuf, format: &str, fail_on: Vec<String>) -> Result<u8, String> {
+    let fail_on = fail_on_or_default(fail_on)?;
+    let findings = capyshield::k8s::scan_path(&path, &local_scanner())?;
+    emit_findings(&findings, format)?;
+    Ok(report_findings(&findings, &fail_on, EXIT_K8S, "kubernetes"))
+}
+
+fn report_cmd(path: PathBuf, format: &str, output: Option<PathBuf>, fail_on: Vec<String>) -> Result<u8, String> {
+    if !matches!(format, "terminal" | "json" | "html" | "sarif") {
+        return Err(format!("--format {format:?}: expected terminal, json, html or sarif"));
+    }
+    let fail_on = fail_on_or_default(fail_on)?;
+    let report = capyshield::report::aggregate(&path, &local_scanner())?;
+    // Resolved folder name (e.g. `my-app`), never a bare `.`.
+    let project = project_slug(&path);
+    let body = match format {
+        "terminal" => capyshield::report::to_terminal(&report, &project),
+        "json" => format!(
+            "{}\n",
+            serde_json::to_string_pretty(&capyshield::report::to_json(&report, &project, &now_rfc3339())).unwrap()
+        ),
+        "html" => capyshield::report::to_html(&report, &project, &path.display().to_string(), &now_rfc3339()),
+        _ => {
+            let mut sarif = capyshield::scan::sarif(&report.findings);
+            sarif["runs"][0]["automationDetails"] = serde_json::json!({ "id": format!("capyshield/{project}/") });
+            format!("{}\n", serde_json::to_string_pretty(&sarif).unwrap())
+        }
+    };
+    match &output {
+        Some(p) => {
+            std::fs::write(p, &body).map_err(|e| format!("{}: {e}", p.display()))?;
+            eprintln!("{} wrote {}", "capyshield:".cyan().bold(), p.display());
+        }
+        None => print!("{body}"),
+    }
+    Ok(report_findings(&report.findings, &fail_on, EXIT_REPORT, "report"))
+}
+
+async fn agent_cmd(agent: AgentCmd) -> Result<u8, String> {
+    match agent {
+        AgentCmd::Init { agent, dir, force } => {
+            let (yaml, mcp) = capyshield::agent::templates(&agent)?;
+            let say = |created: bool, p: &Path| {
+                let verb = if created { "created".green() } else { "exists ".yellow() };
+                eprintln!("  {verb} {}", p.display());
+            };
+            let cfg = dir.join("capyshield.yaml");
+            say(write_new(&cfg, &yaml, force)?, &cfg);
+            let mcp_path = dir.join(".mcp.json");
+            say(write_new(&mcp_path, &mcp, force)?, &mcp_path);
+            eprintln!(
+                "Network egress only: wrap agents with `capyshield agent run --profile <name> -- <agent>` (see `capyshield agent --help`)."
+            );
+            Ok(0)
+        }
+        AgentCmd::Doctor { agent, dir } => {
+            let checks = capyshield::agent::doctor(&dir, agent.as_deref());
+            let mut failed = 0;
+            for c in &checks {
+                let mark = if c.ok { "ok  ".green() } else { "FAIL".red().bold() };
+                if !c.ok {
+                    failed += 1;
+                }
+                println!("  {mark} {}", capyshield::scan::term_safe(&c.label));
+            }
+            Ok(if failed > 0 { EXIT_ERROR } else { 0 })
+        }
+        AgentCmd::Policy { policy } => match policy {
+            PolicyCmd::Validate { dir, config } => {
+                let cfg_path = config.unwrap_or_else(|| dir.join("capyshield.yaml"));
+                let text = std::fs::read_to_string(&cfg_path).map_err(|e| format!("{}: {e}", cfg_path.display()))?;
+                Config::parse(&text).map_err(|e| format!("{}: {e}", cfg_path.display()))?;
+                println!("{} {} is valid", "ok".green().bold(), cfg_path.display());
+                let scanner = local_scanner();
+                let mut findings = vec![];
+                for path in capyshield::agent::discover_mcp_configs(&dir) {
+                    let rel = path.strip_prefix(&dir).unwrap_or(&path).to_string_lossy().into_owned();
+                    if let Ok(text) = std::fs::read_to_string(&path) {
+                        findings.extend(capyshield::agent::scan_mcp(&rel, &text, &scanner)?);
+                    }
+                }
+                emit_findings(&findings, "terminal")?;
+                Ok(report_findings(&findings, &["high".into()], EXIT_AGENT, "MCP"))
+            }
+        },
+        AgentCmd::Mcp { mcp } => match mcp {
+            McpCmd::Scan { path, format, fail_on } => {
+                let fail_on = fail_on_or_default(fail_on)?;
+                let scanner = local_scanner();
+                let mut findings = vec![];
+                if path.is_dir() {
+                    let configs = capyshield::agent::discover_mcp_configs(&path);
+                    if configs.is_empty() {
+                        return Err(format!(
+                            "{}: no MCP config found (looked for {})",
+                            path.display(),
+                            capyshield::agent::MCP_CONFIGS.join(", ")
+                        ));
+                    }
+                    for cfg in &configs {
+                        let rel = cfg.strip_prefix(&path).unwrap_or(cfg).to_string_lossy().into_owned();
+                        let text = std::fs::read_to_string(cfg).map_err(|e| format!("{}: {e}", cfg.display()))?;
+                        findings.extend(capyshield::agent::scan_mcp(&rel, &text, &scanner)?);
+                    }
+                } else {
+                    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                    findings = capyshield::agent::scan_mcp(&path.to_string_lossy(), &text, &scanner)?;
+                }
+                emit_findings(&findings, &format)?;
+                Ok(report_findings(&findings, &fail_on, EXIT_AGENT, "MCP"))
+            }
+        },
+        AgentCmd::Run {
+            profile,
+            config,
+            tls,
+            command,
+        } => {
+            let mut cfg = load_config(config, Path::new("."))?.unwrap_or_default();
+            if let Some(p) = &profile
+                && !cfg.agents.contains_key(p)
+            {
+                let known: Vec<&str> = cfg.agents.keys().map(String::as_str).collect();
+                return Err(format!(
+                    "--profile {p:?}: not defined in capyshield.yaml agents (available: {})",
+                    known.join(", ")
+                ));
+            }
+            cfg.mode = Mode::Enforce;
+            cfg.fail_mode = FailMode::FailClosed;
+            parse_tls(tls, &mut cfg)?;
+            run_guarded(cfg, profile, None, None, None, command).await
+        }
+    }
+}
+
 fn write_new(path: &Path, body: &str, force: bool) -> Result<bool, String> {
-    if path.exists() && !force {
-        return Ok(false);
+    // Never write through a symlink: a committed (possibly dangling) link would make `init` create or
+    // overwrite a file outside the repo. symlink_metadata also counts a dangling link as existing.
+    match path.symlink_metadata() {
+        Ok(m) if m.file_type().is_symlink() => {
+            return Err(format!("{} is a symlink; refusing to write through it", path.display()));
+        }
+        Ok(_) if !force => return Ok(false),
+        _ => {}
     }
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -922,7 +1523,7 @@ fn write_new(path: &Path, body: &str, force: bool) -> Result<bool, String> {
     Ok(true)
 }
 
-fn init(force: bool, no_ca: bool) -> Result<u8, String> {
+fn init(force: bool, no_ca: bool, git_hook: bool) -> Result<u8, String> {
     let say = |created: bool, p: &Path| {
         let verb = if created { "created".green() } else { "exists ".yellow() };
         eprintln!("  {verb} {}", p.display());
@@ -931,6 +1532,10 @@ fn init(force: bool, no_ca: bool) -> Result<u8, String> {
     say(write_new(cfg, capyshield_policy::TEMPLATE, force)?, cfg);
     let rules = Path::new(".capyshield/vex-rules.yaml");
     say(write_new(rules, VEX_RULES_TEMPLATE, false)?, rules);
+    if git_hook {
+        let hook = capyshield::secrets::install_git_hook(Path::new("."))?;
+        say(true, &hook);
+    }
     if no_ca {
         return Ok(0);
     }

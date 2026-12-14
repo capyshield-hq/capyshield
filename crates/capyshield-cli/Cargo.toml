@@ -1,6 +1,6 @@
 [package]
 name = "capyshield"
-description = "Deterministic zero-trust egress guard and local VEX/reachability engine"
+description = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, and CI, container, Kubernetes and MCP audits"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
@@ -31,3 +31,8 @@ clap.workspace = true
 colored.workspace = true
 tracing-subscriber.workspace = true
 time.workspace = true
+regex.workspace = true
+base64.workspace = true
+sha2.workspace = true
+hex.workspace = true
+toml.workspace = true

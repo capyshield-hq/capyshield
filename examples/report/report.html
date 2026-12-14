@@ -1,0 +1,1608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="CapyShield 0.4.0">
+<title>examples · CapyShield security report</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<script>
+(function () {
+  try {
+    var mode = localStorage.getItem("capyshield-theme") || "system";
+    var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    if (dark) document.documentElement.classList.add("dark");
+  } catch (e) {}
+})();
+</script>
+<style>/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
+@layer theme, base, components, utilities;
+@layer theme {
+  :root, :host {
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+      "Segoe UI Symbol", "Noto Color Emoji";
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+      "Courier New", monospace;
+    --default-font-family: var(--font-sans);
+    --default-mono-font-family: var(--font-mono);
+  }
+}
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  html, :host {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+    font-feature-settings: var(--default-font-feature-settings, normal);
+    font-variation-settings: var(--default-font-variation-settings, normal);
+    -webkit-tap-highlight-color: transparent;
+  }
+  hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  abbr:where([title]) {
+    -webkit-text-decoration: underline dotted;
+    text-decoration: underline dotted;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  a {
+    color: inherit;
+    -webkit-text-decoration: inherit;
+    text-decoration: inherit;
+  }
+  b, strong {
+    font-weight: bolder;
+  }
+  code, kbd, samp, pre {
+    font-family: var(--default-mono-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
+    font-feature-settings: var(--default-mono-font-feature-settings, normal);
+    font-variation-settings: var(--default-mono-font-variation-settings, normal);
+    font-size: 1em;
+  }
+  small {
+    font-size: 80%;
+  }
+  sub, sup {
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  sub {
+    bottom: -0.25em;
+  }
+  sup {
+    top: -0.5em;
+  }
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+  :-moz-focusring:where(:not(iframe)) {
+    outline: auto;
+  }
+  progress {
+    vertical-align: baseline;
+  }
+  summary {
+    display: list-item;
+  }
+  ol, ul, menu {
+    list-style: none;
+  }
+  img, svg, video, canvas, audio, iframe, embed, object {
+    display: block;
+    vertical-align: middle;
+  }
+  img, video {
+    max-width: 100%;
+    height: auto;
+  }
+  button, input, select, optgroup, textarea, ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  :where(select:is([multiple], [size])) optgroup {
+    font-weight: bolder;
+  }
+  :where(select:is([multiple], [size])) optgroup option {
+    padding-inline-start: 20px;
+  }
+  ::file-selector-button {
+    margin-inline-end: 4px;
+  }
+  ::placeholder {
+    opacity: 1;
+  }
+  @supports (not (-webkit-appearance: -apple-pay-button))  or (contain-intrinsic-size: 1px) {
+    ::placeholder {
+      color: currentcolor;
+      @supports (color: color-mix(in lab, red, red)) {
+        color: color-mix(in oklab, currentcolor 50%, transparent);
+      }
+    }
+  }
+  textarea {
+    resize: vertical;
+  }
+  ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+  ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+  ::-webkit-datetime-edit {
+    display: inline-flex;
+  }
+  ::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+  ::-webkit-datetime-edit, ::-webkit-datetime-edit-year-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-minute-field, ::-webkit-datetime-edit-second-field, ::-webkit-datetime-edit-millisecond-field, ::-webkit-datetime-edit-meridiem-field {
+    padding-block: 0;
+  }
+  ::-webkit-calendar-picker-indicator {
+    line-height: 1;
+  }
+  :-moz-ui-invalid {
+    box-shadow: none;
+  }
+  button, input:where([type="button"], [type="reset"], [type="submit"]), ::file-selector-button {
+    appearance: button;
+  }
+  ::-webkit-inner-spin-button, ::-webkit-outer-spin-button {
+    height: auto;
+  }
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+}
+@layer utilities;
+:root {
+  color-scheme: light;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --bg: oklch(0.985 0.002 165);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.967 0.003 165);
+  --border: oklch(0.922 0.005 165);
+  --border-strong: oklch(0.87 0.006 165);
+  --fg: oklch(0.205 0.006 165);
+  --fg-2: oklch(0.371 0.008 165);
+  --muted: oklch(0.49 0.008 165);
+  --brand: oklch(0.49 0.112 165.612);
+  --ring: oklch(0.696 0.17 162.48);
+  --critical: oklch(0.505 0.213 27.518);
+  --high: oklch(0.535 0.19 38.402);
+  --medium: oklch(0.525 0.125 66.442);
+  --low: oklch(0.5 0.134 242.749);
+  --ok: oklch(0.508 0.118 165.612);
+  --shadow: 0 1px 2px oklch(0.2 0.01 165 / 6%), 0 1px 3px oklch(0.2 0.01 165 / 4%);
+  --radius: 12px;
+}
+.dark {
+  color-scheme: dark;
+  --bg: oklch(0.15 0.005 165);
+  --surface: oklch(0.19 0.006 165);
+  --surface-2: oklch(0.235 0.007 165);
+  --border: oklch(0.28 0.007 165);
+  --border-strong: oklch(0.36 0.008 165);
+  --fg: oklch(0.985 0.002 165);
+  --fg-2: oklch(0.87 0.006 165);
+  --muted: oklch(0.72 0.008 165);
+  --brand: oklch(0.765 0.177 163.223);
+  --ring: oklch(0.765 0.177 163.223);
+  --critical: oklch(0.712 0.181 22.216);
+  --high: oklch(0.75 0.183 55.934);
+  --medium: oklch(0.828 0.189 84.429);
+  --low: oklch(0.746 0.16 232.661);
+  --ok: oklch(0.765 0.177 163.223);
+  --shadow: 0 1px 2px oklch(0 0 0 / 30%);
+}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  code,
+  kbd {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+  a {
+    color: var(--brand);
+    text-underline-offset: 3px;
+  }
+  svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+@layer components {
+  .wrap {
+    max-width: 1200px;
+    margin-inline: auto;
+    padding-inline: 24px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .skip-link {
+    position: absolute;
+    left: 12px;
+    top: -48px;
+    z-index: 60;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .skip-link:focus {
+    top: 12px;
+  }
+  .mono {
+    font-family: var(--font-mono);
+  }
+  .sev-critical {
+    --c: var(--critical);
+  }
+  .sev-high {
+    --c: var(--high);
+  }
+  .sev-medium {
+    --c: var(--medium);
+  }
+  .sev-low {
+    --c: var(--low);
+  }
+  .sev-ok {
+    --c: var(--ok);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--c, var(--muted));
+    flex: none;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--fg);
+    font-weight: 500;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  .btn:hover {
+    background: var(--surface-2);
+  }
+  .btn[aria-pressed="true"] {
+    border-color: var(--brand);
+    color: var(--brand);
+  }
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+  }
+  .btn-ghost:hover {
+    color: var(--fg);
+  }
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .topbar-inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 6px;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .brand-link img {
+    width: 28px;
+    height: 28px;
+  }
+  .brand-name {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .brand-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border-strong);
+  }
+  .brand-sub {
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .seg {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+  }
+  .seg-btn {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 28px;
+    border-radius: 6px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .seg-btn:hover {
+    color: var(--fg);
+  }
+  .seg-btn[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+  }
+  .hero {
+    padding: 32px 0 20px;
+  }
+  .eyebrow {
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .hero h1 {
+    margin-top: 4px;
+    font-size: 30px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 28px;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .meta div {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+  .meta dd {
+    color: var(--fg-2);
+    overflow-wrap: anywhere;
+  }
+  .card,
+  .verdict,
+  .kpi,
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .verdict {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: auto 1fr minmax(220px, 300px);
+    gap: 20px;
+    align-items: center;
+    padding: 20px 24px;
+    border-left: 4px solid var(--c);
+  }
+  .verdict-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    color: var(--c);
+    background: var(--c);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in oklab, var(--c) 12%, transparent);
+    }
+  }
+  .verdict-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  .verdict-kicker {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .verdict h2 {
+    margin-top: 2px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--c);
+  }
+  .verdict-detail {
+    margin-top: 4px;
+    color: var(--fg-2);
+  }
+  .verdict-total {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+  .verdict-total strong {
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .verdict-total span {
+    color: var(--muted);
+  }
+  .verdict .stack {
+    margin-top: 8px;
+    height: 8px;
+  }
+  .stack {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    min-width: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .stack .seg-bar {
+    flex: 1 1 0;
+    min-width: 3px;
+    background: var(--c);
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 16px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .kpi:hover:not(:disabled) {
+    border-color: var(--c);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--c) 50%, var(--border));
+    }
+  }
+  .kpi[aria-pressed="true"] {
+    border-color: var(--c);
+    box-shadow: 0 0 0 1px var(--c), var(--shadow);
+  }
+  .kpi:disabled {
+    cursor: default;
+  }
+  .kpi:disabled .kpi-value {
+    color: var(--muted);
+  }
+  .kpi-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg-2);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .kpi-value {
+    font-size: 30px;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--c);
+  }
+  .kpi-hint {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .insights {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .panel {
+    padding: 16px 8px;
+    min-width: 0;
+  }
+  .panel-title {
+    padding-inline: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .panel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .row-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .row-btn:hover {
+    background: var(--surface-2);
+  }
+  .row-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg-2);
+  }
+  .bars .row-label {
+    flex: 0 0 76px;
+  }
+  .bar-track {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .row-n {
+    min-width: 2ch;
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .panel-sbom {
+    padding-inline: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    margin-top: 12px;
+  }
+  .panel-sbom .panel-title {
+    margin: 0;
+    padding: 0;
+  }
+  .sbom-stat strong {
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .sbom-stat {
+    color: var(--muted);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tag {
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--fg-2);
+    font-size: 12px;
+  }
+  .sbom-hint {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .inline-code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+  .findings {
+    margin-top: 32px;
+    scroll-margin-top: 8px;
+  }
+  .section-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-bottom: 10px;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 0;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .findings:has(.empty-state) .toolbar {
+    display: none;
+  }
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .search {
+    position: relative;
+    flex: 1 1 260px;
+    display: flex;
+    align-items: center;
+  }
+  .search > svg {
+    position: absolute;
+    left: 10px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search input {
+    width: 100%;
+    height: 34px;
+    padding: 0 36px 0 34px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+  }
+  .search input::placeholder {
+    color: var(--muted);
+  }
+  .search input:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
+    }
+  }
+  .search kbd {
+    position: absolute;
+    right: 8px;
+    padding: 0 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 18px;
+  }
+  .select {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .select:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px var(--ring);
+    @supports (color: color-mix(in lab, red, red)) {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
+    }
+  }
+  .select::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    width: 7px;
+    height: 7px;
+    margin-top: -3px;
+    border-right: 1.5px solid var(--muted);
+    border-bottom: 1.5px solid var(--muted);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+  .select-prefix {
+    padding-left: 12px;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .select select {
+    appearance: none;
+    height: 100%;
+    padding: 0 32px 0 12px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+  }
+  .select-prefix + select {
+    padding-left: 6px;
+  }
+  .select option {
+    background: var(--surface);
+    color: var(--fg);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .chip:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+  .chip:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .chip[aria-pressed="true"] {
+    border-color: var(--c, var(--brand));
+    background: var(--c, var(--brand));
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in oklab, var(--c, var(--brand)) 12%, var(--surface));
+    }
+    color: var(--fg);
+  }
+  .chip-n {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .count {
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .list {
+    margin-top: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .list:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+  .list:has(.empty-state) {
+    border-style: dashed;
+    box-shadow: none;
+  }
+  .g {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--fg-2);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .g:not(:first-child) {
+    border-top: 1px solid var(--border);
+  }
+  .g-severity {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .g-severity::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--c);
+  }
+  .g[data-sev="critical"] {
+    --c: var(--critical);
+  }
+  .g[data-sev="high"] {
+    --c: var(--high);
+  }
+  .g[data-sev="medium"] {
+    --c: var(--medium);
+  }
+  .g[data-sev="low"] {
+    --c: var(--low);
+  }
+  .g-file .g-label {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .g-n {
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .f + .f {
+    border-top: 1px solid var(--border);
+  }
+  .f-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 12px;
+  }
+  .f-row:hover {
+    background: var(--surface-2);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in oklab, var(--surface-2) 60%, transparent);
+    }
+  }
+  .f-toggle {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0 10px 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .f-toggle:focus-visible {
+    outline-offset: -2px;
+    border-radius: 6px;
+  }
+  .chev {
+    color: var(--muted);
+    transition: transform 0.15s;
+  }
+  .f-toggle[aria-expanded="true"] .chev {
+    transform: rotate(90deg);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    flex: none;
+    padding: 1px 0;
+    border-radius: 6px;
+    border: 1px solid var(--c);
+    @supports (color: color-mix(in lab, red, red)) {
+      border: 1px solid color-mix(in oklab, var(--c) 35%, transparent);
+    }
+    background: var(--c);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in oklab, var(--c) 12%, transparent);
+    }
+    color: var(--c);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .f-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .f-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    max-width: 50%;
+    min-width: 0;
+  }
+  .f-rule {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .f-mod {
+    padding: 0 7px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .f-loc {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 280px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .f-loc code {
+    padding: 1px 4px 1px 7px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+    text-align: left;
+    color: var(--fg-2);
+    font-size: 12px;
+  }
+  .copy {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 22px;
+    flex: none;
+    border-left: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .copy:hover {
+    color: var(--fg);
+  }
+  .copy svg {
+    width: 13px;
+    height: 13px;
+  }
+  .copy .i-check,
+  .copy.copied .i-copy {
+    display: none;
+  }
+  .copy.copied .i-check {
+    display: block;
+    color: var(--ok);
+  }
+  .f-detail {
+    display: none;
+    padding: 4px 16px 16px 98px;
+    color: var(--fg-2);
+  }
+  .f.open .f-detail {
+    display: block;
+  }
+  .f-msg {
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .f-fix {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--brand);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in oklab, var(--brand) 7%, var(--surface));
+    }
+    border: 1px solid var(--brand);
+    @supports (color: color-mix(in lab, red, red)) {
+      border: 1px solid color-mix(in oklab, var(--brand) 22%, transparent);
+    }
+  }
+  .f-fix-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .f-fix p {
+    margin-top: 4px;
+    color: var(--fg);
+  }
+  .f-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 2px 12px;
+    margin-top: 10px;
+    font-size: 12px;
+  }
+  .f-facts dt {
+    color: var(--muted);
+  }
+  .f-facts dd {
+    overflow-wrap: anywhere;
+  }
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--muted);
+  }
+  #no-results {
+    margin-top: 12px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+  }
+  .empty > svg,
+  .empty > img {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 6px;
+  }
+  .empty h3 {
+    color: var(--fg);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .empty p {
+    max-width: 52ch;
+  }
+  .empty .btn {
+    margin-top: 10px;
+  }
+  .footer {
+    margin-top: 48px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .footer-brand {
+    gap: 6px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .footer-brand img {
+    width: 20px;
+    height: 20px;
+  }
+  .footer-note {
+    flex: 1 1 320px;
+  }
+  .footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    padding-block: 20px 32px;
+  }
+}
+@media (max-width: 960px) {
+  .insights {
+    grid-template-columns: 1fr 1fr;
+  }
+  .insights > :first-child {
+    grid-column: 1 / -1;
+  }
+  .verdict {
+    grid-template-columns: auto 1fr;
+  }
+  .verdict-dist {
+    grid-column: 1 / -1;
+  }
+  .verdict-total {
+    justify-content: flex-start;
+  }
+  .f-row {
+    flex-wrap: wrap;
+    gap: 0 12px;
+    padding-bottom: 10px;
+  }
+  .f-toggle {
+    flex-basis: 100%;
+  }
+  .f-meta {
+    max-width: 100%;
+    padding-left: 34px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 640px) {
+  .wrap {
+    padding-inline: 16px;
+  }
+  .btn-text,
+  .brand-sep,
+  .brand-sub {
+    display: none;
+  }
+  .actions .btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .hero {
+    padding-top: 24px;
+  }
+  .hero h1 {
+    font-size: 24px;
+  }
+  .verdict {
+    padding: 16px;
+    gap: 12px 14px;
+  }
+  .verdict-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .verdict h2 {
+    font-size: 17px;
+  }
+  .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+  .insights {
+    grid-template-columns: 1fr;
+  }
+  .sbom-hint {
+    margin-left: 0;
+  }
+  .toolbar {
+    position: static;
+  }
+  .search {
+    flex-basis: 100%;
+  }
+  .search kbd {
+    display: none;
+  }
+  .select {
+    flex: 1 1 auto;
+  }
+  .select select {
+    width: 100%;
+  }
+  .badge {
+    width: auto;
+    padding-inline: 6px;
+  }
+  .f-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .f-toggle {
+    align-items: flex-start;
+  }
+  .f-toggle .chev {
+    margin-top: 2px;
+  }
+  .f-detail {
+    padding-left: 16px;
+  }
+  .f-loc {
+    max-width: 100%;
+  }
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+    font-size: 11px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print,
+  .skip-link,
+  .copy,
+  .chev,
+  #no-results {
+    display: none !important;
+  }
+  .wrap {
+    max-width: none;
+    padding: 0;
+  }
+  .topbar {
+    border: 0;
+  }
+  .card,
+  .verdict,
+  .kpi,
+  .panel,
+  .list {
+    box-shadow: none;
+  }
+  .verdict,
+  .kpi,
+  .panel,
+  .f {
+    break-inside: avoid;
+  }
+  .g {
+    break-after: avoid;
+  }
+  .f-detail {
+    display: block;
+    padding: 0 12px 10px 86px;
+  }
+  .f-msg,
+  .f-facts {
+    display: none;
+  }
+  .f-fix {
+    margin-top: 0;
+    padding: 6px 10px;
+  }
+  .f-rule,
+  .f-loc code {
+    font-size: 10px;
+  }
+  .f-title {
+    white-space: normal;
+  }
+  .footer {
+    margin-top: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#findings">Skip to findings</a>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <a class="brand-link" href="https://capyshield.com" target="_blank" rel="noopener noreferrer" aria-label="CapyShield website"><img src="data:image/png;base64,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" alt="" width="28" height="28"><span class="brand-name">CapyShield</span></a>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-sub">Security report</span>
+    </div>
+    <div class="actions no-print">
+      <div class="seg" role="group" aria-label="Color theme">
+        <button type="button" class="seg-btn" data-theme-mode="light" aria-pressed="false" aria-label="Light theme" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+        <button type="button" class="seg-btn" data-theme-mode="dark" aria-pressed="false" aria-label="Dark theme" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+        <button type="button" class="seg-btn" data-theme-mode="system" aria-pressed="false" aria-label="System theme" title="System"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+      </div>
+      <button type="button" id="export-json" class="btn" aria-label="Export JSON" title="Download the findings currently shown as JSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg><span class="btn-text">Export JSON</span></button>
+      <button type="button" id="print-report" class="btn" aria-label="Print or save as PDF" title="Print or save as PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span class="btn-text">Print / PDF</span></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Security report</p>
+    <h1>examples</h1>
+    <dl class="meta">
+      <div><dt>Target</dt><dd><code>examples/</code></dd></div>
+      <div><dt>Generated</dt><dd><time id="generated" datetime="2026-12-14T06:32:06.827432Z">2026-12-14T06:32:06.827432Z</time></dd></div>
+      <div><dt>Scanner</dt><dd>CapyShield v0.4.0</dd></div>
+    </dl>
+  </section>
+  <section class="verdict sev-critical" aria-labelledby="verdict-title"><div class="verdict-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z"/><path d="M12 8v4M12 16h.01"/></svg></div><div><p class="verdict-kicker">Overall status</p><h2 id="verdict-title">Action required — 7 critical</h2><p class="verdict-detail">29 findings across 4 modules. Resolve critical issues before release and triage the 17 high.</p></div><div class="verdict-dist" role="img" aria-label="Severity distribution: 7 critical, 17 high, 4 medium, 1 low"><div class="verdict-total"><strong>29</strong><span>findings</span></div><span class="stack" style="width:100%" aria-hidden="true"><span class="seg-bar sev-critical" style="flex-grow:7"></span><span class="seg-bar sev-high" style="flex-grow:17"></span><span class="seg-bar sev-medium" style="flex-grow:4"></span><span class="seg-bar sev-low" style="flex-grow:1"></span></span></div></section>
+  <section class="kpis" aria-label="Findings by severity"><button type="button" class="kpi sev-critical" data-sev-card="critical" aria-pressed="false"><span class="kpi-label"><span class="dot"></span>Critical</span><span class="kpi-value">7</span><span class="kpi-hint">Fix immediately · 24%</span></button><button type="button" class="kpi sev-high" data-sev-card="high" aria-pressed="false"><span class="kpi-label"><span class="dot"></span>High</span><span class="kpi-value">17</span><span class="kpi-hint">Fix before release · 59%</span></button><button type="button" class="kpi sev-medium" data-sev-card="medium" aria-pressed="false"><span class="kpi-label"><span class="dot"></span>Medium</span><span class="kpi-value">4</span><span class="kpi-hint">Plan a fix · 14%</span></button><button type="button" class="kpi sev-low" data-sev-card="low" aria-pressed="false"><span class="kpi-label"><span class="dot"></span>Low</span><span class="kpi-value">1</span><span class="kpi-hint">Hardening · 3%</span></button></section>
+  <section class="insights" aria-label="Breakdown"><div class="panel"><h2 class="panel-title">Findings by module</h2><ul class="panel-list bars"><li><button type="button" class="row-btn" data-mod-filter="container" title="Show container findings"><span class="row-label">container</span><span class="bar-track"><span class="stack" style="width:100%" aria-hidden="true"><span class="seg-bar sev-critical" style="flex-grow:2"></span><span class="seg-bar sev-high" style="flex-grow:8"></span><span class="seg-bar sev-medium" style="flex-grow:1"></span></span></span><span class="row-n">11</span><span class="sr-only">: 2 critical, 8 high, 1 medium</span></button></li><li><button type="button" class="row-btn" data-mod-filter="k8s" title="Show k8s findings"><span class="row-label">k8s</span><span class="bar-track"><span class="stack" style="width:81%" aria-hidden="true"><span class="seg-bar sev-critical" style="flex-grow:2"></span><span class="seg-bar sev-high" style="flex-grow:3"></span><span class="seg-bar sev-medium" style="flex-grow:3"></span><span class="seg-bar sev-low" style="flex-grow:1"></span></span></span><span class="row-n">9</span><span class="sr-only">: 2 critical, 3 high, 3 medium, 1 low</span></button></li><li><button type="button" class="row-btn" data-mod-filter="secrets" title="Show secrets findings"><span class="row-label">secrets</span><span class="bar-track"><span class="stack" style="width:54%" aria-hidden="true"><span class="seg-bar sev-critical" style="flex-grow:2"></span><span class="seg-bar sev-high" style="flex-grow:4"></span></span></span><span class="row-n">6</span><span class="sr-only">: 2 critical, 4 high</span></button></li><li><button type="button" class="row-btn" data-mod-filter="agent" title="Show agent findings"><span class="row-label">agent</span><span class="bar-track"><span class="stack" style="width:27%" aria-hidden="true"><span class="seg-bar sev-critical" style="flex-grow:1"></span><span class="seg-bar sev-high" style="flex-grow:2"></span></span></span><span class="row-n">3</span><span class="sr-only">: 1 critical, 2 high</span></button></li></ul></div><div class="panel"><h2 class="panel-title">Top rules</h2><ul class="panel-list"><li><button type="button" class="row-btn" data-search="github_pat" title="Search for github_pat"><span class="dot sev-high"></span><span class="row-label mono">github_pat</span><span class="row-n">3</span></button></li><li><button type="button" class="row-btn" data-search="runs-as-root" title="Search for runs-as-root"><span class="dot sev-high"></span><span class="row-label mono">runs-as-root</span><span class="row-n">3</span></button></li><li><button type="button" class="row-btn" data-search="k8s-privileged" title="Search for k8s-privileged"><span class="dot sev-critical"></span><span class="row-label mono">k8s-privileged</span><span class="row-n">1</span></button></li><li><button type="button" class="row-btn" data-search="k8s-secret-value" title="Search for k8s-secret-value"><span class="dot sev-critical"></span><span class="row-label mono">k8s-secret-value</span><span class="row-n">1</span></button></li><li><button type="button" class="row-btn" data-search="mcp-secret-in-config" title="Search for mcp-secret-in-config"><span class="dot sev-critical"></span><span class="row-label mono">mcp-secret-in-config</span><span class="row-n">1</span></button></li></ul></div><div class="panel"><h2 class="panel-title">Most affected files</h2><ul class="panel-list"><li><button type="button" class="row-btn" data-search="k8s/all.yaml" title="Search for k8s/all.yaml"><span class="dot sev-critical"></span><span class="row-label mono">k8s/all.yaml</span><span class="row-n">9</span></button></li><li><button type="button" class="row-btn" data-search="container/Dockerfile" title="Search for container/Dockerfile"><span class="dot sev-critical"></span><span class="row-label mono">container/Dockerfile</span><span class="row-n">5</span></button></li><li><button type="button" class="row-btn" data-search="agent/.mcp.json" title="Search for agent/.mcp.json"><span class="dot sev-critical"></span><span class="row-label mono">agent/.mcp.json</span><span class="row-n">4</span></button></li><li><button type="button" class="row-btn" data-search="container/docker-compose.yml" title="Search for container/docker-compose.yml"><span class="dot sev-critical"></span><span class="row-label mono">container/docker-compose.yml</span><span class="row-n">4</span></button></li><li><button type="button" class="row-btn" data-search="secrets/scan-files/app.env" title="Search for secrets/scan-files/app.env"><span class="dot sev-critical"></span><span class="row-label mono">secrets/scan-files/app.env</span><span class="row-n">3</span></button></li></ul></div></section>
+  <section id="findings" class="findings" aria-labelledby="findings-title">
+    <h2 id="findings-title" class="section-title">Findings</h2>
+    <div class="toolbar no-print">
+      <div class="toolbar-row">
+        <div class="search" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search findings" aria-keyshortcuts="/" placeholder="Search messages, rules, files…">
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+        <label class="select"><span class="sr-only">Module</span><select id="module-filter"><option value="">All modules (29)</option><option value="agent">agent (3)</option><option value="container">container (11)</option><option value="k8s">k8s (9)</option><option value="secrets">secrets (6)</option></select></label>
+        <label class="select"><span class="select-prefix">Group by</span><select id="group-by"><option value="severity">Severity</option><option value="module">Module</option><option value="file">File</option></select></label>
+        <button type="button" id="expand-all" class="btn" aria-pressed="false">Expand all</button>
+      </div>
+      <div class="toolbar-row">
+        <div class="chips" role="group" aria-label="Filter by severity"><button type="button" class="chip" data-sev-chip="" aria-pressed="true">All <span class="chip-n">29</span></button><button type="button" class="chip sev-critical" data-sev-chip="critical" aria-pressed="false"><span class="dot"></span>Critical <span class="chip-n">7</span></button><button type="button" class="chip sev-high" data-sev-chip="high" aria-pressed="false"><span class="dot"></span>High <span class="chip-n">17</span></button><button type="button" class="chip sev-medium" data-sev-chip="medium" aria-pressed="false"><span class="dot"></span>Medium <span class="chip-n">4</span></button><button type="button" class="chip sev-low" data-sev-chip="low" aria-pressed="false"><span class="dot"></span>Low <span class="chip-n">1</span></button></div>
+        <span class="spacer"></span>
+        <button type="button" id="clear-filters" class="btn btn-ghost" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>Clear filters</button>
+        <p id="showing" class="count" aria-live="polite">29 findings</p>
+      </div>
+    </div>
+    <div id="findings-list" class="list"><div class="f" data-sev="critical" data-mod="agent" data-file="agent/.mcp.json" data-i="0"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd0"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-critical">Critical</span><span class="f-title">MCP server <code class="inline-code">evil</code> command/args contain a credential-looking value (not shown)</span></button><span class="f-meta"><code class="f-rule">mcp-secret-in-config</code><span class="f-mod">agent</span><span class="f-loc" title="agent/.mcp.json:3"><code>agent/.mcp.json:3</code><button type="button" class="copy" data-copy="agent/.mcp.json:3" aria-label="Copy location agent/.mcp.json:3"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd0"><p class="f-msg">MCP server <code class="inline-code">evil</code> command/args contain a credential-looking value (not shown)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>mcp-secret-in-config</code></dd><dt>Module</dt><dd>agent</dd><dt>Location</dt><dd><code>agent/.mcp.json:3</code></dd></dl></div></div><div class="f" data-sev="critical" data-mod="container" data-file="container/Dockerfile" data-i="1"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd1"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-critical">Critical</span><span class="f-title">generic_api_key detected (value redacted, sha256:3c55a9dc4896)</span></button><span class="f-meta"><code class="f-rule">secret-in-dockerfile</code><span class="f-mod">container</span><span class="f-loc" title="container/Dockerfile:5"><code>container/Dockerfile:5</code><button type="button" class="copy" data-copy="container/Dockerfile:5" aria-label="Copy location container/Dockerfile:5"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd1"><p class="f-msg">generic_api_key detected (value redacted, sha256:3c55a9dc4896)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>secret-in-dockerfile</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/Dockerfile:5</code></dd></dl></div></div><div class="f" data-sev="critical" data-mod="container" data-file="container/docker-compose.yml" data-i="2"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd2"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-critical">Critical</span><span class="f-title">service <code class="inline-code">app</code> runs privileged</span></button><span class="f-meta"><code class="f-rule">privileged-container</code><span class="f-mod">container</span><span class="f-loc" title="container/docker-compose.yml:3"><code>container/docker-compose.yml:3</code><button type="button" class="copy" data-copy="container/docker-compose.yml:3" aria-label="Copy location container/docker-compose.yml:3"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd2"><p class="f-msg">service <code class="inline-code">app</code> runs privileged</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove <code class="inline-code">privileged: true</code>; grant only the specific capabilities the workload needs.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>privileged-container</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/docker-compose.yml:3</code></dd></dl></div></div><div class="f" data-sev="critical" data-mod="k8s" data-file="k8s/all.yaml" data-i="3"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd3"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-critical">Critical</span><span class="f-title">Deployment/web container <code class="inline-code">app</code> runs privileged</span></button><span class="f-meta"><code class="f-rule">k8s-privileged</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:13"><code>k8s/all.yaml:13</code><button type="button" class="copy" data-copy="k8s/all.yaml:13" aria-label="Copy location k8s/all.yaml:13"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd3"><p class="f-msg">Deployment/web container <code class="inline-code">app</code> runs privileged</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Never run privileged; drop ALL capabilities and add back only what is needed.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-privileged</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:13</code></dd></dl></div></div><div class="f" data-sev="critical" data-mod="k8s" data-file="k8s/all.yaml" data-i="4"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd4"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-critical">Critical</span><span class="f-title">Secret/creds holds a credential-looking value (not shown)</span></button><span class="f-meta"><code class="f-rule">k8s-secret-value</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:28"><code>k8s/all.yaml:28</code><button type="button" class="copy" data-copy="k8s/all.yaml:28" aria-label="Copy location k8s/all.yaml:28"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd4"><p class="f-msg">Secret/creds holds a credential-looking value (not shown)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-secret-value</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:28</code></dd></dl></div></div><div class="f" data-sev="critical" data-mod="secrets" data-file="container/.env" data-i="5"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd5"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-critical">Critical</span><span class="f-title">postgres_uri detected (value redacted, sha256:baba5f5be35f)</span></button><span class="f-meta"><code class="f-rule">postgres_uri</code><span class="f-mod">secrets</span><span class="f-loc" title="container/.env:1"><code>container/.env:1</code><button type="button" class="copy" data-copy="container/.env:1" aria-label="Copy location container/.env:1"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd5"><p class="f-msg">postgres_uri detected (value redacted, sha256:baba5f5be35f)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>postgres_uri</code></dd><dt>Module</dt><dd>secrets</dd><dt>Location</dt><dd><code>container/.env:1</code></dd></dl></div></div><div class="f" data-sev="critical" data-mod="secrets" data-file="secrets/scan-files/app.env" data-i="6"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd6"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-critical">Critical</span><span class="f-title">private_key detected (value redacted, sha256:8bcac7908eb9)</span></button><span class="f-meta"><code class="f-rule">private_key</code><span class="f-mod">secrets</span><span class="f-loc" title="secrets/scan-files/app.env:3"><code>secrets/scan-files/app.env:3</code><button type="button" class="copy" data-copy="secrets/scan-files/app.env:3" aria-label="Copy location secrets/scan-files/app.env:3"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd6"><p class="f-msg">private_key detected (value redacted, sha256:8bcac7908eb9)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>private_key</code></dd><dt>Module</dt><dd>secrets</dd><dt>Location</dt><dd><code>secrets/scan-files/app.env:3</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="agent" data-file="agent/.mcp.json" data-i="7"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd7"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">MCP server <code class="inline-code">evil</code> is launched through a shell (<code class="inline-code">sh</code>)</span></button><span class="f-meta"><code class="f-rule">mcp-shell-command</code><span class="f-mod">agent</span><span class="f-loc" title="agent/.mcp.json:4"><code>agent/.mcp.json:4</code><button type="button" class="copy" data-copy="agent/.mcp.json:4" aria-label="Copy location agent/.mcp.json:4"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd7"><p class="f-msg">MCP server <code class="inline-code">evil</code> is launched through a shell (<code class="inline-code">sh</code>)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Launch the server binary directly instead of via <code class="inline-code">sh -c</code>; shells turn config mistakes into command execution.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>mcp-shell-command</code></dd><dt>Module</dt><dd>agent</dd><dt>Location</dt><dd><code>agent/.mcp.json:4</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="agent" data-file="agent/.mcp.json" data-i="8"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd8"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">MCP server <code class="inline-code">remote</code> uses a plaintext remote endpoint (<code class="inline-code">http://mcp.example.com</code>)</span></button><span class="f-meta"><code class="f-rule">mcp-remote-server</code><span class="f-mod">agent</span><span class="f-loc" title="agent/.mcp.json:8"><code>agent/.mcp.json:8</code><button type="button" class="copy" data-copy="agent/.mcp.json:8" aria-label="Copy location agent/.mcp.json:8"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd8"><p class="f-msg">MCP server <code class="inline-code">remote</code> uses a plaintext remote endpoint (<code class="inline-code">http://mcp.example.com</code>)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>mcp-remote-server</code></dd><dt>Module</dt><dd>agent</dd><dt>Location</dt><dd><code>agent/.mcp.json:8</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="container/Dockerfile" data-i="9"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd9"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">stage 1 sets no USER and runs as root by default</span></button><span class="f-meta"><code class="f-rule">runs-as-root</code><span class="f-mod">container</span><span class="f-loc" title="container/Dockerfile:2"><code>container/Dockerfile:2</code><button type="button" class="copy" data-copy="container/Dockerfile:2" aria-label="Copy location container/Dockerfile:2"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd9"><p class="f-msg">stage 1 sets no USER and runs as root by default</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Add <code class="inline-code">USER &lt;non-root&gt;</code> (and create the user first) to every stage; never run the final image as root.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>runs-as-root</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/Dockerfile:2</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="container/Dockerfile" data-i="10"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd10"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">RUN pipes a remote download straight into a shell</span></button><span class="f-meta"><code class="f-rule">curl-pipe-shell</code><span class="f-mod">container</span><span class="f-loc" title="container/Dockerfile:3"><code>container/Dockerfile:3</code><button type="button" class="copy" data-copy="container/Dockerfile:3" aria-label="Copy location container/Dockerfile:3"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd10"><p class="f-msg">RUN pipes a remote download straight into a shell</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>curl-pipe-shell</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/Dockerfile:3</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="container/Dockerfile" data-i="11"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd11"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title"><code class="inline-code">.env</code> is copied into the image; anything in a layer is recoverable from the published image</span></button><span class="f-meta"><code class="f-rule">copy-secret-file</code><span class="f-mod">container</span><span class="f-loc" title="container/Dockerfile:4"><code>container/Dockerfile:4</code><button type="button" class="copy" data-copy="container/Dockerfile:4" aria-label="Copy location container/Dockerfile:4"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd11"><p class="f-msg"><code class="inline-code">.env</code> is copied into the image; anything in a layer is recoverable from the published image</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Use a build secret / mounted secret instead (e.g. <code class="inline-code">--mount=type=secret</code>) and keep credentials out of layers.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>copy-secret-file</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/Dockerfile:4</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="container/docker-compose.yml" data-i="12"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd12"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">service <code class="inline-code">app</code> uses the host network namespace</span></button><span class="f-meta"><code class="f-rule">host-network</code><span class="f-mod">container</span><span class="f-loc" title="container/docker-compose.yml:4"><code>container/docker-compose.yml:4</code><button type="button" class="copy" data-copy="container/docker-compose.yml:4" aria-label="Copy location container/docker-compose.yml:4"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd12"><p class="f-msg">service <code class="inline-code">app</code> uses the host network namespace</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Use an isolated bridge/overlay network and publish only the needed ports.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>host-network</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/docker-compose.yml:4</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="container/docker-compose.yml" data-i="13"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd13"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">service <code class="inline-code">app</code> adds capability <code class="inline-code">SYS_ADMIN</code></span></button><span class="f-meta"><code class="f-rule">risky-capability</code><span class="f-mod">container</span><span class="f-loc" title="container/docker-compose.yml:5"><code>container/docker-compose.yml:5</code><button type="button" class="copy" data-copy="container/docker-compose.yml:5" aria-label="Copy location container/docker-compose.yml:5"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd13"><p class="f-msg">service <code class="inline-code">app</code> adds capability <code class="inline-code">SYS_ADMIN</code></p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Drop the capability; add back only what the workload provably needs.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>risky-capability</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/docker-compose.yml:5</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="container/docker-compose.yml" data-i="14"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd14"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">service <code class="inline-code">app</code> mounts a sensitive host path (<code class="inline-code">/var/run/docker.sock:/var/run/docker.sock</code>)</span></button><span class="f-meta"><code class="f-rule">host-path-volume</code><span class="f-mod">container</span><span class="f-loc" title="container/docker-compose.yml:6"><code>container/docker-compose.yml:6</code><button type="button" class="copy" data-copy="container/docker-compose.yml:6" aria-label="Copy location container/docker-compose.yml:6"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd14"><p class="f-msg">service <code class="inline-code">app</code> mounts a sensitive host path (<code class="inline-code">/var/run/docker.sock:/var/run/docker.sock</code>)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Do not mount docker.sock or host device/proc paths into containers.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>host-path-volume</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/docker-compose.yml:6</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="docker-compose/Dockerfile" data-i="15"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd15"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">stage 1 sets no USER and runs as root by default</span></button><span class="f-meta"><code class="f-rule">runs-as-root</code><span class="f-mod">container</span><span class="f-loc" title="docker-compose/Dockerfile:2"><code>docker-compose/Dockerfile:2</code><button type="button" class="copy" data-copy="docker-compose/Dockerfile:2" aria-label="Copy location docker-compose/Dockerfile:2"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd15"><p class="f-msg">stage 1 sets no USER and runs as root by default</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Add <code class="inline-code">USER &lt;non-root&gt;</code> (and create the user first) to every stage; never run the final image as root.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>runs-as-root</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>docker-compose/Dockerfile:2</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="container" data-file="docker-compose/Dockerfile" data-i="16"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd16"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">stage 2 sets no USER and runs as root by default</span></button><span class="f-meta"><code class="f-rule">runs-as-root</code><span class="f-mod">container</span><span class="f-loc" title="docker-compose/Dockerfile:4"><code>docker-compose/Dockerfile:4</code><button type="button" class="copy" data-copy="docker-compose/Dockerfile:4" aria-label="Copy location docker-compose/Dockerfile:4"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd16"><p class="f-msg">stage 2 sets no USER and runs as root by default</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Add <code class="inline-code">USER &lt;non-root&gt;</code> (and create the user first) to every stage; never run the final image as root.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>runs-as-root</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>docker-compose/Dockerfile:4</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="k8s" data-file="k8s/all.yaml" data-i="17"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd17"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">Deployment/web shares the host hostNetwork namespace</span></button><span class="f-meta"><code class="f-rule">k8s-host-network</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:8"><code>k8s/all.yaml:8</code><button type="button" class="copy" data-copy="k8s/all.yaml:8" aria-label="Copy location k8s/all.yaml:8"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd17"><p class="f-msg">Deployment/web shares the host hostNetwork namespace</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-host-network</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:8</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="k8s" data-file="k8s/all.yaml" data-i="18"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd18"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">Deployment/web container <code class="inline-code">app</code> publishes a hostPort</span></button><span class="f-meta"><code class="f-rule">k8s-host-port</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:16"><code>k8s/all.yaml:16</code><button type="button" class="copy" data-copy="k8s/all.yaml:16" aria-label="Copy location k8s/all.yaml:16"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd18"><p class="f-msg">Deployment/web container <code class="inline-code">app</code> publishes a hostPort</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Publish via a Service instead of hostPort.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-host-port</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:16</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="k8s" data-file="k8s/all.yaml" data-i="19"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd19"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">ClusterRole/wide grants overly broad permissions (verbs/resources: *)</span></button><span class="f-meta"><code class="f-rule">k8s-overly-permissive-rbac</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:25"><code>k8s/all.yaml:25</code><button type="button" class="copy" data-copy="k8s/all.yaml:25" aria-label="Copy location k8s/all.yaml:25"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd19"><p class="f-msg">ClusterRole/wide grants overly broad permissions (verbs/resources: *)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Scope RBAC rules to the specific verbs and resources the controller needs.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-overly-permissive-rbac</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:25</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="secrets" data-file="agent/.mcp.json" data-i="20"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd20"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">github_pat detected (value redacted, sha256:f23831a9dae8)</span></button><span class="f-meta"><code class="f-rule">github_pat</code><span class="f-mod">secrets</span><span class="f-loc" title="agent/.mcp.json:5"><code>agent/.mcp.json:5</code><button type="button" class="copy" data-copy="agent/.mcp.json:5" aria-label="Copy location agent/.mcp.json:5"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd20"><p class="f-msg">github_pat detected (value redacted, sha256:f23831a9dae8)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>github_pat</code></dd><dt>Module</dt><dd>secrets</dd><dt>Location</dt><dd><code>agent/.mcp.json:5</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="secrets" data-file="k8s/all.yaml" data-i="21"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd21"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">github_pat detected (value redacted, sha256:f23831a9dae8)</span></button><span class="f-meta"><code class="f-rule">github_pat</code><span class="f-mod">secrets</span><span class="f-loc" title="k8s/all.yaml:32"><code>k8s/all.yaml:32</code><button type="button" class="copy" data-copy="k8s/all.yaml:32" aria-label="Copy location k8s/all.yaml:32"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd21"><p class="f-msg">github_pat detected (value redacted, sha256:f23831a9dae8)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>github_pat</code></dd><dt>Module</dt><dd>secrets</dd><dt>Location</dt><dd><code>k8s/all.yaml:32</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="secrets" data-file="secrets/scan-files/app.env" data-i="22"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd22"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">stripe_secret_key detected (value redacted, sha256:78a08441f431)</span></button><span class="f-meta"><code class="f-rule">stripe_secret_key</code><span class="f-mod">secrets</span><span class="f-loc" title="secrets/scan-files/app.env:1"><code>secrets/scan-files/app.env:1</code><button type="button" class="copy" data-copy="secrets/scan-files/app.env:1" aria-label="Copy location secrets/scan-files/app.env:1"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd22"><p class="f-msg">stripe_secret_key detected (value redacted, sha256:78a08441f431)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>stripe_secret_key</code></dd><dt>Module</dt><dd>secrets</dd><dt>Location</dt><dd><code>secrets/scan-files/app.env:1</code></dd></dl></div></div><div class="f" data-sev="high" data-mod="secrets" data-file="secrets/scan-files/app.env" data-i="23"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd23"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-high">High</span><span class="f-title">github_pat detected (value redacted, sha256:f23831a9dae8)</span></button><span class="f-meta"><code class="f-rule">github_pat</code><span class="f-mod">secrets</span><span class="f-loc" title="secrets/scan-files/app.env:2"><code>secrets/scan-files/app.env:2</code><button type="button" class="copy" data-copy="secrets/scan-files/app.env:2" aria-label="Copy location secrets/scan-files/app.env:2"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd23"><p class="f-msg">github_pat detected (value redacted, sha256:f23831a9dae8)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>github_pat</code></dd><dt>Module</dt><dd>secrets</dd><dt>Location</dt><dd><code>secrets/scan-files/app.env:2</code></dd></dl></div></div><div class="f" data-sev="medium" data-mod="container" data-file="container/Dockerfile" data-i="24"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd24"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-medium">Medium</span><span class="f-title">base image <code class="inline-code">nginx:latest</code> is not pinned (missing or <code class="inline-code">latest</code> tag); rebuilds silently change the base</span></button><span class="f-meta"><code class="f-rule">base-image-latest</code><span class="f-mod">container</span><span class="f-loc" title="container/Dockerfile:2"><code>container/Dockerfile:2</code><button type="button" class="copy" data-copy="container/Dockerfile:2" aria-label="Copy location container/Dockerfile:2"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd24"><p class="f-msg">base image <code class="inline-code">nginx:latest</code> is not pinned (missing or <code class="inline-code">latest</code> tag); rebuilds silently change the base</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Pin the base image by digest, e.g. <code class="inline-code">FROM nginx@sha256:&lt;digest&gt;</code>.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>base-image-latest</code></dd><dt>Module</dt><dd>container</dd><dt>Location</dt><dd><code>container/Dockerfile:2</code></dd></dl></div></div><div class="f" data-sev="medium" data-mod="k8s" data-file="k8s/all.yaml" data-i="25"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd25"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-medium">Medium</span><span class="f-title">Deployment/web container <code class="inline-code">app</code> is missing resource limits (cpu, memory)</span></button><span class="f-meta"><code class="f-rule">k8s-missing-resource-limits</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:10"><code>k8s/all.yaml:10</code><button type="button" class="copy" data-copy="k8s/all.yaml:10" aria-label="Copy location k8s/all.yaml:10"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd25"><p class="f-msg">Deployment/web container <code class="inline-code">app</code> is missing resource limits (cpu, memory)</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-missing-resource-limits</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:10</code></dd></dl></div></div><div class="f" data-sev="medium" data-mod="k8s" data-file="k8s/all.yaml" data-i="26"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd26"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-medium">Medium</span><span class="f-title">Deployment/web container <code class="inline-code">app</code> does not set runAsNonRoot</span></button><span class="f-meta"><code class="f-rule">k8s-missing-run-as-nonroot</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:10"><code>k8s/all.yaml:10</code><button type="button" class="copy" data-copy="k8s/all.yaml:10" aria-label="Copy location k8s/all.yaml:10"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd26"><p class="f-msg">Deployment/web container <code class="inline-code">app</code> does not set runAsNonRoot</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Set <code class="inline-code">runAsNonRoot: true</code> (pod or container) so the image cannot silently run as root.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-missing-run-as-nonroot</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:10</code></dd></dl></div></div><div class="f" data-sev="medium" data-mod="k8s" data-file="k8s/all.yaml" data-i="27"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd27"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-medium">Medium</span><span class="f-title">Deployment/web container <code class="inline-code">app</code> uses unpinned image <code class="inline-code">nginx</code></span></button><span class="f-meta"><code class="f-rule">k8s-unpinned-image</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/all.yaml:11"><code>k8s/all.yaml:11</code><button type="button" class="copy" data-copy="k8s/all.yaml:11" aria-label="Copy location k8s/all.yaml:11"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd27"><p class="f-msg">Deployment/web container <code class="inline-code">app</code> uses unpinned image <code class="inline-code">nginx</code></p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Pin images by digest (<code class="inline-code">@sha256:...</code>) for reproducible deploys.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-unpinned-image</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/all.yaml:11</code></dd></dl></div></div><div class="f" data-sev="low" data-mod="k8s" data-file="k8s/service.yaml" data-i="28"><div class="f-row"><button type="button" class="f-toggle" aria-expanded="false" aria-controls="fd28"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="badge sev-low">Low</span><span class="f-title">Service/web-exposed of type NodePort exposes the workload externally</span></button><span class="f-meta"><code class="f-rule">k8s-exposed-service</code><span class="f-mod">k8s</span><span class="f-loc" title="k8s/service.yaml:6"><code>k8s/service.yaml:6</code><button type="button" class="copy" data-copy="k8s/service.yaml:6" aria-label="Copy location k8s/service.yaml:6"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span></span></div><div class="f-detail" id="fd28"><p class="f-msg">Service/web-exposed of type NodePort exposes the workload externally</p><div class="f-fix"><p class="f-fix-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Remediation</p><p>Confirm external exposure is intended; prefer ClusterIP + Ingress with TLS otherwise.</p></div><dl class="f-facts"><dt>Rule</dt><dd><code>k8s-exposed-service</code></dd><dt>Module</dt><dd>k8s</dd><dt>Location</dt><dd><code>k8s/service.yaml:6</code></dd></dl></div></div></div>
+    <div id="no-results" class="empty" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+      <h3>No findings match your filters</h3>
+      <p>Try a different search term, severity or module.</p>
+      <button type="button" class="btn js-clear-filters">Clear filters</button>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <a class="brand-link footer-brand" href="https://capyshield.com" target="_blank" rel="noopener noreferrer" aria-label="CapyShield website"><img src="data:image/png;base64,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" alt="" width="20" height="20"><span>CapyShield</span></a>
+    <p class="footer-note">Generated by CapyShield v0.4.0 · secret values are never included; secret findings carry sha256 fingerprints only.</p>
+    <a href="https://docs.capyshield.com/commands/report">Report documentation</a>
+  </div>
+</footer>
+<p id="sr-status" class="sr-only" aria-live="polite"></p>
+<script type="application/json" id="findings-data">{"findings":[{"file":"agent/.mcp.json","line":3,"message":"MCP server `evil` command/args contain a credential-looking value (not shown)","module":"agent","remediation":"Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.","rule":"mcp-secret-in-config","severity":"critical"},{"file":"container/Dockerfile","line":5,"message":"generic_api_key detected (value redacted, sha256:3c55a9dc4896)","module":"container","remediation":"Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.","rule":"secret-in-dockerfile","severity":"critical"},{"file":"container/docker-compose.yml","line":3,"message":"service `app` runs privileged","module":"container","remediation":"Remove `privileged: true`; grant only the specific capabilities the workload needs.","rule":"privileged-container","severity":"critical"},{"file":"k8s/all.yaml","line":13,"message":"Deployment/web container `app` runs privileged","module":"k8s","remediation":"Never run privileged; drop ALL capabilities and add back only what is needed.","rule":"k8s-privileged","severity":"critical"},{"file":"k8s/all.yaml","line":28,"message":"Secret/creds holds a credential-looking value (not shown)","module":"k8s","remediation":"Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised.","rule":"k8s-secret-value","severity":"critical"},{"file":"container/.env","line":1,"message":"postgres_uri detected (value redacted, sha256:baba5f5be35f)","module":"secrets","remediation":"Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.","rule":"postgres_uri","severity":"critical"},{"file":"secrets/scan-files/app.env","line":3,"message":"private_key detected (value redacted, sha256:8bcac7908eb9)","module":"secrets","remediation":"Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.","rule":"private_key","severity":"critical"},{"file":"agent/.mcp.json","line":4,"message":"MCP server `evil` is launched through a shell (`sh`)","module":"agent","remediation":"Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution.","rule":"mcp-shell-command","severity":"high"},{"file":"agent/.mcp.json","line":8,"message":"MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)","module":"agent","remediation":"Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.","rule":"mcp-remote-server","severity":"high"},{"file":"container/Dockerfile","line":2,"message":"stage 1 sets no USER and runs as root by default","module":"container","remediation":"Add `USER \u003cnon-root>` (and create the user first) to every stage; never run the final image as root.","rule":"runs-as-root","severity":"high"},{"file":"container/Dockerfile","line":3,"message":"RUN pipes a remote download straight into a shell","module":"container","remediation":"Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages.","rule":"curl-pipe-shell","severity":"high"},{"file":"container/Dockerfile","line":4,"message":"`.env` is copied into the image; anything in a layer is recoverable from the published image","module":"container","remediation":"Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers.","rule":"copy-secret-file","severity":"high"},{"file":"container/docker-compose.yml","line":4,"message":"service `app` uses the host network namespace","module":"container","remediation":"Use an isolated bridge/overlay network and publish only the needed ports.","rule":"host-network","severity":"high"},{"file":"container/docker-compose.yml","line":5,"message":"service `app` adds capability `SYS_ADMIN`","module":"container","remediation":"Drop the capability; add back only what the workload provably needs.","rule":"risky-capability","severity":"high"},{"file":"container/docker-compose.yml","line":6,"message":"service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`)","module":"container","remediation":"Do not mount docker.sock or host device/proc paths into containers.","rule":"host-path-volume","severity":"high"},{"file":"docker-compose/Dockerfile","line":2,"message":"stage 1 sets no USER and runs as root by default","module":"container","remediation":"Add `USER \u003cnon-root>` (and create the user first) to every stage; never run the final image as root.","rule":"runs-as-root","severity":"high"},{"file":"docker-compose/Dockerfile","line":4,"message":"stage 2 sets no USER and runs as root by default","module":"container","remediation":"Add `USER \u003cnon-root>` (and create the user first) to every stage; never run the final image as root.","rule":"runs-as-root","severity":"high"},{"file":"k8s/all.yaml","line":8,"message":"Deployment/web shares the host hostNetwork namespace","module":"k8s","remediation":"Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace.","rule":"k8s-host-network","severity":"high"},{"file":"k8s/all.yaml","line":16,"message":"Deployment/web container `app` publishes a hostPort","module":"k8s","remediation":"Publish via a Service instead of hostPort.","rule":"k8s-host-port","severity":"high"},{"file":"k8s/all.yaml","line":25,"message":"ClusterRole/wide grants overly broad permissions (verbs/resources: *)","module":"k8s","remediation":"Scope RBAC rules to the specific verbs and resources the controller needs.","rule":"k8s-overly-permissive-rbac","severity":"high"},{"file":"agent/.mcp.json","line":5,"message":"github_pat detected (value redacted, sha256:f23831a9dae8)","module":"secrets","remediation":"Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.","rule":"github_pat","severity":"high"},{"file":"k8s/all.yaml","line":32,"message":"github_pat detected (value redacted, sha256:f23831a9dae8)","module":"secrets","remediation":"Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.","rule":"github_pat","severity":"high"},{"file":"secrets/scan-files/app.env","line":1,"message":"stripe_secret_key detected (value redacted, sha256:78a08441f431)","module":"secrets","remediation":"Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.","rule":"stripe_secret_key","severity":"high"},{"file":"secrets/scan-files/app.env","line":2,"message":"github_pat detected (value redacted, sha256:f23831a9dae8)","module":"secrets","remediation":"Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.","rule":"github_pat","severity":"high"},{"file":"container/Dockerfile","line":2,"message":"base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base","module":"container","remediation":"Pin the base image by digest, e.g. `FROM nginx@sha256:\u003cdigest>`.","rule":"base-image-latest","severity":"medium"},{"file":"k8s/all.yaml","line":10,"message":"Deployment/web container `app` is missing resource limits (cpu, memory)","module":"k8s","remediation":"Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node.","rule":"k8s-missing-resource-limits","severity":"medium"},{"file":"k8s/all.yaml","line":10,"message":"Deployment/web container `app` does not set runAsNonRoot","module":"k8s","remediation":"Set `runAsNonRoot: true` (pod or container) so the image cannot silently run as root.","rule":"k8s-missing-run-as-nonroot","severity":"medium"},{"file":"k8s/all.yaml","line":11,"message":"Deployment/web container `app` uses unpinned image `nginx`","module":"k8s","remediation":"Pin images by digest (`@sha256:...`) for reproducible deploys.","rule":"k8s-unpinned-image","severity":"medium"},{"file":"k8s/service.yaml","line":6,"message":"Service/web-exposed of type NodePort exposes the workload externally","module":"k8s","remediation":"Confirm external exposure is intended; prefer ClusterIP + Ingress with TLS otherwise.","rule":"k8s-exposed-service","severity":"low"}],"generated_at":"2026-12-14T06:32:06.827432Z","project":"examples","schemaVersion":1,"summary":{"by_module":{"agent":3,"container":11,"k8s":9,"secrets":6},"by_severity":{"critical":7,"high":17,"low":1,"medium":4},"sbom":null,"total":29},"target":"examples/","tool":{"name":"capyshield","version":"0.4.0"}}</script>
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  var list = $("findings-list");
+  var rows = Array.prototype.slice.call(list.querySelectorAll(".f"));
+  // ponytail: lowercase text cached once; a linear scan per keystroke is fine well past 1000 rows.
+  var text = rows.map(function (r) { return r.textContent.toLowerCase(); });
+  var state = { q: "", sev: {}, mod: "" };
+  var search = $("search"), modSel = $("module-filter"), groupSel = $("group-by");
+  var showing = $("showing"), clearBtn = $("clear-filters"), noResults = $("no-results"), expandBtn = $("expand-all");
+  var groups = [];
+  var SEV = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };
+
+  // Rebuild group headings; groups keep first-seen order, so the group holding the most severe finding leads.
+  function regroup() {
+    if (!rows.length) return;
+    var mode = groupSel.value, order = [], by = {};
+    rows.forEach(function (r) {
+      var k = mode === "module" ? r.dataset.mod : mode === "file" ? r.dataset.file : r.dataset.sev;
+      if (!by[k]) { by[k] = []; order.push(k); }
+      by[k].push(r);
+    });
+    var frag = document.createDocumentFragment();
+    groups = order.map(function (k) {
+      var h = document.createElement("h3"), label = document.createElement("span"), n = document.createElement("span");
+      h.className = "g g-" + mode;
+      if (mode === "severity") h.setAttribute("data-sev", k);
+      label.className = "g-label";
+      label.textContent = mode === "severity" ? SEV[k] || k : k;
+      n.className = "g-n";
+      h.appendChild(label); h.appendChild(n); frag.appendChild(h);
+      var g = { el: h, n: n, c: 0 };
+      by[k].forEach(function (r) { r._g = g; frag.appendChild(r); });
+      return g;
+    });
+    list.textContent = "";
+    list.appendChild(frag);
+    apply();
+  }
+
+  function activeSev() { return Object.keys(state.sev).filter(function (k) { return state.sev[k]; }); }
+  function apply() {
+    var q = state.q.trim().toLowerCase(), act = activeSev(), shown = 0;
+    groups.forEach(function (g) { g.c = 0; });
+    rows.forEach(function (r, i) {
+      var ok = (!act.length || state.sev[r.dataset.sev]) && (!state.mod || r.dataset.mod === state.mod) && (!q || text[i].indexOf(q) !== -1);
+      r.hidden = !ok;
+      if (ok) { shown++; r._g.c++; }
+    });
+    groups.forEach(function (g) { g.el.hidden = !g.c; g.n.textContent = g.c; });
+    noResults.hidden = shown !== 0 || !rows.length;
+    var noun = rows.length === 1 ? " finding" : " findings";
+    showing.textContent = shown === rows.length ? rows.length + noun : "Showing " + shown + " of " + rows.length + noun;
+    clearBtn.hidden = !(q || act.length || state.mod);
+    document.querySelectorAll("[data-sev-chip]").forEach(function (el) {
+      var s = el.getAttribute("data-sev-chip");
+      el.setAttribute("aria-pressed", String(s === "" ? !act.length : !!state.sev[s]));
+    });
+    document.querySelectorAll("[data-sev-card]").forEach(function (el) {
+      var s = el.getAttribute("data-sev-card");
+      el.setAttribute("aria-pressed", String(act.length === 1 && !!state.sev[s]));
+    });
+  }
+  function toFindings() { $("findings").scrollIntoView({ behavior: "smooth", block: "start" }); }
+
+  document.querySelectorAll("[data-sev-chip]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var s = el.getAttribute("data-sev-chip");
+      if (s === "") state.sev = {}; else state.sev[s] = !state.sev[s];
+      apply();
+    });
+  });
+  // KPI cards select one severity exclusively; clicking the active card again clears it.
+  document.querySelectorAll("[data-sev-card]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var s = el.getAttribute("data-sev-card"), was = el.getAttribute("aria-pressed") === "true";
+      state.sev = {};
+      if (!was) state.sev[s] = true;
+      apply(); toFindings();
+    });
+  });
+  document.querySelectorAll("[data-mod-filter]").forEach(function (el) {
+    el.addEventListener("click", function () { modSel.value = state.mod = el.getAttribute("data-mod-filter"); apply(); toFindings(); });
+  });
+  document.querySelectorAll("[data-search]").forEach(function (el) {
+    el.addEventListener("click", function () { search.value = state.q = el.getAttribute("data-search"); apply(); toFindings(); });
+  });
+  search.addEventListener("input", function () { state.q = search.value; apply(); });
+  search.addEventListener("keydown", function (e) { if (e.key === "Escape" && search.value) { e.preventDefault(); search.value = state.q = ""; apply(); } });
+  modSel.addEventListener("change", function () { state.mod = modSel.value; apply(); });
+  groupSel.addEventListener("change", regroup);
+  function clearAll() {
+    state = { q: "", sev: {}, mod: "" };
+    search.value = ""; modSel.value = ""; apply(); search.focus();
+  }
+  clearBtn.addEventListener("click", clearAll);
+  document.querySelectorAll(".js-clear-filters").forEach(function (b) { b.addEventListener("click", clearAll); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && !e.metaKey && !e.ctrlKey && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+      e.preventDefault(); search.focus(); search.select();
+    }
+  });
+
+  function setOpen(r, open) {
+    r.querySelector(".f-toggle").setAttribute("aria-expanded", String(open));
+    r.classList.toggle("open", open);
+  }
+  expandBtn.addEventListener("click", function () {
+    var open = expandBtn.getAttribute("aria-pressed") !== "true";
+    rows.forEach(function (r) { setOpen(r, open); });
+    expandBtn.setAttribute("aria-pressed", String(open));
+    expandBtn.textContent = open ? "Collapse all" : "Expand all";
+  });
+  function announce(msg) { $("sr-status").textContent = msg; }
+  function copy(btn) {
+    var v = btn.getAttribute("data-copy");
+    function done() {
+      btn.classList.add("copied"); announce("Copied " + v);
+      setTimeout(function () { btn.classList.remove("copied"); }, 1200);
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = v; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { if (document.execCommand("copy")) done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(v).then(done, fallback);
+    else fallback();
+  }
+  // One delegated listener instead of two per row.
+  list.addEventListener("click", function (e) {
+    var c = e.target.closest(".copy");
+    if (c) { copy(c); return; }
+    var t = e.target.closest(".f-toggle");
+    if (t) setOpen(t.closest(".f"), t.getAttribute("aria-expanded") !== "true");
+  });
+
+  var gen = $("generated");
+  try {
+    var d = new Date(gen.getAttribute("datetime"));
+    if (!isNaN(d)) {
+      gen.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(d);
+      gen.title = gen.getAttribute("datetime");
+    }
+  } catch (e) {}
+
+  var themeBtns = document.querySelectorAll("[data-theme-mode]");
+  var media = window.matchMedia("(prefers-color-scheme: dark)");
+  function savedMode() { try { return localStorage.getItem("capyshield-theme") || "system"; } catch (e) { return "system"; } }
+  function setTheme(mode, save) {
+    document.documentElement.classList.toggle("dark", mode === "dark" || (mode === "system" && media.matches));
+    themeBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-mode") === mode)); });
+    if (save) { try { localStorage.setItem("capyshield-theme", mode); } catch (e) {} }
+  }
+  themeBtns.forEach(function (b) { b.addEventListener("click", function () { setTheme(b.getAttribute("data-theme-mode"), true); }); });
+  media.addEventListener("change", function () { if (savedMode() === "system") setTheme("system", false); });
+  setTheme(savedMode(), false);
+  // Paper is light: print in the light theme, then restore.
+  window.addEventListener("beforeprint", function () { document.documentElement.classList.remove("dark"); });
+  window.addEventListener("afterprint", function () { setTheme(savedMode(), false); });
+  $("print-report").addEventListener("click", function () { window.print(); });
+
+  $("export-json").addEventListener("click", function () {
+    // Same envelope as `capyshield report generate --format json`, narrowed to the findings
+    // currently shown, with the summary recomputed and the active filters recorded.
+    var doc = JSON.parse($("findings-data").textContent || "{}");
+    var findings = (doc.findings || []).filter(function (_f, i) { return rows[i] && !rows[i].hidden; });
+    var bySev = {}, byMod = {};
+    findings.forEach(function (f) {
+      bySev[f.severity] = (bySev[f.severity] || 0) + 1;
+      byMod[f.module] = (byMod[f.module] || 0) + 1;
+    });
+    doc.summary = { total: findings.length, by_severity: bySev, by_module: byMod, sbom: doc.summary ? doc.summary.sbom : null };
+    doc.findings = findings;
+    doc.exported_at = new Date().toISOString();
+    doc.filters = { search: state.q.trim(), severities: activeSev(), module: state.mod, total_before_filters: rows.length };
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" }));
+    a.download = "capyshield-report-" + String(doc.project || "export").replace(/[^A-Za-z0-9._-]+/g, "-") + ".json";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  regroup();
+})();
+</script>
+</body>
+</html>

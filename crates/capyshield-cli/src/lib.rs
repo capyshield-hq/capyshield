@@ -1,6 +1,13 @@
 //! Pure helpers behind the `capyshield` binary, kept in a library so `tests/` can reach them.
 
 pub mod actions;
+pub mod agent;
+pub mod container;
+pub mod k8s;
+pub mod report;
+pub mod sbom;
+pub mod scan;
+pub mod secrets;
 
 use capyshield_proxy::{Action, Event};
 use serde_json::json;

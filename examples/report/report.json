@@ -1,0 +1,288 @@
+{
+  "findings": [
+    {
+      "file": "agent/.mcp.json",
+      "line": 3,
+      "message": "MCP server `evil` command/args contain a credential-looking value (not shown)",
+      "module": "agent",
+      "remediation": "Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.",
+      "rule": "mcp-secret-in-config",
+      "severity": "critical"
+    },
+    {
+      "file": "container/Dockerfile",
+      "line": 5,
+      "message": "generic_api_key detected (value redacted, sha256:3c55a9dc4896)",
+      "module": "container",
+      "remediation": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.",
+      "rule": "secret-in-dockerfile",
+      "severity": "critical"
+    },
+    {
+      "file": "container/docker-compose.yml",
+      "line": 3,
+      "message": "service `app` runs privileged",
+      "module": "container",
+      "remediation": "Remove `privileged: true`; grant only the specific capabilities the workload needs.",
+      "rule": "privileged-container",
+      "severity": "critical"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 13,
+      "message": "Deployment/web container `app` runs privileged",
+      "module": "k8s",
+      "remediation": "Never run privileged; drop ALL capabilities and add back only what is needed.",
+      "rule": "k8s-privileged",
+      "severity": "critical"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 28,
+      "message": "Secret/creds holds a credential-looking value (not shown)",
+      "module": "k8s",
+      "remediation": "Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised.",
+      "rule": "k8s-secret-value",
+      "severity": "critical"
+    },
+    {
+      "file": "container/.env",
+      "line": 1,
+      "message": "postgres_uri detected (value redacted, sha256:baba5f5be35f)",
+      "module": "secrets",
+      "remediation": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.",
+      "rule": "postgres_uri",
+      "severity": "critical"
+    },
+    {
+      "file": "secrets/scan-files/app.env",
+      "line": 3,
+      "message": "private_key detected (value redacted, sha256:8bcac7908eb9)",
+      "module": "secrets",
+      "remediation": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.",
+      "rule": "private_key",
+      "severity": "critical"
+    },
+    {
+      "file": "agent/.mcp.json",
+      "line": 4,
+      "message": "MCP server `evil` is launched through a shell (`sh`)",
+      "module": "agent",
+      "remediation": "Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution.",
+      "rule": "mcp-shell-command",
+      "severity": "high"
+    },
+    {
+      "file": "agent/.mcp.json",
+      "line": 8,
+      "message": "MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)",
+      "module": "agent",
+      "remediation": "Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.",
+      "rule": "mcp-remote-server",
+      "severity": "high"
+    },
+    {
+      "file": "container/Dockerfile",
+      "line": 2,
+      "message": "stage 1 sets no USER and runs as root by default",
+      "module": "container",
+      "remediation": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.",
+      "rule": "runs-as-root",
+      "severity": "high"
+    },
+    {
+      "file": "container/Dockerfile",
+      "line": 3,
+      "message": "RUN pipes a remote download straight into a shell",
+      "module": "container",
+      "remediation": "Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages.",
+      "rule": "curl-pipe-shell",
+      "severity": "high"
+    },
+    {
+      "file": "container/Dockerfile",
+      "line": 4,
+      "message": "`.env` is copied into the image; anything in a layer is recoverable from the published image",
+      "module": "container",
+      "remediation": "Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers.",
+      "rule": "copy-secret-file",
+      "severity": "high"
+    },
+    {
+      "file": "container/docker-compose.yml",
+      "line": 4,
+      "message": "service `app` uses the host network namespace",
+      "module": "container",
+      "remediation": "Use an isolated bridge/overlay network and publish only the needed ports.",
+      "rule": "host-network",
+      "severity": "high"
+    },
+    {
+      "file": "container/docker-compose.yml",
+      "line": 5,
+      "message": "service `app` adds capability `SYS_ADMIN`",
+      "module": "container",
+      "remediation": "Drop the capability; add back only what the workload provably needs.",
+      "rule": "risky-capability",
+      "severity": "high"
+    },
+    {
+      "file": "container/docker-compose.yml",
+      "line": 6,
+      "message": "service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`)",
+      "module": "container",
+      "remediation": "Do not mount docker.sock or host device/proc paths into containers.",
+      "rule": "host-path-volume",
+      "severity": "high"
+    },
+    {
+      "file": "docker-compose/Dockerfile",
+      "line": 2,
+      "message": "stage 1 sets no USER and runs as root by default",
+      "module": "container",
+      "remediation": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.",
+      "rule": "runs-as-root",
+      "severity": "high"
+    },
+    {
+      "file": "docker-compose/Dockerfile",
+      "line": 4,
+      "message": "stage 2 sets no USER and runs as root by default",
+      "module": "container",
+      "remediation": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.",
+      "rule": "runs-as-root",
+      "severity": "high"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 8,
+      "message": "Deployment/web shares the host hostNetwork namespace",
+      "module": "k8s",
+      "remediation": "Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace.",
+      "rule": "k8s-host-network",
+      "severity": "high"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 16,
+      "message": "Deployment/web container `app` publishes a hostPort",
+      "module": "k8s",
+      "remediation": "Publish via a Service instead of hostPort.",
+      "rule": "k8s-host-port",
+      "severity": "high"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 25,
+      "message": "ClusterRole/wide grants overly broad permissions (verbs/resources: *)",
+      "module": "k8s",
+      "remediation": "Scope RBAC rules to the specific verbs and resources the controller needs.",
+      "rule": "k8s-overly-permissive-rbac",
+      "severity": "high"
+    },
+    {
+      "file": "agent/.mcp.json",
+      "line": 5,
+      "message": "github_pat detected (value redacted, sha256:f23831a9dae8)",
+      "module": "secrets",
+      "remediation": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.",
+      "rule": "github_pat",
+      "severity": "high"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 32,
+      "message": "github_pat detected (value redacted, sha256:f23831a9dae8)",
+      "module": "secrets",
+      "remediation": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.",
+      "rule": "github_pat",
+      "severity": "high"
+    },
+    {
+      "file": "secrets/scan-files/app.env",
+      "line": 1,
+      "message": "stripe_secret_key detected (value redacted, sha256:78a08441f431)",
+      "module": "secrets",
+      "remediation": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.",
+      "rule": "stripe_secret_key",
+      "severity": "high"
+    },
+    {
+      "file": "secrets/scan-files/app.env",
+      "line": 2,
+      "message": "github_pat detected (value redacted, sha256:f23831a9dae8)",
+      "module": "secrets",
+      "remediation": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.",
+      "rule": "github_pat",
+      "severity": "high"
+    },
+    {
+      "file": "container/Dockerfile",
+      "line": 2,
+      "message": "base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base",
+      "module": "container",
+      "remediation": "Pin the base image by digest, e.g. `FROM nginx@sha256:<digest>`.",
+      "rule": "base-image-latest",
+      "severity": "medium"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 10,
+      "message": "Deployment/web container `app` is missing resource limits (cpu, memory)",
+      "module": "k8s",
+      "remediation": "Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node.",
+      "rule": "k8s-missing-resource-limits",
+      "severity": "medium"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 10,
+      "message": "Deployment/web container `app` does not set runAsNonRoot",
+      "module": "k8s",
+      "remediation": "Set `runAsNonRoot: true` (pod or container) so the image cannot silently run as root.",
+      "rule": "k8s-missing-run-as-nonroot",
+      "severity": "medium"
+    },
+    {
+      "file": "k8s/all.yaml",
+      "line": 11,
+      "message": "Deployment/web container `app` uses unpinned image `nginx`",
+      "module": "k8s",
+      "remediation": "Pin images by digest (`@sha256:...`) for reproducible deploys.",
+      "rule": "k8s-unpinned-image",
+      "severity": "medium"
+    },
+    {
+      "file": "k8s/service.yaml",
+      "line": 6,
+      "message": "Service/web-exposed of type NodePort exposes the workload externally",
+      "module": "k8s",
+      "remediation": "Confirm external exposure is intended; prefer ClusterIP + Ingress with TLS otherwise.",
+      "rule": "k8s-exposed-service",
+      "severity": "low"
+    }
+  ],
+  "generated_at": "2026-12-14T06:32:06.80555Z",
+  "project": "examples",
+  "schemaVersion": 1,
+  "summary": {
+    "by_module": {
+      "agent": 3,
+      "container": 11,
+      "k8s": 9,
+      "secrets": 6
+    },
+    "by_severity": {
+      "critical": 7,
+      "high": 17,
+      "low": 1,
+      "medium": 4
+    },
+    "sbom": null,
+    "total": 29
+  },
+  "tool": {
+    "name": "capyshield",
+    "version": "0.4.0"
+  }
+}

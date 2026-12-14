@@ -6,3 +6,9 @@
 | [`docker-compose/`](docker-compose/) | Bake capyshield into an app image so every container run is guarded |
 | [`sample-output/`](sample-output/) | Real output from every command: terminal captures, egress reports, an emitted policy, OpenVEX, the VEX summary and a redacted sync payload |
 | [`claude-code/`](claude-code/) | Wrap Claude Code and MCP servers so prompt-injected agents can't leak `.env` secrets |
+| [`secrets/`](secrets/) | Secret scanning over files, staged changes and history, with an allowlist and a baseline |
+| [`sbom/`](sbom/) | CycloneDX and SPDX SBOMs generated offline from `Cargo.lock` and `package-lock.json` |
+| [`container/`](container/) | A deliberately insecure Dockerfile and compose file for `capyshield container` |
+| [`k8s/`](k8s/) | Insecure and hardened Kubernetes manifests for `capyshield k8s` |
+| [`agent/`](agent/) | A risky `.mcp.json` for `capyshield agent mcp scan` |
+| [`report/`](report/) | The unified report in terminal, JSON, SARIF and self-contained HTML form |
