@@ -94,13 +94,38 @@ article figure.shiki::before {
   color: #94a3b8;
   pointer-events: none;
 }
+/* Label by language (lib/source.ts adds a `lang-<name>` class): ">_ terminal" stays for shell blocks;
+   anything else shows its language instead of pretending to be a terminal. */
+/* :where() keeps this fallback weaker than the per-language rules below. */
+article figure.shiki:where([class*="lang-"]:not(.lang-bash, .lang-sh, .lang-shell, .lang-console, .lang-zsh))::before {
+  content: "code";
+}
+article figure.shiki.lang-yaml::before,
+article figure.shiki.lang-yml::before {
+  content: "yaml";
+}
+article figure.shiki.lang-json::before {
+  content: "json";
+}
+article figure.shiki.lang-toml::before {
+  content: "toml";
+}
+article figure.shiki.lang-dockerfile::before {
+  content: "Dockerfile";
+}
+article figure.shiki.lang-text::before,
+article figure.shiki.lang-txt::before,
+article figure.shiki.lang-plaintext::before {
+  content: "text";
+}
 /* A titled block (```yaml title="file") already has Fumadocs' header row: it replaces the
    ">_ terminal" bar and takes the same dark look (its default border is the light page border). */
 article figure.shiki:has(> div > figcaption) {
   padding-top: 0;
 }
+/* !important: must beat the language labels above, which can be more specific. */
 article figure.shiki:has(> div > figcaption)::before {
-  content: none;
+  content: none !important;
 }
 article figure.shiki > div:has(> figcaption) {
   border-bottom: 1px solid #1e293b;
