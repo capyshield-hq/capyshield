@@ -1,0 +1,26 @@
+---
+title: 'API tokens'
+description: 'API tokens authenticate the CapyShield CLI when it syncs results to the Cloud. Create team-wide or project-bound tokens, set an expiry and revoke them.'
+---
+
+An API token is the secret the CLI sends to CapyShield Cloud to prove which team a sync belongs to: API tokens authenticate the CLI's sync. Create one under [API tokens → Create token](https://app.capyshield.com/tokens) — it is shown once.
+
+## Create a token
+
+Tokens are team-wide, or bound to one project (recommended for <Term id="cicd">CI</Term>). A project-bound token that syncs any other project gets `403 token_repo_mismatch`. Use it as:
+
+```bash
+export CAPYSHIELD_TOKEN=<token>
+capyshield vex --input trivy.json --sync
+```
+
+## Manage
+
+- List and revoke tokens any time; the dashboard shows when and from which project each was last used. Owners and admins can revoke any token; members revoke only their own.
+- Tokens expire. Pick 30 days, 90 days, 1 year (the default) or never when you create one; the list shows when each expires, in amber during its last 14 days. The person who created it gets an email 14 days before. An expired token gets `401 token_expired`: create a new one, update `CAPYSHIELD_TOKEN`, and revoke the old one (it counts toward your active tokens until you do). Tokens created before 13 Dec 2026 never expire.
+- Free includes 2 active tokens.
+- A token can create at most 5 new projects per UTC day.
+
+<Callout type="warning">
+Never commit a token. Treat it like a secret; revoke it immediately if it leaks.
+</Callout>

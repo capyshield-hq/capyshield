@@ -1,0 +1,128 @@
+---
+title: 'Plans & limits'
+description: 'CapyShield Cloud plans: Free, Team and Business. What each includes, how active projects are counted and billed, rate limits, support and billing answers.'
+---
+
+A CapyShield Cloud plan sets how many active projects, members, API tokens and trust portal domains your team gets. Each plan includes a number of **active projects** (a project is one scanned folder, usually a repository). A project is active once it syncs in the billing period — your subscription period on Team, the UTC calendar month on Free. Archived projects never count, and an idle project frees its place until it syncs again. Need more on Team? Add extra ones from Billing and usage at $3 a month each. You pay per project, not per seat and not per scan. Syncs are unlimited on every plan.
+
+## Tiers
+
+| Plan | Price | Projects · History | Trust portal | Best for |
+|---|---|---|---|---|
+| **Free** | $0 / month | 2 active projects · 30 days | 1 domain, 1 page | Individuals and personal projects |
+| **Team** (recommended) | $29 / month, or $24 / month billed $290 / year (save 17%) | 10 included · 1 year | 10 domains, +$5 / month per extra | Teams shipping many projects |
+| **Business** | from $299 / month, or $249 / month billed $2,990 / year | Unlimited · 5 years | Up to 50 brands | Security and compliance teams |
+
+### Free — $0 / month
+
+Free forever. No card required.
+
+- 2 active projects
+- Unlimited syncs ([fair use](#limits-and-errors): up to 30 per project per hour)
+- 1 member (just you)
+- 2 active API tokens
+- Shared rules across your projects
+- 1 verified domain: a [trust portal](/cloud/trust-portal/) page and a [domain scan](/cloud/domain-scans/) every 7 days
+- 30-day sync history, <Term id="openvex">OpenVEX</Term> and CSV exports
+- Open-source CLI, unlimited
+- Community support on [GitHub](https://github.com/capyshield-hq/capyshield/discussions)
+
+Not included: teammates, roles and invites · 1-year history · re-scan schedules · private customer links
+
+### Team — $29 / month, or $24 / month billed yearly
+
+For teams shipping many projects. 14-day free trial: cancel before it ends and pay nothing.
+
+- 10 active projects included
+- Need more projects? +$3 / month per project, billed monthly
+- Unlimited members and syncs ([fair use](#limits-and-errors): up to 300 per project per hour)
+- 10 active API tokens
+- Team-wide rules and egress policy
+- Trust portal: 10 domains included, with a public medal, customer links and an evidence pack for any number of products; extra domains $5/month each
+- [Domain scans](/cloud/domain-scans/) on your verified domains: 10 a day, with re-scan schedules
+- Owner, admin and member roles
+- 1-year history, OpenVEX and CSV exports
+- Rule review dates and change history
+- Ticket support (2 business days)
+
+### Business — from $299 / month, or $249 / month billed yearly
+
+For security and compliance teams. Start it from Billing with a 14-day free trial (one trial per person, shared with Team). During the trial Business has Team's limits (10 projects, 10 trust portal domains); unlimited projects, 50 domains and the higher sync limits start when the subscription is active. Owners can end the trial early from Billing ("End trial and start subscription"). For questions about Business or the DPA, [contact sales](mailto:sales@capyshield.com).
+
+- Everything in Team
+- Trust portal: up to 50 brands (50 verified domains)
+- 25 domain scans a day
+- 50 active API tokens
+- 5-year history, the audit log included
+- Rule approval workflow: with it on, a `not_affected` rule waits for a second admin or owner before the CLI gets it (Rules menu)
+- Unlimited projects and higher sync rate limits
+- Audit-log export (CSV, admins and owners; Rules menu)
+- Priority support, custom DPA
+
+### Changing plans
+
+- **One plan at a time.** A team is on Business alone, or on Team plus extras (extra projects, extra domains), never Team and Business together.
+- **Team to Business.** Change plan in Billing (the billing portal); the price is prorated for the rest of the period. Extra project and extra domain subscriptions are cancelled immediately and stop being billed. You keep using all of it: Business includes unlimited projects and up to 50 trust portal domains.
+- **Business to Team.** Takes effect at the end of the paid period; the unused part isn't refunded. If you use more than Team includes (10 active projects and 10 trust portal domains, plus extras you buy), Billing shows how many, and you have 30 days to remove the excess or buy extras. After that the projects synced longest ago are archived and the extra domains go offline. Nothing is deleted, and buying extras brings them back. History beyond Team's 1-year window is kept 30 more days.
+- **A trial runs on Team's limits** (including a Business trial). Unlimited projects, 50 domains and the higher sync limits start when the subscription is active; owners can end the trial early from Billing.
+- **A failed renewal** keeps your plan while the payment is retried; if the retries fail, the team moves to Free.
+
+## Limits and errors
+
+- Over the project limit, a sync returns `402` with an upgrade link and the CLI exits 1. An archived project returns `409 repo_archived`; unarchive it in Manage project.
+- Rate limits: Free 30/hour per project and 300/hour per team; Team 300/hour per project and 3,000/hour per team. Over the limit returns `429` and the CLI exits 1.
+- Downgrade: nothing is deleted, only limited. History keeps a 30-day grace; trust portal pages and customer links stay up during it, then go offline until you upgrade again.
+
+## Support
+
+- **Team and Business:** open a ticket from **Support** in the dashboard (technical, billing, sales, account or other). Replies show up there and by email. A subject is 3 to 120 characters, a message up to 5,000. Close a ticket when it's solved; reopen it, or reply, if it isn't (a ticket reopens at most once every 10 minutes; a reply always works). The Support item in the sidebar shows how many tickets are waiting on you.
+- Response: Team within 2 business days; Business priority, within 1 business day and a call when needed.
+- **Free:** the docs, the FAQ and Report a mistake on scan findings, or email support@capyshield.com.
+
+## Billing questions
+
+### What counts as an active project?
+
+A project that synced in the billing period (Team: your subscription period; Free: the UTC calendar month). A project is identified by the scanned folder's name, so laptop and CI runs of the same folder count once. Archived projects never count, and an idle project frees its place until it syncs again.
+
+### Why is yearly the default?
+
+You pay 12 months up front and get 2 free: $290/year instead of $348, about $24/month.
+
+### How does the 14-day trial work?
+
+You add a payment method but aren't charged until day 15. Cancel during the trial and you pay nothing. It applies to Team and Business, and it's one trial per person, shared between them.
+
+### How are extra projects billed?
+
+Add them from Billing and usage: $3 a month per project above 10, billed monthly on both monthly and yearly plans. Remove them any time in Manage billing.
+
+### How are extra trust portal domains billed?
+
+Team includes 10 trust portal domains. Each extra one above that is $5 a month, billed monthly on both monthly and yearly plans. Add them from the Trust portal page. Remove a domain and its seat stays paid until your next renewal, then comes off your bill; add another domain before then and it takes the paid place at no extra cost.
+
+### What happens when I cancel?
+
+Cancelling takes effect at the end of your paid period; you keep Team until then and can resume any time before. Afterwards the team moves to Free, and history older than 30 days is kept 30 more days, so upgrading again within those 30 days loses nothing. Free keeps 1 domain and its first published page online; other domains go offline after 7 days (you choose which one stays) and are archived, not deleted. Customer links stop opening until you upgrade.
+
+### Do I get a refund when I cancel?
+
+No prorated refunds for the unused part of a period. If you were charged by mistake, contact us within 14 days and we'll refund it.
+
+### Who handles payment and tax?
+
+Our merchant of record processes payment, adds VAT or sales tax, and issues invoices.
+
+### Does the CLI stop working if I cancel?
+
+Never. The CLI is free and open source; only Cloud features are limited.
+
+### Is there a monthly sync limit?
+
+No. Syncs are unlimited on every plan; you pay per active project, not per run. A fair-use rate limit (Free: 30 syncs per project per hour; Team: 300; identical syncs don't count) only stops runaway CI loops. Going over it returns `429` and the CLI exits 1, so use `continue-on-error` on the sync step if that shouldn't fail the build.
+
+### Can I use several Free accounts to get more projects?
+
+No. Free is limited to 2 active projects and 1 member.
+
+All prices in USD. Cancel anytime, and the CLI stays free forever. [See the pricing page](https://capyshield.com/pricing) for the full comparison and billing FAQ.

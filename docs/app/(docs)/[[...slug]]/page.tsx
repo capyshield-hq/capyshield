@@ -81,12 +81,17 @@ const ICONS: Record<string, ReactNode> = {
 function iconFor(slug: string): ReactNode {
   const leaf = slug.split("/").pop() ?? slug;
   return (
-    ICONS[leaf] ?? (
+    ICONS[leaf] ??
+    (slug.startsWith("cloud/") ? (
+      <svg {...iconProps} className="h-full w-full">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+      </svg>
+    ) : (
       <svg {...iconProps} className="h-full w-full">
         <polyline points="4 17 10 11 4 5" />
         <line x1="12" y1="19" x2="20" y2="19" />
       </svg>
-    )
+    ))
   );
 }
 
@@ -180,13 +185,16 @@ function SnapshotNotice({
   );
 }
 
+/** "Getting started" -> "getting-started": anchor for a landing section. */
+const groupAnchor = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 function Landing({ versions }: { versions: string[] }) {
   const base = process.env.NEXT_BASE_PATH ?? "";
   const latest = versions[0] ?? "";
   const ver = latest;
   return (
-    <div className="lg:grid lg:grid-cols-12 lg:gap-8">
-    <div className="lg:col-span-8">
+    <div className="xl:grid xl:grid-cols-12 xl:gap-8">
+    <div className="xl:col-span-8">
       <p className="font-mono text-xs tracking-widest text-emerald-700 uppercase">Documentation</p>
       <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
         One security layer for your code, dependencies, infrastructure, and AI agents.
@@ -201,7 +209,7 @@ function Landing({ versions }: { versions: string[] }) {
         to check a whole project in one command.
       </p>
       {DOC_GROUPS.map((group) => (
-        <section key={group.heading} className="mt-12">
+        <section key={group.heading} id={groupAnchor(group.heading)} className="mt-12 scroll-mt-24">
           <h2 className="text-xl font-bold tracking-tight text-slate-900">{group.heading}</h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {group.items.map((item) => (
@@ -228,6 +236,27 @@ function Landing({ versions }: { versions: string[] }) {
         </section>
       ))}
     </div>
+    {/* Same right rail as article pages: jump links to the sections above, then the CTA. */}
+    <aside className="hidden xl:col-span-4 xl:block">
+      <div className="space-y-6 xl:sticky xl:top-24">
+        <nav aria-label="On this page">
+          <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">On this page</p>
+          <ul className="space-y-0.5 text-sm">
+            {DOC_GROUPS.map((group) => (
+              <li key={group.heading}>
+                <a
+                  href={`#${groupAnchor(group.heading)}`}
+                  className="block rounded px-2 py-1 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                >
+                  {group.heading}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <DocsCta className="xl:max-w-64" />
+      </div>
+    </aside>
     </div>
   );
 }
@@ -328,13 +357,16 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
             </li>
           </ol>
         </nav>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">{page.data.title}</h1>
-        {page.data.description && (
-          <p className="mt-2 text-lg text-slate-600">{page.data.description}</p>
-        )}
+        {/* Same 12-column grid as the body below, so the title and description end where the article text does. */}
+        <div className="xl:grid xl:grid-cols-12 xl:gap-8">
+          <div className="xl:col-span-8">
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">{page.data.title}</h1>
+            {page.data.description && <p className="mt-2 text-lg text-slate-600">{page.data.description}</p>}
+          </div>
+        </div>
       </div>
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-8">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8">
           <DocsBody>
             <MDX
               components={getMDXComponents({
@@ -365,7 +397,7 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
             </nav>
           )}
         </div>
-        <aside className="hidden lg:col-span-4 lg:block">
+        <aside className="hidden xl:col-span-4 xl:block">
           <div className="space-y-6 lg:sticky lg:top-24">
             {headings.length > 0 && (
               <nav aria-label="On this page">

@@ -1,6 +1,7 @@
 import { source } from "./source";
 import rootMeta from "@/content/docs/meta.json";
 import cliMeta from "@/content/docs/commands/meta.json";
+import cloudMeta from "@/content/docs/cloud/meta.json";
 
 export interface DocItem {
   slug: string;
@@ -16,12 +17,13 @@ export interface DocGroup {
 // Order comes from the meta.json files; this only decides the group headings.
 const GETTING_STARTED = ["why", "quickstart", "installation", "local-development"];
 const GUIDES = rootMeta.pages.filter(
-  (p) => p !== "index" && p !== "commands" && !GETTING_STARTED.includes(p),
+  (p) => p !== "index" && p !== "commands" && p !== "cloud" && !GETTING_STARTED.includes(p),
 );
 const CLI_ORDER = cliMeta.pages;
 
 export function groupOf(slug: string): string {
   if (slug.startsWith("commands/")) return "CLI";
+  if (slug.startsWith("cloud/")) return "Cloud";
   return GETTING_STARTED.includes(slug) ? "Getting started" : "Guides";
 }
 
@@ -49,6 +51,10 @@ export const DOC_GROUPS: DocGroup[] = [
   {
     heading: "CLI",
     items: pages.filter((p) => p.slug.startsWith("commands/")).sort(byLeafOrder(CLI_ORDER)),
+  },
+  {
+    heading: "Cloud",
+    items: pages.filter((p) => p.slug.startsWith("cloud/")).sort(byLeafOrder(cloudMeta.pages)),
   },
 ];
 

@@ -14,24 +14,33 @@ pnpm dev           # http://localhost:3000
 ## Production build (static export to `out/`)
 
 ```bash
-pnpm build
-# GitHub project page (https://capyshield-hq.github.io/capyshield/):
-NEXT_BASE_PATH=/capyshield pnpm build
-# Custom domain: leave NEXT_BASE_PATH unset
+pnpm build        # production: served at the domain root, no base path
+# Optional: NEXT_BASE_PATH=/sub pnpm build  (only if hosted under a sub-path)
 pnpm start         # preview out/
 ```
 
 ## CI/CD
 
-`.github/workflows/pages.yml` builds the site on every PR that touches `docs/`
-and deploys `main` to GitHub Pages via `actions/deploy-pages`. Enable it once in
-repo Settings -> Pages -> Source: "GitHub Actions".
+Production is GitHub Pages, served at the root of docs.capyshield.com (`public/CNAME`).
+`.github/workflows/pages.yml` builds the site on every PR that touches `docs/` (no
+deploy) and deploys `docs/out` from `main` with `actions/deploy-pages`. No secrets:
+the deploy job uses the workflow's own token. One-time setup: Settings → Pages →
+Source "GitHub Actions", custom domain `docs.capyshield.com`, Enforce HTTPS; verify
+the domain in the org's Pages settings; DNS `CNAME docs → capyshield-hq.github.io`
+(unproxied).
+
+GitHub Pages sets no custom headers and no redirects:
+
+- Security comes from the per-page `<meta>` CSP (`scripts/csp-hashes.mjs`, inline
+  scripts allowed by sha256 only), GitHub's enforced HTTPS, and capyshield.com's
+  HSTS policy (`includeSubDomains; preload`). Framing can't be blocked from a meta tag.
+- Old `/docs/<slug>` URLs are static redirect pages (`scripts/redirect-stubs.mjs`).
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `content/docs/` | Pages (MDX). Sidebar order: `content/docs/meta.json`, `content/docs/commands/meta.json` |
+| `content/docs/` | Pages (MDX). Sidebar order: `content/docs/meta.json`, `content/docs/commands/meta.json`, `content/docs/cloud/meta.json` |
 | `public/demos/` | Terminal demo GIFs (also embedded in the root README) |
 | `public/assets/` | Logo and mark |
 | `public/images/how-it-works/` | Rendered diagrams |
@@ -39,5 +48,6 @@ repo Settings -> Pages -> Source: "GitHub Actions".
 | `demos/` | VHS tapes and fixtures that render `public/demos/*.gif` |
 | `scripts/snapshots.mjs` | Snapshots each release tag's docs for versioned documentation |
 | `scripts/csp-hashes.mjs` | Post-build: per-page `<meta>` CSP that allows inline scripts by sha256 only |
-| `public/_headers` | Cloudflare security headers (HSTS, CSP, COOP/COEP/CORP, nosniff) and caching |
-| `public/_redirects` | 301s from the old `/docs/*` URLs to the site root |
+| `scripts/redirect-stubs.mjs` | Post-build: a static redirect page for every exact rule in `public/_redirects` |
+| `public/CNAME` | Custom domain for GitHub Pages |
+| `public/_redirects` | Old `/docs/*` → new URL map (source for the redirect pages) |

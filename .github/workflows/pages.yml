@@ -1,7 +1,10 @@
 name: pages
-# Builds the docs site on every PR that touches it (catches broken MDX/links
-# before merge) and deploys to GitHub Pages from main.
-# One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+# Builds docs.capyshield.com on every PR that touches it (catches broken MDX/links
+# before merge) and deploys it to GitHub Pages from main. No secrets: the deploy
+# uses the workflow's own OIDC token (pages: write, id-token: write on deploy only).
+# One-time setup: Settings -> Pages -> Source "GitHub Actions", custom domain
+# docs.capyshield.com (docs/public/CNAME), Enforce HTTPS; verify the domain in the
+# org's Pages settings; DNS: CNAME docs -> capyshield-hq.github.io (unproxied).
 on:
   push:
     branches: [main]
@@ -46,9 +49,8 @@ jobs:
         env:
           # lib/releases.ts lists releases via the GitHub API; unauthenticated calls are rate-limited per runner IP.
           GITHUB_TOKEN: ${{ github.token }}
-          # Project page: https://capyshield-hq.github.io/capyshield/
-          # For a custom domain / user site, remove the base path (set to "").
-          NEXT_BASE_PATH: /capyshield
+          # Served at the root of the custom domain (no NEXT_BASE_PATH).
+          SITE_URL: https://docs.capyshield.com
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:

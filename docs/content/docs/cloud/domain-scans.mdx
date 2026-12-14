@@ -1,0 +1,52 @@
+---
+title: 'Domain scans'
+description: 'A CapyShield domain scan checks the outside of a domain you own, without attacking it, and lists each finding with its evidence and the steps to fix it.'
+---
+
+A domain scan checks the outside of a domain you own, without attacking it, and lists what to fix: the evidence and the steps for each finding. Every plan includes it (Free: one scan every 7 days; Team and Business: daily scans and re-scan schedules, see [Limits](#limits)); owners and admins start scans, members can read the results.
+
+<Callout type="info" title="In plain terms">
+It looks at your domain the way anyone on the internet can (DNS records, certificates, web pages, open ports) and tells you what an attacker could notice, with no attack traffic.
+</Callout>
+
+## Run a scan
+
+1. **Verify the domain.** In `Domains → Add a domain`, enter it and publish the TXT record it shows. The same verified domains serve your [trust portal](/cloud/trust-portal/). We never scan a domain that isn't verified.
+2. Open `Domain scans`, pick a profile and click `Scan now`. Results appear as the scan finishes.
+3. While a scan runs, open `View progress` (or click its status): you see a percentage, which check is running, and each finished check with how many findings it produced. Findings appear as soon as their check ends, and you can close the window: the scan keeps running.
+4. Open `Findings`: each has a severity (critical, high, medium, low, info), the asset it applies to, evidence and how to fix it. Mark a finding `fixed` or `ignored` once you've dealt with it, or reopen it. Filter by status, severity or text. `Export` downloads every finding of that scan as CSV or JSON (finding id, scan id, domain, asset, tool, category, severity, title, description, evidence, remediation and status), for tickets, audits or your own tools.
+5. If a check `couldn't finish`, press `Retry` next to it, or `Retry all failed`, once the scan has ended (a row says "You can retry this check when the scan ends" until then). Checks run side by side where that is safe, so a scan takes about as long as its slowest part. No scan runs for ever: each check has its own time limit, and a whole scan is stopped if it takes far longer than expected (about an hour). Checks that never got to run in a stopped, cancelled or timed-out scan show `Didn't run` and can be retried too. Only that check runs again, in the same scan. A check marked `Stopped at time limit` found what it lists, but didn't finish looking.
+6. `Scan history` lists every scan with search, a status filter and sorting. Finished scans can be deleted with their findings.
+
+## What a scan checks
+
+`Scan…` opens a dialog with two presets and a checklist, each check explained in plain words. Tick or untick anything to make your own mix.
+
+- **Quick check:** email and DNS protection (SPF, DMARC, CAA), subdomains, forgotten DNS entries, website safety headers, certificates (expiry, name, trust), a page crawl, exposed files such as `/.env` and `/.git/config` (more than a thousand well-known names, asked once each, slowly), and known weaknesses and risky settings.
+- **Full check:** everything in Quick plus open ports, outdated JavaScript libraries, WordPress plugins (only when WordPress is found), a passive web audit, web server checks, HTTPS strength and more subdomain sources. These make more requests and take longer.
+- **Custom:** any selection. Checks marked `Heavier` are off in the Quick check.
+
+`Repeat this scan` in the same dialog re-runs your selection every day, week or month.
+
+## How it stays safe
+
+- Only domains you verified, and only their own subdomains.
+- Only public internet addresses: a subdomain that points to a private or internal address is skipped, and if the domain itself does, the scan doesn't run.
+- No attack payloads, no password guessing, no denial-of-service tools. Request rates are capped.
+- A tool that fails is reported and the rest of the scan still completes.
+
+## A finding looks wrong
+
+Under each finding, **Report a mistake** tells us it isn't a real problem (a false positive) or has the wrong severity, with an optional note (required for "Something else"). It works on every plan. We reply in **Support** in the dashboard and fix the check; one open report per finding.
+
+## Re-scans
+
+Set a domain to re-scan daily, weekly or monthly on the Domain scans page. Re-scan after a fix to confirm it worked.
+
+## Limits
+
+- Free: one scan every 7 days per team, Quick or Full, started by hand. A scan that failed because every scanner was busy doesn't count, and the one that counts can't be deleted until the window has passed. Team: 10 scans a day per team. Business: 25. Counted in UTC; scheduled re-scans count too. A scan counts the moment it starts: deleting or stopping it doesn't give the scan back.
+- `Cancel` stops a waiting or running scan (admins and owners). What it found so far is kept.
+- One scan at a time per domain. Over the limit, the API answers 429 `scan_limit`.
+- If every scanner is busy, your scan shows `Waiting for a free scanner` and starts by itself, usually within a minute or two. You can cancel it while it waits.
+- Re-scan schedules are Team and Business; on Free, setting one answers 402.

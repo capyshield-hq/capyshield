@@ -1,0 +1,102 @@
+---
+title: 'Sync to the Cloud'
+description: 'Syncing sends CapyShield scan results, never source code or secrets, to your Cloud dashboard so the whole team sees which vulnerabilities need fixing.'
+---
+
+Syncing sends your scan results to your [CapyShield](https://capyshield.com) dashboard so your whole team can see them — which vulnerabilities are reachable, which are ruled out by a team rule, and which need fixing. The Cloud only ever receives results: vulnerability IDs, package URLs and statuses, <Term id="reachability">reachability</Term> facts, the project name and file paths. Paths are sent as real relative paths unless you pass `--redact-paths` or set `vex.redact_paths: true` (which `capyshield init` writes); then they are sent as `sha256:<hex>`. It never receives your source code, secrets or egress payloads.
+
+<Callout type="info" title="In plain terms">
+The CLI does the scanning on your machine or in CI. Syncing only uploads the verdicts (which known bugs affect you and why), so your team can see them in one place.
+</Callout>
+
+## Before you sync
+
+1. **Sign in** at [app.capyshield.com/sign-in](https://app.capyshield.com/sign-in). Your first sign-in creates your team.
+2. **Create a token** under [API tokens → Create token](https://app.capyshield.com/tokens). Copy it — it's shown once.
+
+## Step 1 — Preview first (safe)
+
+See exactly what will be sent, without uploading anything:
+
+```bash
+capyshield vex --input trivy.json --sync --dry-run
+```
+
+Run with `--dry-run` first to see the payload; `--sync` alone uploads immediately. A dry run doesn't pull team rules, so findings a team rule would decide show their local result.
+
+## Step 2 — Sync to the dashboard
+
+Run your scan and push the results:
+
+```bash
+export CAPYSHIELD_TOKEN=<token>
+capyshield vex --input trivy.json --sync
+```
+
+Results appear on your project page within seconds.
+
+## What happens after a sync
+
+- **Every sync updates the official status.** A project (one repository) is identified by the scanned folder's name: the `project` field, taken from `--repo` (default: the current directory). No git remote, branch or ref is sent. Branch previews come with a later CLI release.
+- **Identical syncs don't create a new history row.** If nothing changed, only `last_sync_at` is bumped. Syncs are unlimited on every plan.
+- **A refused upload fails the run.** `vex --sync` exits 1 when the upload is refused (`401`, `402`, `403`, `409`, `413`, `429`) or the Cloud is unreachable. If pulling team rules fails, the CLI warns and continues with local rules. In CI, use `continue-on-error` on the sync step if an outage shouldn't fail the build.
+
+## CLI contract (v0.2)
+
+`POST /v1/vex/sync` with `Authorization: Bearer $CAPYSHIELD_TOKEN`. Payloads are at most 500 KB and stay compatible with CLI v0.1.x.
+
+```json
+{
+  "project": "my-repo",
+  "scanner": "trivy",
+  "generated_at": "2026-11-27T10:15:30Z",
+  "cli_version": "0.2.1",
+  "openvex": { "author": "capyshield", "statements": [ ... ] },
+  "findings": [
+    {
+      "vulnerability": "CVE-2024-29041",
+      "purl": "pkg:npm/express@4.17.1",
+      "severity": "medium",
+      "status": "affected",
+      "decided_by": "reachability",
+      "reachability": {
+        "facts": { "in_lockfile": true, "dependency_scope": "direct", "imported_in_prod": true, "matched_files_count": 3 },
+        "matched_files": ["src/a.ts", "src/b.ts", "src/c.ts"]
+      }
+    }
+  ]
+}
+```
+
+- `project` — the scanned folder's name as a URL-safe slug (hashed too when path redaction is on).
+- `findings[]` — one per vulnerability and package, with `reachability.matched_files`.
+- Paths are real relative paths unless `--redact-paths` or `vex.redact_paths: true` is set; then they are `sha256:<hex>`.
+
+## Post-quantum readiness
+
+`capyshield pq` records which <Term id="tls">TLS</Term> connections a command makes use post-quantum key exchange, and when one doesn't, whether the client or the server is behind. Add `--sync` to keep the result in the dashboard under `Post-quantum`:
+
+```bash
+export CAPYSHIELD_TOKEN=<token>
+capyshield pq --sync -- npm ci
+```
+
+`POST /v1/pq/report` with the same Bearer token. The body is exactly this; any other field is refused with `400`:
+
+```json
+{
+  "project": "my-repo",
+  "generated_at": "2026-12-04T10:00:00Z",
+  "cli_version": "0.3.0",
+  "hosts": [
+    { "host": "registry.npmjs.org", "port": 443, "category": "pq", "tls_version": "1.3",
+      "group": "X25519MLKEM768", "cert_key": "ECDSA P-256", "connections": 12 }
+  ]
+}
+```
+
+- `category` is one of `pq`, `client`, `server`, `legacy`, `classical` or `unknown`; `tls_version`, `group` and `cert_key` may be `null`. Up to 500 hosts per report.
+- Only host names, ports, TLS facts and connection counts are sent: never URLs, payloads or certificates.
+- On every plan, the dashboard shows each project's latest report within your plan's history window (30 days on Free, 1 year on Team, 5 years on Business). A token bound to one project can only report for that project.
+
+See [Post-quantum readiness](/commands/post-quantum/) for the command itself.

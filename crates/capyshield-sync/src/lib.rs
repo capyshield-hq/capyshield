@@ -13,6 +13,30 @@ use tokio::net::TcpStream;
 /// ENV names that hold the Cloud token; `guard`/`watch` strip them from the wrapped command.
 pub const TOKEN_VARS: [&str; 2] = ["CAPYSHIELD_TOKEN", "CAPYSHIELD_API_KEY"];
 pub const DEFAULT_API: &str = "https://api.capyshield.com";
+
+/// The token travels as a Bearer header, so the API URL must be https; plain http is allowed only for a
+/// loopback host (a local API during development).
+pub fn check_api_url(url: &str) -> Result<(), String> {
+    if url.starts_with("https://") {
+        return Ok(());
+    }
+    if let Some(rest) = url.strip_prefix("http://") {
+        let authority = &rest[..rest.find('/').unwrap_or(rest.len())];
+        let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+        let host = if host.starts_with('[') {
+            &host[..host.find(']').map_or(host.len(), |i| i + 1)]
+        } else {
+            host.split(':').next().unwrap_or(host)
+        };
+        if matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
+            return Ok(());
+        }
+    }
+    Err(
+        "CAPYSHIELD_API_URL must start with https:// (plain http is only allowed for localhost), so the token is never sent unencrypted"
+            .into(),
+    )
+}
 pub const MAX_PAYLOAD_BYTES: usize = 500 * 1024;
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -24,10 +48,14 @@ pub struct Client {
 
 impl Client {
     /// `CAPYSHIELD_TOKEN` (or `CAPYSHIELD_API_KEY`), endpoint override via `CAPYSHIELD_API_URL`.
-    pub fn from_env() -> Option<Client> {
-        let token = TOKEN_VARS.iter().find_map(|k| std::env::var(k).ok().filter(|t| !t.is_empty()))?;
+    pub fn from_env() -> Result<Client, String> {
+        let token = TOKEN_VARS
+            .iter()
+            .find_map(|k| std::env::var(k).ok().filter(|t| !t.is_empty()))
+            .ok_or("--sync needs CAPYSHIELD_TOKEN (or CAPYSHIELD_API_KEY)")?;
         let base = std::env::var("CAPYSHIELD_API_URL").unwrap_or_else(|_| DEFAULT_API.into());
-        Some(Client {
+        check_api_url(&base)?;
+        Ok(Client {
             base: base.trim_end_matches('/').to_string(),
             token,
         })
@@ -117,4 +145,31 @@ where
     let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await?;
     tokio::spawn(conn);
     Ok(sender.send_request(req).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_api_url;
+
+    #[test]
+    fn token_only_goes_over_https_or_loopback() {
+        for ok in [
+            "https://api.capyshield.com",
+            "http://localhost:8799",
+            "http://127.0.0.1/",
+            "http://[::1]:8080/v1",
+        ] {
+            assert!(check_api_url(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://api.capyshield.com",
+            "http://localhost.evil.example",
+            "http://user@evil.example",
+            "http://evil.example/localhost",
+            "ftp://localhost",
+            "api.capyshield.com",
+        ] {
+            assert!(check_api_url(bad).is_err(), "{bad}");
+        }
+    }
 }

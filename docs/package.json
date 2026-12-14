@@ -6,7 +6,7 @@
   "scripts": {
     "sync-examples": "node -e \"require('fs').mkdirSync('public/examples',{recursive:true});require('fs').copyFileSync('../examples/report/report.html','public/examples/report.html')\"",
     "dev": "pnpm sync-examples && node scripts/snapshots.mjs && next dev",
-    "build": "pnpm sync-examples && node scripts/snapshots.mjs && next build && node scripts/csp-hashes.mjs out",
+    "build": "pnpm sync-examples && node scripts/snapshots.mjs && next build && node scripts/redirect-stubs.mjs out && node scripts/csp-hashes.mjs out",
     "start": "serve out"
   },
   "dependencies": {

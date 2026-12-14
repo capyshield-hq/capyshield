@@ -38,10 +38,13 @@ Report vulnerabilities privately as described in [SECURITY.md](https://github.co
 
 This repository is the complete, standalone data plane, and is free under Apache 2.0. [CapyShield Cloud](https://capyshield.com) adds team features on top:
 
-- a multi-project dashboard with <Term id="rbac">RBAC</Term>
-- VEX rule caching across releases
-- executive PDF reports and protected share links
-- centralized agent policy, with human-in-the-loop quarantine through Slack or Teams
-- a long-term immutable audit log
+- a multi-project dashboard with team roles (<Term id="rbac">RBAC</Term>) and run history kept up to 5 years, depending on the plan
+- [team rules](/cloud/rules/) and a team egress policy that every repo's CLI pulls with `--sync`
+- downloadable OpenVEX for every synced run, plus history and rule exports
+- [domain scans](/cloud/domain-scans/) of the domains you own
+- a [trust portal](/cloud/trust-portal/) with an evidence pack, customer share links and a public medal
+- an audit-log export on Business
+
+Reports from `scan`, `report` and the other offline scanners stay on your machine or CI: only `vex`, `guard` and `pq` results sync, and only with `--sync`. See [what the Cloud receives](/cloud/privacy/).
 
 Want CapyShield for your team? Learn more at [capyshield.com](https://capyshield.com).
