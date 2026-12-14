@@ -22,7 +22,7 @@ It looks at your domain the way anyone on the internet can (DNS records, certifi
 
 `Scan…` opens a dialog with two presets and a checklist, each check explained in plain words. Tick or untick anything to make your own mix.
 
-- **Quick check:** email and DNS protection (SPF, DMARC, CAA), subdomains, forgotten DNS entries, website safety headers, certificates (expiry, name, trust), a page crawl, exposed files such as `/.env` and `/.git/config` (more than a thousand well-known names, asked once each, slowly), and known weaknesses and risky settings.
+- **Quick check:** email and DNS protection (SPF, DMARC, CAA), subdomains, forgotten DNS entries, website safety headers, HTTPS (whether the site serves it and sends http:// visitors there), certificates (expiry, name, trust), a page crawl, exposed files such as `/.env` and `/.git/config` (more than a thousand well-known names, asked once each, slowly), and known weaknesses and risky settings.
 - **Full check:** everything in Quick plus open ports, outdated JavaScript libraries, WordPress plugins (only when WordPress is found), a passive web audit, web server checks, HTTPS strength and more subdomain sources. These make more requests and take longer.
 - **Custom:** any selection. Checks marked `Heavier` are off in the Quick check.
 
@@ -34,6 +34,7 @@ It looks at your domain the way anyone on the internet can (DNS records, certifi
 - Only public internet addresses: a subdomain that points to a private or internal address is skipped, and if the domain itself does, the scan doesn't run.
 - No attack payloads, no password guessing, no denial-of-service tools. Request rates are capped.
 - A tool that fails is reported and the rest of the scan still completes.
+- If your site answers on neither HTTPS nor HTTP, the web checks are skipped ("Site not reachable over HTTP or HTTPS") instead of waiting. A site that only answers on HTTP is scanned over HTTP and gets a "Site doesn't serve HTTPS" finding.
 
 ## A finding looks wrong
 
