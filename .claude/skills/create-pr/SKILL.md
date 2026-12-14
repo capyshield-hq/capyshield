@@ -34,11 +34,11 @@ Check which of these apply to the diff and update them in the same PR:
 
 | If the diff changes… | Also update |
 |---|---|
-| CLI flags, subcommands or exit codes (`crates/capyshield-cli`) | `README.md` command/exit-code tables |
+| CLI flags, subcommands or exit codes (`crates/capyshield-cli`) | `README.md` command/exit-code tables, the matching `docs/content/docs/commands/*.mdx` page and the exit-code table in `docs/content/docs/how-it-works.mdx` |
 | `capyshield.yaml` schema (`crates/capyshield-policy`) | `TEMPLATE` in `capyshield-policy/src/lib.rs`, the README config block, `examples/*/capyshield.yaml` |
 | Host presets (`capyshield-policy/src/presets.yaml`) | Preset list in README and the `init` template comment |
 | Secret patterns (`capyshield-scanner/src/patterns.rs`) | A positive case in `detects_known_formats`; mark fake credentials `// gitleaks:allow` |
-| Proxy decision flow, fail modes, scanner pipeline, reachability or triage rules | The matching Mermaid diagram in `docs/how-it-works.md` |
+| Proxy decision flow, fail modes, scanner pipeline, reachability or triage rules | The matching Mermaid source in `docs/diagrams/` (re-render the SVG) and the text in `docs/content/docs/how-it-works.mdx` |
 | Release, CI or the action | `actionlint` passes (run by pre-commit) |
 
 ## 4. Verify

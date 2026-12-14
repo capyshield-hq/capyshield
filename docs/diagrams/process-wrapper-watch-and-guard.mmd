@@ -1,0 +1,18 @@
+flowchart TD
+    start(["capyshield guard -- cmd"]) --> cfg["Load capyshield.yaml<br/>validate · expand allow_presets"]
+    cfg -->|invalid| exit1(["exit 1"])
+    cfg --> env["Fingerprint sensitive ENV values<br/>in memory only"]
+    env --> tls{"tls_inspection: mitm?"}
+    tls -->|yes| ca["Load ~/.capyshield CA<br/>or generate an ephemeral one<br/>write CA + bundle to a temp dir"]
+    tls -->|no| bind
+    ca --> bind["Start proxy on 127.0.0.1:0"]
+    bind -->|bind failed| fail{"fail_open or audit?"}
+    fail -->|yes| unguarded["Warn and run cmd unguarded"]
+    fail -->|no| exit1
+    bind -->|ok| spawn["Spawn cmd with HTTP_PROXY / HTTPS_PROXY / ALL_PROXY<br/>NO_PROXY=localhost<br/>+ CA vars in mitm mode"]
+    unguarded --> wait
+    spawn --> wait["Wait for cmd · Ctrl-C reaches cmd,<br/>capyshield stays up for the summary"]
+    wait --> report["Print connection table · ENV leak warnings<br/>--report events.json · --emit-policy file"]
+    report --> blocked{"Any event blocked?"}
+    blocked -->|yes| exit2(["exit 2"])
+    blocked -->|no| passthrough(["exit with cmd's own code"])

@@ -1,0 +1,19 @@
+---
+title: 'Examples'
+description: 'Runnable example fixtures for every CapyShield command: leaked secrets, risky Dockerfiles, Kubernetes manifests, MCP configs, CI workflows and sample output.'
+---
+
+Every example lives in the [capyshield repo under `examples/`](https://github.com/capyshield-hq/capyshield/tree/main/examples):
+
+| Directory | Command | What it shows |
+|---|---|---|
+| `examples/secrets/` | `secrets scan` | Leaked env file, baseline + allowlist flows |
+| `examples/sbom/` | `sbom generate` | `Cargo.lock` + `package-lock.json` → CycloneDX or SPDX |
+| `examples/container/` | `container scan` | Bad Dockerfile + compose (latest, root, curl pipe) |
+| `examples/k8s/` | `k8s scan` | Privileged pod, wild RBAC, plaintext Secret |
+| `examples/agent/` | `agent mcp scan` | MCP config with shell command + embedded secret |
+| `examples/report/` | `report generate` | Unified terminal/JSON/HTML/SARIF report |
+| `examples/github-actions/` | `actions` + `guard` + `vex` | Full CI workflow (pinned SHAs) |
+| `examples/claude-code/` | `agent`, `guard` | Claude Code + MCP allow/deny profiles |
+| `examples/docker-compose/` | `guard` | Guard baked into image entrypoint |
+| `examples/sample-output/` | all | Real terminal captures, reports, OpenVEX and a redacted sync payload, to see the output without running anything |

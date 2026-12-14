@@ -1,0 +1,8 @@
+flowchart LR
+    data["outbound bytes"] --> ac["Aho-Corasick keyword prefilter<br/>e.g. ghp_, AKIA, sk-ant-"]
+    ac --> rx["Run only the candidate rules' regexes<br/>210+ credential formats"]
+    data --> envac["Aho-Corasick over ENV value variants<br/>plain · Base64 · URL-encoded · hex"]
+    data --> pii["PII regexes<br/>credit_card + Luhn · email · ssn · nik · private_key"]
+    rx --> findings["Findings: rule id or env:NAME,<br/>never the matched value"]
+    envac --> findings
+    pii --> findings

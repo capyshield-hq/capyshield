@@ -1,0 +1,112 @@
+---
+title: 'Why CapyShield'
+description: 'Why use CapyShield: what it caught on a real project, how it stops AI agents leaking secrets, who it is for, how it compares, and answers to common questions.'
+---
+
+<Callout type="info" title="In plain terms">
+Installing packages and running AI assistants lets code you didn't write reach the internet from your machine, where it can grab your passwords and keys. CapyShield shows you exactly what leaves, blocks what you haven't allowed, and helps you ignore security warnings that don't affect your code.
+</Callout>
+
+The easiest ways to lose a credential today don't involve your own code:
+
+- **Install scripts.** `npm install`, `pip install` and `cargo build` run code from hundreds of packages you didn't write. A compromised install script can read your environment and send your tokens anywhere.
+- **AI agents.** Coding agents and <Term id="mcp">MCP</Term> servers read untrusted text (issues, web pages, READMEs). A <Term id="prompt-injection">prompt injection</Term> hidden in that text can tell the agent to `curl` your `.env` to a stranger.
+
+Meanwhile, vulnerability scanners flag every <Term id="cve">CVE</Term> in your <Term id="lockfile">lockfile</Term>, whether your code can reach it or not.
+
+CapyShield is a single static Rust binary with two jobs:
+
+- **<Term id="egress">Egress</Term> firewall.** An application-level, <Term id="zero-trust">zero-trust</Term> egress firewall: it wraps any command (`npm install`, `pip install`, `cargo build`, a coding agent, an MCP server) and records every outbound connection. When you enforce a policy, it blocks credential and ENV-secret leaks and connections to hosts you haven't allowed.
+- **<Term id="vex">VEX</Term> & <Term id="reachability">reachability</Term>.** It takes a Trivy, Grype or OSV-Scanner report and checks each finding against your lockfiles and production imports. It writes the result as standard **<Term id="openvex">OpenVEX</Term>**, an open format for stating which CVEs actually affect your software, so scanners like Trivy and Grype can hide the rest. Your team, auditors and customers stop chasing CVEs your code never reaches.
+
+It also audits your <Term id="github-actions">GitHub Actions</Term> workflows (`capyshield actions`) for the CI weaknesses those leaks travel through: actions <Term id="pinning">not pinned to a commit</Term>, tokens left on disk or granted `write-all`, and untrusted pull request text run as shell. And it measures which <Term id="tls">TLS</Term> connections your builds and agents make are protected against "<Term id="hndl">harvest now, decrypt later</Term>" (`capyshield pq`), with a <Term id="cyclonedx">CycloneDX</Term> <Term id="cbom">CBOM</Term> as evidence.
+
+It runs entirely on your machine. There's no account, no API key, and no telemetry. Source code, git history and secret values never leave the host.
+
+## What it found on a real project
+
+An unmodified run against a production pnpm/Turborepo monorepo (7 apps):
+
+```console
+$ capyshield watch -- pnpm install --frozen-lockfile        # cold store
+ACTION   DESTINATION                                PROTOCOL   CONNS       SENT  RULE
+allowed  github.com:443                             https-sni      1     1.9 KB
+allowed  registry.npmjs.org:443                     https-sni   2791     5.3 MB
+allowed  release-assets.githubusercontent.com:443   https-sni      1     2.8 KB
+capyshield: 2793 connection(s) to 3 host(s)
+```
+
+One dependency's install script quietly downloaded a binary from GitHub releases. Then the build, guarded by the <Term id="allowlist">allowlist</Term> generated from that install (`--emit-policy`), tried to reach a host the install never needed:
+
+```console
+$ capyshield guard --config allow.yaml -- pnpm build
+ACTION   DESTINATION                PROTOCOL   CONNS       SENT  RULE
+blocked  telemetry.vercel.com:443   connect        4        0 B  disallowed_host:not_in_allow_hosts
+capyshield: 4 connection(s) to 1 host(s)
+```
+
+That was build telemetry. Decrypting it with `--tls mitm` showed that none of the project's `.env.local` values were in the payload. Most egress isn't an attack, but now you know exactly what leaves, and you decide.
+
+## Stop an agent from leaking a secret
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/agent.gif`} alt="Without CapyShield the agent sends the prod DB password (HTTP 200); with capyshield guard the same request is blocked (HTTP 403, exit code 2)" width="860" />
+
+The same request to a coding agent, without and with CapyShield. The agent is a stand-in script ([`docs/demos/fixtures/agent.sh`](https://github.com/capyshield-hq/capyshield/blob/main/docs/demos/fixtures/agent.sh)), but its tool call, the network request and the block are all real.
+
+**Without CapyShield:** the password leaves (`HTTP 200`). **With it:** CapyShield recognizes the value of `DB_PASSWORD` in the request, blocks it (`HTTP 403`) and exits with code 2, so CI fails loudly. The agent didn't change at all.
+
+Careful agents may refuse requests like this; in our tests Claude Code did. CapyShield doesn't rely on the model's judgment: the block is deterministic. Wrapping Claude Code or an MCP server is one command; see the [Claude Code / MCP example](https://github.com/capyshield-hq/capyshield/tree/main/examples/claude-code).
+
+## Cut CVE noise down to what your code reaches
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/vex.gif`} alt="capyshield vex turning 22 Trivy findings into 6 affected, 2 not affected and 14 to review, exiting 3 on high severity" width="860" />
+
+Trivy reported **22 CVEs** for this demo project. `capyshield vex` shows that **6 are reachable** from production code, **2 are not** (their package is only imported by tests), and **14** are transitive and need review. It writes all of this as an OpenVEX file. Feed that file back to Trivy (`trivy --vex release.openvex.json`) and the findings that don't apply disappear from its report.
+
+To see what every command outputs without installing anything, browse the [sample output](https://github.com/capyshield-hq/capyshield/tree/main/examples/sample-output).
+
+## Who it's for
+
+| You are | Use it to | Start here |
+|---|---|---|
+| **Platform / DevSecOps** | Block secret exfiltration in CI installs and builds, and ship OpenVEX with every release | [GitHub Actions example](https://github.com/capyshield-hq/capyshield/tree/main/examples/github-actions) |
+| **Building with AI agents or MCP** | Wrap Claude Code, Cursor agents or MCP servers so a prompt injection can't send your `.env` out | [Claude Code / MCP example](https://github.com/capyshield-hq/capyshield/tree/main/examples/claude-code) |
+| **Maintaining a project** | See what your install and build talk to, then turn that into a policy | `uvx capyshield watch --emit-policy allow.yaml -- <build>` |
+
+## How it compares
+
+These tools complement each other. Here is where each one fits:
+
+| Tool | Runs where | Approach | Best at |
+|---|---|---|---|
+| **CapyShield** | Any terminal, any CI, around AI agents | Per-command egress proxy with policy-as-code, plus OpenVEX reachability triage | Catching secrets leaving one command; cutting CVE noise |
+| StepSecurity Harden-Runner | GitHub Actions runners | Runner-level egress monitoring and blocking | Locking down GitHub-hosted CI |
+| Socket.dev | Dependency review (PRs, CLI) | Analyzing packages for risky behavior before install | Catching malicious packages early |
+| zizmor | GitHub Actions workflows | Static analysis with a large rule set | Deep workflow auditing; `capyshield actions` covers only the highest-impact rules |
+| OpenSnitch / Little Snitch | Your desktop OS | Interactive per-process firewall | System-wide control of every app |
+
+## Frequently asked questions
+
+### What is CapyShield?
+
+CapyShield is a free, open-source security CLI: one static Rust binary for Linux and macOS. It wraps commands such as `npm install`, a build or an AI coding agent in an egress firewall that blocks secret leaks, triages CVE scanner findings by reachability into OpenVEX, scans for leaked secrets, and audits GitHub Actions workflows, Dockerfiles, Kubernetes manifests and MCP configs.
+
+### Is CapyShield free and open source?
+
+Yes. The CLI is the complete, standalone tool and is free under the Apache 2.0 license, with no account or API key. The optional [CapyShield Cloud](https://capyshield.com) adds team features on top, such as a multi-project dashboard and a long-term audit log.
+
+### Does CapyShield send my code anywhere?
+
+No. It runs entirely on your machine with no telemetry, and source code, git history and secret values never leave the host. It only makes network calls of its own when you run a command with `--sync` and `CAPYSHIELD_TOKEN` set, which sends vulnerability ids, package URLs, VEX statuses and reachability facts (preview it with `--dry-run`), or `capyshield pq`, whose probe makes one TLS handshake to each host it reports. See the [privacy and security model](/security/).
+
+### How is CapyShield different from Trivy, Snyk or Harden-Runner?
+
+Dependency scanners such as Trivy or Snyk find known CVEs in what you install; CapyShield doesn't replace them. Instead, `capyshield vex` reads Trivy, Grype or OSV-Scanner reports, checks each finding against your lockfiles and production imports, and writes OpenVEX so the scanner can hide CVEs your code never reaches. StepSecurity Harden-Runner monitors and blocks egress at the GitHub Actions runner level; CapyShield wraps a single command, in any terminal or CI system or around an AI agent, and blocks secrets from leaving it.
+
+### What does `capyshield scan` check?
+
+It runs every offline check on a folder in one command: secrets in the working tree, GitHub Actions workflows, Dockerfiles and docker-compose files, Kubernetes manifests, MCP server configs, and lockfiles (an SBOM component summary). Nothing is sent over the network and nothing is executed. It prints one table and exits with code `9` on a high or critical finding. See [Scan a project](/commands/scan/).
+
+### Does CapyShield work in CI and with AI agents?
+
+Yes. In CI, install it with the GitHub Action or any other method and run commands such as `capyshield guard --config capyshield.yaml -- npm ci`; a blocked leak or failing check exits non-zero and fails the job. For AI agents, `capyshield agent init` writes an egress policy and a wrapped `.mcp.json` for Claude Code, Cursor, Codex and other platforms, so a prompt injection can't send your secrets out, and `capyshield agent mcp scan` audits MCP server configs. See [Integrations](/integrations/).

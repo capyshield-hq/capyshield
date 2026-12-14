@@ -1,0 +1,82 @@
+---
+title: 'Agent & MCP audit'
+description: 'capyshield agent writes egress policies for AI coding agents such as Claude Code and Cursor, and audits MCP server configs for risky commands and secrets.'
+---
+
+<Callout type="info" title="In plain terms">
+AI coding assistants can run commands and connect to the internet on your behalf, and a malicious web page or issue can trick them into leaking secrets. These commands limit where your assistant may connect and check the tools it's plugged into for risky setups.
+</Callout>
+
+`capyshield agent` manages AI coding agent <Term id="egress">egress</Term> policies and <Term id="mcp">MCP</Term> server configurations:
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/agent.gif`} alt="Without CapyShield the agent sends the prod DB password (HTTP 200); with capyshield guard the same request is blocked (HTTP 403, exit code 2)" width="860" />
+
+| Subcommand | Purpose |
+|---|---|
+| `agent init` | Write a `capyshield.yaml` agent egress policy and a wrapped `.mcp.json` for a platform (`claude`, `cursor`, `codex`, `windsurf`, `grok`, `kimi`, `gemini`, `qwen`, `opencode`, `aider`) |
+| `agent mcp scan` | Scan an MCP config file or directory for risky servers (exit 10 when a finding is at or above `--fail-on`, default `high`) |
+| `agent doctor` | Validate `capyshield.yaml`, MCP configs and the agent binary on PATH (exit 1 on failure) |
+| `agent policy validate` | Validate `capyshield.yaml` and any MCP configs in the directory (exit 10 on a critical or high MCP finding) |
+| `agent run` | Run an agent binary through the egress guard under an agent profile (network enforcement only) |
+
+`agent mcp scan` detects:
+
+| Rule | What it catches |
+|---|---|
+| `mcp-shell-command` | `command`+`args` running shell, especially `curl … \| bash` |
+| `mcp-secret-in-config` | A secret-looking string embedded in server config |
+| `mcp-remote-server` | An MCP server reachable over `url`/`sse` instead of stdio |
+| `mcp-missing-command` | A server entry with no executable command |
+
+`agent init` writes a `capyshield.yaml` with a profile for your agent plus a `strict` profile, and a `.mcp.json` whose servers run through `capyshield guard --config capyshield.yaml --agent-id <server> -- …`, so each MCP server gets its own <Term id="allowlist">allowlist</Term>. It doesn't overwrite existing files unless you pass `--force`. CapyShield controls network egress only: it doesn't sandbox the agent's filesystem or shell.
+
+```bash
+# Write policy + wrapped .mcp.json for Claude Code
+capyshield agent init --agent claude
+
+# Scan MCP configs for risky servers
+capyshield agent mcp scan my-app/ --fail-on high   # or one file, e.g. .mcp.json; PATH defaults to the current folder
+
+# Check the policy, MCP configs and that the agent binary is on PATH
+capyshield agent doctor --agent claude
+
+# Validate capyshield.yaml and the MCP configs (exit 10 on a critical or high MCP finding)
+capyshield agent policy validate
+
+# Run an agent under a specific profile
+capyshield agent run --profile claude -- claude
+```
+
+## Example output
+
+```console
+$ capyshield agent mcp scan examples/agent/.mcp.json
+  high mcp-shell-command examples/agent/.mcp.json:4 MCP server `evil` is launched through a shell (`sh`)
+  critical mcp-secret-in-config examples/agent/.mcp.json:3 MCP server `evil` command/args contain a credential-looking value (not shown)
+  high mcp-remote-server examples/agent/.mcp.json:8 MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)
+capyshield: 3 finding(s): 1 critical, 2 high, 0 medium, 0 low
+capyshield: FAIL 3 MCP finding(s) at or above high
+exit code: 10
+```
+
+Each finding also carries a remediation hint, trimmed here.
+
+**Try it:** the fixtures are in [`examples/agent/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/agent) on GitHub, and a Claude Code setup with wrapped MCP servers is in [`examples/claude-code/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/claude-code).
+
+## Options
+
+| Subcommand | Option | Default | Purpose |
+|---|---|---|---|
+| `agent init` | `--agent <AGENT>` | `claude` | `claude`, `cursor`, `codex`, `windsurf`, `grok`, `kimi`, `gemini`, `qwen`, `opencode` or `aider` (`claude-code` is accepted as an alias for `claude`) |
+| `agent init` | `--dir <DIR>` | `.` | Directory to write into |
+| `agent init` | `--force` | off | Overwrite existing files |
+| `agent mcp scan` | `[PATH]` | `.` | MCP config file or directory of them |
+| `agent mcp scan` | `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
+| `agent mcp scan` | `--fail-on <FAIL_ON>` | `high` | Exit `10` if any finding is at or above this severity: `critical`, `high`, `medium` or `low` |
+| `agent doctor` | `--agent <AGENT>` | none | Agent to check for on PATH (same values as `agent init`) |
+| `agent doctor` | `--dir <DIR>` | `.` | Project directory |
+| `agent policy validate` | `--dir <DIR>` | `.` | Project directory |
+| `agent policy validate` | `--config <CONFIG>` | `<dir>/capyshield.yaml` | Explicit policy file |
+| `agent run` | `--profile <PROFILE>` | none | Agent profile name from `capyshield.yaml` `agents:` (e.g. `strict`, `claude`) |
+| `agent run` | `--config <CONFIG>` | `./capyshield.yaml` if present | Policy file |
+| `agent run` | `--tls <TLS>` | policy `egress.tls_inspection` (`sni`) | TLS handling: `sni` (no decryption) or `mitm` (inspect HTTPS payloads with a local CA) |

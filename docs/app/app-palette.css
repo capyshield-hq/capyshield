@@ -1,0 +1,41 @@
+/* Neutral grey ramp (leaning a hair toward the brand green) with Tailwind's slate remapped onto it. Defined under
+   `.dark` for dark mode (dark.css builds the inverted scale from it); `.app-palette` opts a light surface into the
+   same ramp. */
+
+.app-palette,
+.dark {
+  /* The product's own neutral: grey leaning a hair toward the brand green (hue 165, chroma under 0.01), so the
+     dark theme reads as a terminal rather than template #161616. Every grey below comes from this one ramp. */
+  --tint-50: oklch(0.985 0.002 165);
+  --tint-100: oklch(0.967 0.003 165);
+  --tint-200: oklch(0.922 0.005 165);
+  --tint-300: oklch(0.87 0.006 165);
+  --tint-400: oklch(0.708 0.008 165);
+  --tint-500: oklch(0.556 0.008 165);
+  --tint-600: oklch(0.439 0.008 165);
+  --tint-700: oklch(0.371 0.008 165);
+  --tint-800: oklch(0.269 0.007 165);
+  --tint-900: oklch(0.205 0.006 165);
+  --tint-950: oklch(0.15 0.005 165);
+}
+
+.app-palette:not(.dark, .dark *) {
+  --color-slate-50: var(--tint-50);
+  --color-slate-100: var(--tint-100);
+  --color-slate-200: var(--tint-200);
+  --color-slate-300: var(--tint-300);
+  --color-slate-400: var(--tint-400);
+  --color-slate-500: var(--tint-500);
+  --color-slate-600: var(--tint-600);
+  --color-slate-700: var(--tint-700);
+  --color-slate-800: var(--tint-800);
+  --color-slate-900: var(--tint-900);
+  --color-slate-950: var(--tint-950);
+
+  /* Chart series: the brand first, then distinct hues for multi-series charts. */
+  --chart-1: var(--color-emerald-500);
+  --chart-2: var(--color-sky-500);
+  --chart-3: var(--color-amber-500);
+  --chart-4: var(--color-rose-500);
+  --chart-5: var(--color-violet-500);
+}

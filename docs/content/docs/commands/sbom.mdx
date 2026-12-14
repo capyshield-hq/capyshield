@@ -1,0 +1,62 @@
+---
+title: 'SBOM'
+description: 'capyshield sbom generate builds a CycloneDX 1.6 or SPDX 2.3 software bill of materials (SBOM) from your project''s lockfiles, fully offline.'
+---
+
+<Callout type="info" title="In plain terms">
+An SBOM is an ingredients list for your software: every package it's built from, and which version. This command writes that list from files already in your project, which customers and auditors increasingly ask for.
+</Callout>
+
+`capyshield sbom generate` reads the <Term id="lockfile">lockfiles</Term> in one directory and writes a <Term id="cyclonedx">CycloneDX</Term> 1.6 (default) or <Term id="spdx">SPDX</Term> 2.3 <Term id="sbom">SBOM</Term>. No network access is needed.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/sbom.gif`} alt="capyshield sbom generate writing a CycloneDX SBOM from the example lockfiles, then jq counting its components" width="860" />
+
+| Ecosystem | Files read |
+|---|---|
+| Rust | `Cargo.lock` |
+| Node.js | `package-lock.json` |
+| Python | `poetry.lock`, `requirements.txt` |
+| Go | `go.mod` |
+
+```bash
+capyshield sbom generate my-app/ --output sbom.cdx.json
+capyshield sbom generate my-app/ --format spdx --output sbom.spdx.json
+capyshield sbom generate                 # current folder, CycloneDX to stdout
+```
+
+Only the given directory is read, not its subfolders; it exits `1` when it finds no supported lockfile. Each component carries a package URL (`pkg:cargo/…`, `pkg:npm/…`, `pkg:pypi/…`, `pkg:golang/…`), and dependency edges appear as `dependsOn` entries (CycloneDX) or `DEPENDS_ON` relationships (SPDX) when the lockfile records them. Licenses are included only when the lockfile has them, which is mostly the case for npm.
+
+## Example output
+
+```console
+$ capyshield sbom generate examples/sbom/ --output sbom.cdx.json
+capyshield: wrote sbom.cdx.json (5 components: cargo, npm)
+exit code: 0
+```
+
+An excerpt of `sbom.cdx.json`:
+
+```json
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    { "type": "library", "name": "accepts", "version": "1.3.8", "purl": "pkg:npm/accepts@1.3.8", "bom-ref": "pkg:npm/accepts@1.3.8", "scope": "required" },
+    …
+  ],
+  "dependencies": [
+    { "ref": "pkg:cargo/example-app@0.1.0", "dependsOn": ["pkg:cargo/serde@1.0.0"] },
+    …
+  ]
+}
+```
+
+**Try it:** the fixtures are in [`examples/sbom/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/sbom) on GitHub, with the generated `sbom.cdx.json` and `sbom.spdx.json`.
+
+## Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `[PATH]` | `.` | Directory holding the lockfile(s) |
+| `--format <FORMAT>` | `cyclonedx` | `cyclonedx` or `spdx` |
+| `-o, --output <FILE>` | stdout | Write to this file instead of stdout |

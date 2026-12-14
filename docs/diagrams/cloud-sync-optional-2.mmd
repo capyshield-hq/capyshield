@@ -1,0 +1,10 @@
+sequenceDiagram
+    participant G as capyshield guard --sync
+    participant A as CapyShield Cloud API
+    participant C as wrapped command
+
+    G->>A: GET /v1/egress/policy?project=…
+    A-->>G: Team allow_presets / allow_hosts / deny_hosts, unioned with capyshield.yaml
+    G->>C: Run with the proxy, CAPYSHIELD_TOKEN / CAPYSHIELD_API_KEY removed
+    C-->>G: Exit
+    G->>A: POST /v1/egress/report (blocked host, port, rule_id, count)

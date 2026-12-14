@@ -1,0 +1,15 @@
+flowchart TD
+    f["finding: CVE + package"] --> local{"local rule matches?"}
+    local -->|yes| useLocal(["rule's status"])
+    local -->|no| cloud{"cloud rule matches?<br/>(--sync only)"}
+    cloud -->|yes| useCloud(["rule's status"])
+    cloud -->|no| eco{"node or python<br/>package?"}
+    eco -->|no| ui1(["under_investigation"])
+    eco -->|yes| scope{"dependency_scope"}
+    scope -->|dev_only| na1(["not_affected<br/>vulnerable_code_not_in_execute_path"])
+    scope -->|direct| dimp{"imported_in_prod?"}
+    dimp -->|no| na2(["not_affected<br/>vulnerable_code_not_in_execute_path"])
+    dimp -->|yes| aff1(["affected<br/>+ upgrade action_statement"])
+    scope -->|transitive / not_found| timp{"imported_in_prod?"}
+    timp -->|yes| aff2(["affected"])
+    timp -->|no| ui2(["under_investigation"])

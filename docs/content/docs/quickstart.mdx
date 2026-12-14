@@ -1,0 +1,48 @@
+---
+title: 'Quickstart'
+description: 'Run your first CapyShield commands in minutes: scan a project, watch what an install connects to, enforce an egress policy and triage CVEs with VEX.'
+---
+
+No install needed: run it straight from PyPI or npm.
+
+```bash
+uvx capyshield scan my-app/      # or: npx capyshield scan my-app/
+```
+
+## Scan a project
+
+One command runs every offline check on a folder: secrets, <Term id="github-actions">GitHub Actions</Term> workflows, <Term id="dockerfile">Dockerfiles</Term> and compose files, <Term id="kubernetes">Kubernetes</Term> manifests, <Term id="mcp">MCP</Term> configs and <Term id="lockfile">lockfiles</Term>. It exits `9` on a high or critical finding.
+
+```bash
+capyshield scan my-app/
+capyshield scan .            # the current folder, also the default when PATH is omitted
+```
+
+See [Scan a project](/commands/scan/) for output formats and CI gating.
+
+## Guard a command and triage CVEs
+
+```bash
+# 1. See what a command talks to. Zero config, nothing blocked.
+capyshield watch -- npm install
+
+# 2. Turn what you saw into a policy, then enforce it (exit 2 on violation).
+capyshield watch --emit-policy capyshield.yaml -- npm ci
+capyshield guard --config capyshield.yaml -- npm ci
+
+# 3. Triage CVEs by reachability and emit OpenVEX.
+trivy fs --format json -o trivy-report.json my-app/
+capyshield vex --input trivy-report.json --repo my-app/ --output release.openvex.json
+
+#    OSV-Scanner works too: osv-scanner scan source --format json -r my-app/ > osv.json
+
+# 4. Hand the VEX back to your scanner. not_affected findings are suppressed.
+trivy fs --vex release.openvex.json my-app/
+
+# 5. Check the CI workflows themselves (exit 4 on high or critical).
+capyshield actions --repo my-app/ --fail-on high
+```
+
+`--repo` defaults to the current folder, so inside the project you can leave it out.
+
+For a richer starting point, `capyshield init` writes a documented `capyshield.yaml`, a `.capyshield/vex-rules.yaml` and a local root CA for HTTPS inspection.

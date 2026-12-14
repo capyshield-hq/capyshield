@@ -1,0 +1,19 @@
+flowchart TB
+    cli["capyshield-cli<br/>clap commands · terminal output · exit codes ·<br/>actions workflow audit"]
+    policy["capyshield-policy<br/>capyshield.yaml · validation · host presets"]
+    scanner["capyshield-scanner<br/>secret patterns · ENV fingerprints · entropy · PII"]
+    proxy["capyshield-proxy<br/>HTTP/HTTPS forward proxy · SNI · MITM CA"]
+    reach["capyshield-reach<br/>lockfiles · manifests · import scanning"]
+    vex["capyshield-vex<br/>Trivy/Grype/OSV parsing · triage · OpenVEX"]
+    sync["capyshield-sync<br/>optional cloud client"]
+    pq["capyshield-pq<br/>post-quantum categories · probe · CBOM"]
+
+    cli -->|watch / guard| proxy
+    cli -->|vex| vex
+    cli -->|vex --sync / guard --sync / pq --sync| sync
+    cli -->|pq| pq
+    pq --> proxy
+    proxy --> scanner
+    proxy --> policy
+    scanner --> policy
+    vex --> reach

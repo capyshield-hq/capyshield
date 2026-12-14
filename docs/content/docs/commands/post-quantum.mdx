@@ -1,0 +1,52 @@
+---
+title: 'Post-quantum readiness'
+description: 'capyshield pq shows which TLS connections your builds and agents make are safe from harvest-now-decrypt-later attacks, and emits a CycloneDX CBOM as evidence.'
+---
+
+<Callout type="info" title="In plain terms">
+Someone could record your encrypted internet traffic today and unlock it years from now with a quantum computer. This command shows which of your connections already use newer encryption that resists that, and which don't.
+</Callout>
+
+A "<Term id="hndl">harvest now, decrypt later</Term>" attacker records <Term id="tls">TLS</Term> traffic today to decrypt it once a quantum computer can break classical key exchange. TLS 1.3 with a hybrid key exchange such as <Term id="mlkem">X25519MLKEM768</Term> (X25519 + ML-KEM-768, NIST FIPS 203) prevents that. `capyshield pq` tells you which connections already use one, and when one doesn't, whether your tooling or the server is the reason:
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/pq.gif`} alt="capyshield pq classifying the TLS hosts npm ci reaches, then probing hosts and writing a CycloneDX CBOM" width="860" />
+
+```console
+$ capyshield pq -- curl -s -o /dev/null https://www.google.com
+capyshield: 1 TLS host(s): 1 client
+host            port  tls  group   cert         pq      conns
+www.google.com  443   1.3  x25519  ECDSA P-256  client  1
+hint: client: the server supports post-quantum key exchange; update the TLS library your tools use
+```
+
+| Category | Meaning | Who acts |
+|---|---|---|
+| `pq` | The traffic used a post-quantum group | Nobody |
+| `client` | The traffic was classical, but the server negotiated post-quantum with the probe | You: update the TLS library your tool uses |
+| `server` | The probe offered post-quantum and the server still chose a classical group | The server operator |
+| `legacy` | TLS 1.2 or older: no post-quantum key exchange is possible | The server operator |
+| `classical` | Classical traffic, and the probe couldn't reach the host to tell whose side it is | Check the host |
+| `unknown` | Not TLS, or the handshake wasn't readable | |
+
+A host with several connections gets its most severe category. With `--tls mitm`, the <Term id="proxy">proxy</Term>'s own upstream handshake already shows the server's readiness, and the client's offered groups show yours.
+
+- **The probe.** For every TLS host seen (or given, as in `capyshield pq github.com pypi.org:443`), `pq` makes one TLS handshake with a <Term id="pqc">post-quantum</Term>-preferring client, then closes the connection: no HTTP request, no application data. The **certificate is not validated while measuring**, so hosts behind a private CA can be measured too; the result is never used to trust a server. Probes connect directly (8 at a time, 5 s each), not through your proxy settings. `watch` and `guard` record the `tls` facts but never probe.
+- **CI gate.** `--fail-on client,legacy` exits `5` when a host is in one of those categories. Any other value is an error (exit `1`), so a typo can't make CI always pass. A failing wrapped command's <Term id="exit-code">exit code</Term> wins.
+- **Evidence.** `--cbom cbom.json` writes a <Term id="cyclonedx">CycloneDX</Term> 1.6 <Term id="cbom">CBOM</Term> built from the traffic: TLS protocol versions, key-exchange algorithms (ML-KEM hybrids at NIST quantum security level 3, X25519 at 0), certificate keys, and one service per host with its dependencies, so an auditor sees which hosts still rely on classical algorithms. Set `SOURCE_DATE_EPOCH` for byte-for-byte reproducible output. `--summary pq.md` writes a Markdown table for a PR comment, `--report` the per-host results and the raw events.
+- **Certificates are still classical.** No public CA issues ML-DSA certificates yet, so certificate keys are reported as classical. Post-quantum here means the key exchange, which is what protects recorded traffic.
+- **Cloud.** `--sync` sends the per-host results (host, port, category, TLS version, group, certificate key, connection count) to CapyShield Cloud. Keeping the history is a Team plan feature.
+
+## Options
+
+`capyshield pq [OPTIONS] [TARGETS]... [-- <COMMAND>...]`
+
+| Option | Default | Purpose |
+|---|---|---|
+| `[TARGETS]...` | none | Hosts to probe instead of running a command: `host` or `host:port` (default port `443`) |
+| `--config <CONFIG>` | none | Optional `capyshield.yaml` (mode is always forced to `audit`) |
+| `--tls <TLS>` | policy `egress.tls_inspection` (`sni`) | TLS handling for the wrapped command: `sni` (no decryption) or `mitm` |
+| `--report <REPORT>` | none | Write per-host results and all connection events as JSON |
+| `--summary <SUMMARY>` | none | Also write a Markdown summary |
+| `--cbom <CBOM>` | none | Write a CycloneDX 1.6 CBOM (cryptography bill of materials) |
+| `--fail-on <FAIL_ON>` | none | Exit `5` when a host is in one of these categories, e.g. `client,legacy` (`client`, `server`, `legacy`, `classical`, `unknown`) |
+| `--sync` | off | Send per-host results to CapyShield Cloud (needs `CAPYSHIELD_TOKEN`) |

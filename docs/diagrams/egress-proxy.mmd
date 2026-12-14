@@ -1,0 +1,8 @@
+flowchart LR
+    host["host"] --> deny{"matches deny_hosts?<br/>global + agent"}
+    deny -->|yes| v1["disallowed_host:deny_hosts"]
+    deny -->|no| allow{"allowlist set and<br/>host not in it?<br/>allow_hosts + presets,<br/>or the agent's own list"}
+    allow -->|yes| v2["disallowed_host:not_in_allow_hosts"]
+    allow -->|no| dns{"secret inside<br/>the hostname?"}
+    dns -->|yes| v3["secret_leak:…"]
+    dns -->|no| ok["no violation"]

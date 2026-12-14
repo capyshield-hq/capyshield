@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    participant C as Client (npm, curl, agent)
+    participant P as capyshield proxy
+    participant U as Upstream host
+
+    C->>P: CONNECT registry.npmjs.org:443
+    P->>P: Host policy check
+    alt blocked
+        P-->>C: 403 Forbidden
+    else allowed
+        P-->>C: 200 Connection established
+        alt SNI mode (default, or host in tls_bypass_hosts)
+            C->>P: TLS ClientHello
+            P->>P: Parse SNI, re-check policy if it differs from the CONNECT host
+            P->>U: TCP connect + replay ClientHello
+            U-->>C: ServerHello, forwarded unchanged
+            P->>P: Read TLS version + key-exchange group from it (first 16 KB only)
+            loop Encrypted bytes, never decrypted
+                C->>P: bytes
+                P->>P: Count bytes_sent, cut past max_outbound_bytes (non-allowlisted hosts)
+                P->>U: bytes
+                U-->>C: response bytes
+            end
+        else MITM mode
+            C->>P: TLS handshake
+            P->>P: Record the client's offered key-exchange groups
+            P-->>C: Leaf cert for the host, signed by the local CA
+            loop Each HTTP request inside the tunnel
+                C->>P: Decrypted request
+                P->>P: Request inspection (below)
+                P->>U: New TLS connection, upstream cert verified against public roots
+                P->>P: Record the negotiated version, group and certificate key
+                U-->>C: Response streamed back
+            end
+        end
+    end

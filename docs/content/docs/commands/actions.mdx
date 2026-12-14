@@ -1,0 +1,54 @@
+---
+title: 'Workflow audit'
+description: 'capyshield actions audits GitHub Actions workflows offline for unpinned actions, token exposure and script injection, pointing each finding at its line.'
+---
+
+<Callout type="info" title="In plain terms">
+Automated build pipelines on GitHub often hold powerful keys, and a few common setup mistakes let attackers steal them. This command reads your pipeline files and points to each risky line, without running anything.
+</Callout>
+
+`capyshield actions` reads `.github/workflows/*.yml` and checks a small, fixed rule set: the <Term id="cicd">CI</Term> weaknesses that secret leaks travel through. It is offline: no GitHub API calls, and nothing is executed. Each finding points at its line.
+
+```bash
+capyshield actions --repo my-app/ --fail-on high
+capyshield actions --fail-on high          # --repo defaults to the current folder
+capyshield actions --repo my-app/ --json   # findings as JSON on stdout
+```
+
+| Rule | Severity | What it catches |
+|---|---|---|
+| `untrusted-checkout` | critical | A `pull_request_target` or `workflow_run` workflow that checks out the pull request's head |
+| `template-injection` | high | Attacker-controlled expressions (issue or pull request titles and bodies, branch names, …) interpolated into a `run:` or `github-script` script. Pass them through `env:` instead. |
+| `unpinned-uses` | high | An action or reusable workflow not pinned to a full 40-character commit SHA |
+| `write-all-permissions` | high | `permissions: write-all` on the workflow or a job |
+| `persist-credentials` | medium | `actions/checkout` without `persist-credentials: false`, which leaves the token in `.git/config` |
+| `missing-permissions` | medium | Jobs with no `permissions:` block at either level, so they get the repository's default token scope |
+
+## Example output
+
+A workflow that checks out pull request code under `pull_request_target`:
+
+```console
+$ capyshield actions --fail-on high
+capyshield: 6 finding(s) in 1 workflow(s): 1 critical, 3 high, 2 medium
+  medium missing-permissions .github/workflows/pr-triage.yml:3 no `permissions:` for job(s) triage; the token gets the repository default, which can be write-all
+  high unpinned-uses .github/workflows/pr-triage.yml:7 `actions/checkout` is pinned to `v7`, not a commit SHA; a moved tag changes what runs
+  medium persist-credentials .github/workflows/pr-triage.yml:7 job `triage`: checkout leaves the token in .git/config; set `persist-credentials: false`
+  critical untrusted-checkout .github/workflows/pr-triage.yml:9 job `triage` checks out pull request code in a privileged `pull_request_target`/`workflow_run` workflow
+  high template-injection .github/workflows/pr-triage.yml:10 job `triage` interpolates `github.event.pull_request.title` into a script; pass it through `env:` instead
+  high unpinned-uses .github/workflows/pr-triage.yml:11 `actions/labeler` is pinned to `v6`, not a commit SHA; a moved tag changes what runs
+capyshield: FAIL 4 finding(s) at or above high
+exit code: 4
+```
+
+**Try it:** this capture and others are in [`examples/sample-output/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/sample-output) on GitHub.
+
+## Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `--repo <DIR>` | `.` | Repository root |
+| `--fail-on <SEVERITY>` | none | Exit `4` when a finding is at or above this severity: `critical`, `high` or `medium` |
+| `--json` | off | Print findings as JSON on stdout |
+
+The rule set is deliberately small. For deep workflow auditing, pair it with a dedicated tool such as [zizmor](https://github.com/zizmorcore/zizmor).

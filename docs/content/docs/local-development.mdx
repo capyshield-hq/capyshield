@@ -1,0 +1,83 @@
+---
+title: 'Local development'
+description: 'Build CapyShield from source with Rust stable, run the test suite, and use your own build in place of an installed release while you develop.'
+---
+
+Build and run CapyShield from a clone of this repo, instead of an installed release.
+
+## Prerequisites
+
+- Rust stable (edition 2024), via [rustup](https://rustup.rs)
+
+## Build from source
+
+```bash
+git clone https://github.com/capyshield-hq/capyshield.git
+cd capyshield
+cargo build            # debug build   -> target/debug/capyshield
+cargo build --release  # optimized     -> target/release/capyshield
+cargo test             # test suite (no network needed)
+```
+
+## Run your build
+
+`cargo build` only writes the binary under `target/` — it does **not** replace a `capyshield` you installed earlier (uv tool, pipx, npm, Homebrew, …). If you run bare `capyshield` afterwards you may still be running the old installed binary, recognizable by an older `--version` and missing newer subcommands (for example `scan`, `secrets`, `sbom`, `container`, `k8s`, `agent`, `report`).
+
+Run the binary you just built, one of:
+
+```bash
+./target/debug/capyshield --help        # debug build, directly
+cargo run -- --help                     # debug build via Cargo (rebuilds on change)
+cargo run --release -- watch -- npm install
+```
+
+Or put your build first on `PATH` for the current shell session:
+
+```bash
+cargo build --release
+export PATH="$PWD/target/release:$PATH"   # use target/debug for a debug build
+which capyshield                          # should point inside this repo
+capyshield --version                      # should match workspace version in Cargo.toml
+capyshield --help                         # your new subcommands should be listed
+```
+
+Add the `export` line to `~/.zshrc` / `~/.bashrc` to keep it permanently.
+
+## Replace the installed binary
+
+To install your local build as the `capyshield` command:
+
+```bash
+cargo install --path crates/capyshield-cli --locked --force
+which -a capyshield   # first entry wins
+capyshield --version
+```
+
+`cargo install` places the binary in `~/.cargo/bin`, which only shadows other installs (for example a uv tool under `~/.local/bin`) if that directory is on your `PATH` ahead of them. If the old binary still wins, uninstall it (`uv tool uninstall capyshield`, `pipx uninstall capyshield`, …) or install straight into the directory your `PATH` already uses:
+
+```bash
+cargo install --path crates/capyshield-cli --locked --force --root ~/.local   # -> ~/.local/bin/capyshield
+```
+
+## Docs site
+
+This documentation site lives in `docs/`:
+
+```bash
+cd docs
+pnpm install
+pnpm dev      # develop at http://localhost:3000
+pnpm build    # static export to docs/out (same as GitHub Pages)
+pnpm start    # preview the export (serves out/; next start does not work with output: 'export')
+```
+
+## Demo GIFs
+
+Regenerate a terminal demo from the repo root. Each tape writes its GIF straight into `docs/public/demos/`, which both the site and the README use:
+
+```bash
+cargo build --release
+vhs docs/demos/k8s.tape   # writes docs/public/demos/k8s.gif; container, sbom, report, watch, agent, pq and vex tapes live here too
+```
+
+See [CONTRIBUTING](https://github.com/capyshield-hq/capyshield/blob/main/CONTRIBUTING.md) for crate layout, pre-commit hooks (`cargo fmt`, `cargo clippy`), and the pull-request process.

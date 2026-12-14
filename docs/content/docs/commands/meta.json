@@ -1,0 +1,17 @@
+{
+  "title": "CLI",
+  "pages": [
+    "scan",
+    "egress-guard",
+    "vex",
+    "secrets",
+    "actions",
+    "post-quantum",
+    "sbom",
+    "container",
+    "kubernetes",
+    "agent",
+    "report",
+    "init"
+  ]
+}

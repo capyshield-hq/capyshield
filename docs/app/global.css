@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+/* CapyShield design system (as on docs.capyshield.com): tokens, green-tinted
+   palette, dark-mode scale inversion. Shared with docs.capyshield.com. */
+@import "./theme.css";
+@import "./app-palette.css";
+@import "./dark.css";
+
+/* Fumadocs tokens mapped from the brand tokens. Values
+   reference the slate/emerald scales, so dark.css remapping restyles both
+   color schemes at once — no separate .dark block needed. */
+:root {
+  --color-fd-primary: var(--color-emerald-700);
+  --color-fd-primary-foreground: var(--color-white);
+  --color-fd-background: var(--background);
+  --color-fd-foreground: var(--foreground);
+  --color-fd-card: var(--card);
+  --color-fd-card-foreground: var(--card-foreground);
+  --color-fd-popover: var(--popover);
+  --color-fd-popover-foreground: var(--popover-foreground);
+  --color-fd-secondary: var(--secondary);
+  --color-fd-secondary-foreground: var(--secondary-foreground);
+  --color-fd-muted: var(--muted);
+  --color-fd-muted-foreground: var(--muted-foreground);
+  --color-fd-accent: var(--accent);
+  --color-fd-accent-foreground: var(--accent-foreground);
+  --color-fd-border: var(--border);
+  --color-fd-input: var(--input);
+  --color-fd-ring: var(--ring);
+}
+
+::selection {
+  background: var(--color-emerald-100);
+  color: var(--color-emerald-900);
+}
+
+/* Sidebar as on docs.capyshield.com: 13px items, emerald-tinted active row,
+   bold group headings (as on docs.capyshield.com). */
+#nd-sidebar {
+  font-size: 13px;
+}
+#nd-sidebar a {
+  font-size: 13px;
+}
+#nd-sidebar a[data-active="true"] {
+  background: var(--color-emerald-50);
+  color: var(--color-emerald-800);
+  font-weight: 500;
+}
+#nd-sidebar nav p {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-slate-900);
+}
+
+/* Running-text links: emerald with dotted underline. */
+article .prose p a,
+article .prose li a,
+article .prose td a {
+  color: var(--color-emerald-700);
+  text-decoration: underline dotted var(--color-emerald-300);
+  text-underline-offset: 4px;
+}
+article .prose p a:hover,
+article .prose li a:hover,
+article .prose td a:hover {
+  color: var(--color-emerald-800);
+}
+
+/* Code blocks: always dark slate-900 with the dark shiki theme forced
+   (cloud docs code-block look), in both color schemes. */
+/* Raw hex, NOT slate vars: dark.css inverts the slate scale in .dark mode,
+   so var(--color-slate-900) goes light there. */
+article figure.shiki {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+  border-radius: 0.5rem;
+  padding-top: 2.5rem;
+}
+article figure.shiki::before {
+  content: ">_  terminal";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  border-bottom: 1px solid #1e293b;
+  background: #0f172a;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  color: #94a3b8;
+  pointer-events: none;
+}
+article figure.shiki pre {
+  background: transparent !important;
+}
+article figure.shiki span {
+  color: var(--shiki-dark) !important;
+}
+article .prose a[href^="http"]::after {
+  content: " ↗";
+  font-size: 0.8em;
+}
+/* Desktop sidebar collapse (state set pre-paint on <html>, see app/layout.tsx). */
+html:not([data-sidebar="collapsed"]) [data-sidebar-expand] {
+  display: none;
+}
+@media (min-width: 64rem) {
+  html[data-sidebar="collapsed"] #docs-sidebar-drawer {
+    translate: -100% 0;
+    visibility: hidden;
+  }
+  html[data-sidebar="collapsed"] [data-docs-content] {
+    padding-left: 0;
+  }
+}
+
+/* Live site: article h2 is bold, not prose's semibold. */
+article .prose h2 {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* <Term> toggletip (components/term.tsx): hover (real pointers only), keyboard focus or tap. */
+@media (hover: hover) {
+  .term:hover:not([data-dismissed]) .term-tip {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+.term:focus-within:not([data-dismissed]) .term-tip,
+.term[data-open] .term-tip {
+  visibility: visible;
+  opacity: 1;
+}

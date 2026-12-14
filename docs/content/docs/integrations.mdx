@@ -1,0 +1,54 @@
+---
+title: 'Integrations'
+description: 'Use CapyShield in GitHub Actions, in Docker images, and around AI coding agents and MCP servers such as Claude Code, with copy-paste configuration snippets.'
+---
+
+## GitHub Actions
+
+```yaml
+- uses: capyshield-hq/capyshield/action@377d2afd8b467a063e449b74ede54ed1a2cfde89 # v0.3.0
+- run: capyshield guard --config capyshield.yaml --report egress.json -- npm ci
+- run: |
+    trivy fs --format json -o trivy.json .
+    capyshield vex --input trivy.json --repo . --output release.openvex.json --fail-on high,critical
+- run: capyshield actions --fail-on high   # the workflows themselves: pinning, token scope, script injection
+```
+
+With a CapyShield Cloud Team plan, add `--sync` to use the team <Term id="egress">egress</Term> policy (unioned with `capyshield.yaml`) and report blocked hosts. `guard` reads the token itself and removes it from the wrapped command's environment, so `npm ci` and its install scripts never see it:
+
+```yaml
+- run: capyshield guard --config capyshield.yaml --sync -- npm ci
+  env:
+    CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
+```
+
+## AI coding agents & MCP servers
+
+```bash
+capyshield guard --config capyshield.yaml --agent-id claude -- claude
+```
+
+```json
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "capyshield",
+      "args": ["guard", "--config", "capyshield.yaml", "--agent-id", "mcp-fetch", "--", "uvx", "mcp-server-fetch"]
+    }
+  }
+}
+```
+
+CapyShield writes only to stderr, so an <Term id="mcp">MCP</Term> server's stdio JSON-RPC channel is untouched. Every tool the agent spawns inherits the <Term id="proxy">proxy</Term> and CA settings.
+
+## Docker
+
+```dockerfile
+FROM ghcr.io/capyshield-hq/capyshield:latest AS capyshield
+FROM node:22-alpine
+COPY --from=capyshield /usr/local/bin/capyshield /usr/local/bin/capyshield
+ENTRYPOINT ["capyshield", "guard", "--config", "/app/capyshield.yaml", "--"]
+CMD ["node", "server.js"]
+```
+
+Complete examples are in [`examples/`](https://github.com/capyshield-hq/capyshield/blob/main/examples/). To see what each command outputs without running it, see [`examples/sample-output/`](https://github.com/capyshield-hq/capyshield/blob/main/examples/sample-output/): real terminal captures, reports, <Term id="openvex">OpenVEX</Term> and a redacted sync payload.

@@ -1,8 +1,8 @@
 # Post-quantum readiness demo for the README. Render from the repo root (needs network):
 #   cargo build --release && vhs docs/demos/pq.tape
-# Output: docs/demos/pq.gif
+# Output: docs/public/demos/pq.gif
 
-Output docs/demos/pq.gif
+Output docs/public/demos/pq.gif
 
 Set Shell "bash"
 Set FontSize 14

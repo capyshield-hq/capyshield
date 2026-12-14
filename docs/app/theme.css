@@ -1,0 +1,182 @@
+/* CapyShield design tokens. Imported after `@import "tailwindcss"`. */
+
+/* shadcn/ui's dark variant: `dark:` utilities apply only under a `.dark` ancestor, never from the OS setting.
+   Without this Tailwind's default prefers-color-scheme kicks in and paints shadcn's `dark:bg-input/30` grey fills
+   over buttons, selects and tabs for anyone whose Mac is in dark mode. */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* Full fallback stacks so nothing ever renders in serif. */
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* ponytail: primary/foreground/muted/border are exposed by the second @theme block below (which reads the
+     :root shadcn aliases). Do not re-declare them here as var(--color-emerald-600): inside @theme those palette
+     names are being defined, so the reference is circular and Tailwind drops the declaration, leaving bg-primary,
+     bg-muted and text-foreground ungenerated. */
+}
+
+@utility grid-pattern {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-slate-200) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-slate-200) 45%, transparent) 1px, transparent 1px);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hand-drawn underline, looping: draws in left to right, holds, then slides out to the right
+   (stroke-dasharray 1 with pathLength="1"). */
+@keyframes underline-draw {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  35%,
+  75% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes fadein {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Tailwind v4 preflight resets buttons to cursor: default; restore the pointer for anything clickable. */
+/* shadcn/ui base layer (globals.css): without it Tailwind v4's preflight resolves a plain `border` to currentColor,
+   which paints near-black rules instead of the brand's slate hairlines. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+    outline-color: color-mix(in oklab, var(--color-ring) 50%, transparent);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* The vendored shadcn menu, select and command items ship `cursor-default`; unlayered so it beats that utility. */
+:is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):not(
+  [data-disabled],
+  [aria-disabled="true"]
+) {
+  cursor: pointer;
+}
+
+/* ---- shadcn/ui compatibility layer ---------------------------------------------------------------------------
+ * The components in src/shadcn are vendored verbatim from ui.shadcn.com and reference shadcn's variable names.
+ * We bind those names to the brand token values already defined above, so the components pick up our emerald /
+ * slate palette instead of shadcn's defaults.
+ * Do not add raw hex here — reference the Tailwind palette vars so a palette change still flows through.
+ */
+:root {
+  /* Light-only product: without this, browsers in OS dark mode paint native form controls (and Chrome's auto-dark)
+     with a grey UA fill, which showed up as grey Select triggers and outline buttons. */
+  color-scheme: light;
+  --radius: 0.5rem;
+
+  --background: var(--color-white);
+  /* shadcn Sidebar reads these on the wrapper; 16rem matches the old hand-rolled 240px rail. */
+  --sidebar-width: 15rem;
+  --sidebar-width-mobile: 18rem;
+  --sidebar-width-icon: 3rem;
+  --sidebar: var(--color-white);
+  --sidebar-foreground: var(--color-slate-900);
+  --sidebar-accent: var(--color-slate-100);
+  --sidebar-accent-foreground: var(--color-slate-900);
+  --sidebar-border: var(--color-slate-200);
+  --sidebar-ring: var(--color-emerald-500);
+  --foreground: var(--color-slate-900);
+  --card: var(--color-white);
+  --card-foreground: var(--color-slate-900);
+  --popover: var(--color-white);
+  --popover-foreground: var(--color-slate-900);
+
+  /* Primary = the brand emerald. shadcn's "primary" is our CTA colour. */
+  --primary: var(--color-emerald-700); /* white on emerald-600 is 3.8:1, below WCAG AA 4.5:1 for button text */
+  --primary-foreground: var(--color-white);
+
+  --secondary: var(--color-slate-100);
+  --secondary-foreground: var(--color-slate-900);
+  --muted: var(--color-slate-100);
+  --muted-foreground: var(--color-slate-500);
+  --accent: var(--color-slate-100);
+  --accent-foreground: var(--color-slate-900);
+
+  /* Destructive = rose, matching our existing `destructive` button. */
+  --destructive: var(--color-rose-600);
+
+  --border: var(--color-slate-200);
+  --input: var(--color-slate-300);
+  --ring: var(--color-emerald-500);
+
+  --chart-1: var(--color-emerald-600);
+  --chart-2: var(--color-slate-500);
+  --chart-3: var(--color-slate-400);
+  --chart-4: var(--color-slate-300);
+  --chart-5: var(--color-slate-200);
+}
+
+/* Expose the shadcn names to Tailwind v4 utilities (bg-primary, text-muted-foreground, border-input, …). */
+@theme inline {
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}

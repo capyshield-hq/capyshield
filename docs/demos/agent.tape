@@ -1,7 +1,7 @@
 # AI-agent demo for the README: the same agent request without and with CapyShield.
 # Render from the repo root (needs network):  cargo build --release && vhs docs/demos/agent.tape
 # docs/demos/fixtures/agent.sh is a stand-in agent that really runs its tool call; the password is fake.
-Output docs/demos/agent.gif
+Output docs/public/demos/agent.gif
 
 Set Shell "bash"
 Set FontSize 14

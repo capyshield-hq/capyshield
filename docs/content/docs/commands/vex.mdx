@@ -1,0 +1,81 @@
+---
+title: 'VEX & reachability'
+description: 'capyshield vex triages Trivy, Grype or OSV-Scanner findings by whether your code actually reaches each package, and writes the result as standard OpenVEX.'
+---
+
+<Callout type="info" title="In plain terms">
+Vulnerability scanners often report dozens of known security bugs (<Term id="cve">CVEs</Term>), but many sit in code your app never actually uses. This command checks which ones really matter for your project and records the answer in a standard <Term id="vex">VEX</Term> file, so you can focus on the few that count.
+</Callout>
+
+`capyshield vex` reads `trivy … --format json`, `grype … -o json` or `osv-scanner scan … --format json` output and derives deterministic facts for each finding:
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/vex.gif`} alt="capyshield vex turning 22 Trivy findings into 6 affected, 2 not affected and 14 to review, exiting 3 on high severity" width="860" />
+
+| Fact | How it's derived |
+|---|---|
+| `in_lockfile` | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `poetry.lock`, `uv.lock`, `requirements*.txt` |
+| `dependency_scope` | `direct` · `transitive` · `dev_only` · `not_found`, from `package.json`, `pyproject.toml` (PEP 621, Poetry, uv, dependency groups) and lockfile dev markers |
+| `imported_in_prod` | `import`, `require()`, dynamic `import()` and `from … import` in production code. Packages run through npm `scripts` also count. Test files (`test/`, `tests/`, `__tests__/`, `*.spec.*`, `*.test.*`, `test_*.py`) and `exclude_paths` are ignored. |
+| `matched_files_count` | Number of production files that import the package |
+
+Each finding is decided in this order:
+
+1. **Local rules** in `.capyshield/vex-rules.yaml`, versioned with your code.
+2. **Team rules** from CapyShield Cloud, only with `--sync`.
+3. **<Term id="reachability">Reachability</Term>:**
+   - a `dev_only` package, or a direct dependency that production code never imports, is `not_affected` (`vulnerable_code_not_in_execute_path`)
+   - a package imported in production is `affected`, with an upgrade `action_statement`
+   - anything else is `under_investigation`
+
+```bash
+capyshield vex --scanner trivy --input trivy-report.json --repo my-app/ \
+  --output release.openvex.json --summary vex.md --fail-on high,critical
+```
+
+`--repo` defaults to the current folder, `--scanner` is auto-detected when omitted, and the <Term id="openvex">OpenVEX</Term> document goes to stdout without `--output`. `--fail-on` exits `3` when an `affected` finding has one of the listed severities.
+
+The output is plain [OpenVEX v0.2.0](https://github.com/openvex/spec). Trivy (`--vex`), Grype, vexctl and other OpenVEX consumers can read it. The facts are recorded in each statement's `status_notes`. Set `SOURCE_DATE_EPOCH` to make the document byte-for-byte reproducible.
+
+```yaml
+# .capyshield/vex-rules.yaml
+rules:
+  - vulnerability: CVE-2020-14343
+    package: PyYAML               # name or purl; omit to match any package
+    status: not_affected
+    justification: vulnerable_code_cannot_be_controlled_by_adversary
+    impact_statement: "Only yaml.safe_load on trusted config files."
+```
+
+## Example output
+
+```console
+$ capyshield vex --input trivy-report.json --output openvex.json --fail-on high,critical
+capyshield: 22 trivy finding(s), 1 source file(s) analyzed: 6 affected, 2 not_affected, 14 under_investigation, 0 fixed
+  affected CVE-2020-28500 lodash@4.17.20 (medium, imported in 1 file(s))
+  affected CVE-2021-23337 lodash@4.17.20 (high, imported in 1 file(s))
+  affected CVE-2024-29041 express@4.17.1 (medium, imported in 1 file(s))
+  affected CVE-2024-43796 express@4.17.1 (low, imported in 1 file(s))
+  affected CVE-2025-13465 lodash@4.17.20 (medium, imported in 1 file(s))
+  affected CVE-2026-4800 lodash@4.17.20 (high, imported in 1 file(s))
+capyshield: wrote openvex.json
+capyshield: FAIL 2 affected finding(s) at severity high,critical
+exit code: 3
+```
+
+**Try it:** the OpenVEX document, Markdown summary and sync payload from this run are in [`examples/sample-output/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/sample-output) on GitHub.
+
+## Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `--input <INPUT>` | required | Scanner JSON report |
+| `--scanner <SCANNER>` | auto-detected | `trivy`, `grype` or `osv` |
+| `--repo <REPO>` | `.` | Repository root to analyze |
+| `--output <OUTPUT>` | stdout | OpenVEX output file |
+| `--summary <SUMMARY>` | none | Also write a Markdown summary |
+| `--fail-on <FAIL_ON>` | none | Exit `3` when an affected finding has one of these severities, e.g. `high,critical` |
+| `--redact-paths` | off | Replace file paths with sha256 hashes in reports and sync payloads |
+| `--sync` | off | Pull team VEX rules from and push results to CapyShield Cloud (needs `CAPYSHIELD_TOKEN`) |
+| `--dry-run` | off | Print the exact sync payload instead of sending it |
+| `--config <CONFIG>` | `<repo>/capyshield.yaml` if present | Policy file |
+| `--author <AUTHOR>` | `capyshield` | OpenVEX author |

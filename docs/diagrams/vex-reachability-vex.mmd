@@ -1,0 +1,16 @@
+flowchart TD
+    report["trivy --format json<br/>grype -o json<br/>osv-scanner --format json"] --> parse["Parse report<br/>auto-detect scanner · normalize severity and purl"]
+    parse --> dedupe["Dedupe on vulnerability + purl"]
+    repo[("Repository")] --> walk["Walk the tree<br/>skip node_modules, .venv, dot-dirs,<br/>tests and exclude_paths"]
+    walk --> manifests["Manifests and lockfiles<br/>package.json · package-lock · pnpm-lock · yarn.lock<br/>pyproject · poetry.lock · uv.lock · requirements*.txt"]
+    walk --> imports["Production imports<br/>import · require() · import() · from … import<br/>+ npm scripts"]
+    manifests --> facts["Facts per package<br/>in_lockfile · dependency_scope ·<br/>imported_in_prod · matched_files_count"]
+    imports --> facts
+    dedupe --> triage["Triage each finding"]
+    facts --> triage
+    rules[".capyshield/vex-rules.yaml"] --> triage
+    triage --> openvex["OpenVEX v0.2.0 JSON<br/>facts in status_notes"]
+    triage --> summary["Terminal summary · --summary vex.md"]
+    triage --> failon{"--fail-on severity<br/>matched an affected finding?"}
+    failon -->|yes| exit3(["exit 3"])
+    failon -->|no| exit0(["exit 0"])
