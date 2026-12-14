@@ -1,0 +1,100 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:npm/accepts@1.3.8",
+      "name": "accepts",
+      "purl": "pkg:npm/accepts@1.3.8",
+      "scope": "required",
+      "type": "library",
+      "version": "1.3.8"
+    },
+    {
+      "bom-ref": "pkg:cargo/example-app@0.1.0",
+      "name": "example-app",
+      "purl": "pkg:cargo/example-app@0.1.0",
+      "scope": "required",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "pkg:npm/express@4.22.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "express",
+      "purl": "pkg:npm/express@4.22.3",
+      "scope": "required",
+      "type": "library",
+      "version": "4.22.3"
+    },
+    {
+      "bom-ref": "pkg:npm/lodash@4.18.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "lodash",
+      "purl": "pkg:npm/lodash@4.18.1",
+      "scope": "required",
+      "type": "library",
+      "version": "4.18.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/serde@1.0.0",
+      "name": "serde",
+      "purl": "pkg:cargo/serde@1.0.0",
+      "scope": "required",
+      "type": "library",
+      "version": "1.0.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "pkg:cargo/serde@1.0.0"
+      ],
+      "ref": "pkg:cargo/example-app@0.1.0"
+    },
+    {
+      "dependsOn": [],
+      "ref": "pkg:cargo/serde@1.0.0"
+    },
+    {
+      "dependsOn": [],
+      "ref": "pkg:npm/accepts@1.3.8"
+    },
+    {
+      "dependsOn": [
+        "pkg:npm/accepts@1.3.8"
+      ],
+      "ref": "pkg:npm/express@4.22.3"
+    },
+    {
+      "dependsOn": [],
+      "ref": "pkg:npm/lodash@4.18.1"
+    }
+  ],
+  "metadata": {
+    "timestamp": "2026-12-14T06:38:56Z",
+    "tools": {
+      "components": [
+        {
+          "name": "capyshield",
+          "type": "application",
+          "version": "0.4.0"
+        }
+      ]
+    }
+  },
+  "serialNumber": "urn:uuid:f4676495-d43a-5717-ac54-47c4f19a7d09",
+  "specVersion": "1.6",
+  "version": 1
+}

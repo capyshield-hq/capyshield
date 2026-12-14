@@ -1,0 +1,47 @@
+---
+title: 'init & presets'
+description: 'capyshield init writes a starter capyshield.yaml, VEX rules file, local CA and pre-commit hook; capyshield presets lists the built-in host groups for policies.'
+---
+
+## init
+
+`capyshield init` sets up a project in the current folder:
+
+| Writes | Purpose |
+|---|---|
+| `capyshield.yaml` | A documented policy template (see [Configuration](/configuration/)) |
+| `.capyshield/vex-rules.yaml` | A commented starter file for your own [VEX triage rules](/commands/vex/) |
+| `~/.capyshield/ca.pem`, `~/.capyshield/ca.key` | A local root CA for `tls_inspection: mitm`; on Unix the key is written with mode `0600` |
+| Git `pre-commit` hook | Only with `--git-hook`: runs `capyshield secrets scan --staged` before every commit |
+
+```bash
+capyshield init
+capyshield init --no-ca --git-hook
+```
+
+Existing files are kept, so running it twice is safe; `--force` overwrites an existing `capyshield.yaml`. An existing <Term id="git-hook">pre-commit hook</Term> is never replaced: add `capyshield secrets scan --staged` to it yourself.
+
+Example output, in a fresh Git repository:
+
+```console
+$ capyshield init --no-ca --git-hook
+  created capyshield.yaml
+  created .capyshield/vex-rules.yaml
+  created ./.git/hooks/pre-commit
+```
+
+The CA is injected only into the processes that `watch` and `guard` wrap (`NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, …). You don't need to trust it system-wide, and without it `mitm` mode generates an ephemeral CA per run.
+
+| Option | Purpose |
+|---|---|
+| `--force` | Overwrite an existing `capyshield.yaml` |
+| `--no-ca` | Skip creating the local root CA |
+| `--git-hook` | Also install a pre-commit hook running `capyshield secrets scan --staged` |
+
+## presets
+
+`capyshield presets` lists the named host groups you can use in `egress.allow_presets`, e.g. `npm`, `python`, `rust`, `docker` or `openai`. The full table and the caveats for `github`, `gitlab` and `bitbucket` are under [Host presets](/configuration/#host-presets).
+
+```bash
+capyshield presets
+```

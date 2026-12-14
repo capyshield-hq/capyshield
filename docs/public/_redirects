@@ -1,0 +1,4 @@
+# Cloudflare static-assets redirects. The docs used to live under /docs/;
+# they are now served at the site root. First matching rule wins.
+/docs /  301
+/docs/* /:splat 301

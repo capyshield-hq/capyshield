@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant V as capyshield vex
+    participant A as CapyShield Cloud API
+
+    alt --dry-run
+        V->>V: Print the exact payload to stdout, send nothing
+    else --sync with CAPYSHIELD_TOKEN
+        V->>A: GET /v1/vex/rules?project=…
+        A-->>V: Team VEX rules, applied after local rules
+        V->>V: Triage + OpenVEX
+        V->>A: POST /v1/vex/sync (metadata only, ≤ 500 KB)
+    end

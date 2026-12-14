@@ -9,7 +9,7 @@ wraps the agent so that every outbound request is checked against a policy, and 
 
 ```bash
 capyshield init                                   # once: capyshield.yaml + local CA
-capyshield guard --config examples/claude-code/capyshield.yaml --agent-id claude-code -- claude
+capyshield guard --config examples/claude-code/capyshield.yaml --agent-id claude -- claude
 ```
 
 Every tool the agent runs (Bash, `npm`, `pip`, `curl`, `git`) inherits the proxy settings and CA

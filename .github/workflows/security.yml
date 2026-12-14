@@ -40,11 +40,12 @@ jobs:
           persist-credentials: false
       - run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.7.1 scan source -r /src
 
-  # Dockerfile and IaC misconfigurations; ignores in .trivyignore.
+  # Dockerfile and IaC misconfigurations; ignores in .trivyignore. examples/container and examples/k8s
+  # are deliberately insecure fixtures for capyshield's own scanners, so they are skipped.
   trivy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: docker run --rm -v "$PWD:/repo" -w /repo aquasec/trivy:0.76.2 config --exit-code 1 --severity HIGH,CRITICAL .
+      - run: docker run --rm -v "$PWD:/repo" -w /repo aquasec/trivy:0.76.2 config --exit-code 1 --severity HIGH,CRITICAL --skip-dirs examples/container --skip-dirs examples/k8s .

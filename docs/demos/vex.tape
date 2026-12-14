@@ -2,7 +2,7 @@
 #   cargo build --release && vhs docs/demos/vex.tape
 # Uses the trimmed Trivy report in docs/demos/fixtures/; the demo project is generated off-camera
 # (a committed package.json with vulnerable versions would trigger Dependabot alerts).
-Output docs/demos/vex.gif
+Output docs/public/demos/vex.gif
 
 Set Shell "bash"
 Set FontSize 14

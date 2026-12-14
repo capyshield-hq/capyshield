@@ -1,0 +1,28 @@
+---
+title: 'Installation'
+description: 'Install CapyShield on Linux or macOS with uv, pip, npm, Cargo, Docker or a prebuilt binary, run it in GitHub Actions, and verify release checksums.'
+---
+
+CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glibc and musl) and **macOS** (Apple Silicon, Intel, universal).
+
+| Method | Command |
+|---|---|
+| **uv** (run without installing) | `uvx capyshield watch -- npm install` |
+| **uv** (install as a tool) | `uv tool install capyshield` |
+| **pipx / pip** | `pipx install capyshield` or `pip install capyshield` |
+| **npm** (run without installing) | `npx capyshield watch -- npm install` |
+| **npm** (install) | `npm install -g capyshield` or `npm install -D capyshield` |
+| **Cargo** | `cargo install capyshield --locked` |
+| **Homebrew** (coming soon) | `brew install capyshield-hq/tap/capyshield` |
+| **Docker** | `docker run --rm -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest --help` |
+| **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), with a SHA-256 checksum and SLSA build provenance for every archive |
+| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@377d2afd8b467a063e449b74ede54ed1a2cfde89 # v0.3.0` (pin the commit; the `version` input picks the binary, default `latest`) |
+
+The PyPI and npm packages contain only the native binary. PyPI ships it as a platform wheel. npm ships a small launcher plus a per-platform `@capyshield/<os>-<cpu>` package, and installs only the one that matches your machine. Neither has runtime dependencies.
+
+To verify a downloaded release:
+
+```bash
+shasum -a 256 -c capyshield-x86_64-unknown-linux-musl.tar.gz.sha256
+gh attestation verify capyshield-x86_64-unknown-linux-musl.tar.gz --repo capyshield-hq/capyshield
+```

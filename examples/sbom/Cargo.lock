@@ -1,0 +1,12 @@
+[[package]]
+name = "example-app"
+version = "0.1.0"
+dependencies = [
+ "serde 1.0.0",
+ "tokio 1.0",
+]
+
+[[package]]
+name = "serde"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"

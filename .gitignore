@@ -3,6 +3,12 @@
 
 PRD.md
 .env*
+# Deliberately insecure fixtures (fake values) that the examples scan.
+!examples/**/.env
 venv/
 /npm/dist
 docs/superpowers/
+/.agents/
+/skills-lock.json
+# Browser-automation screenshots and logs
+.playwright-mcp/

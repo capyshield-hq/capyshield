@@ -1,0 +1,17 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "index",
+    "why",
+    "quickstart",
+    "installation",
+    "local-development",
+    "how-it-works",
+    "security",
+    "configuration",
+    "integrations",
+    "examples",
+    "glossary",
+    "commands"
+  ]
+}

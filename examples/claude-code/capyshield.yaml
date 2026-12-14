@@ -10,7 +10,7 @@ egress:
     secret_allow:
       ANTHROPIC_API_KEY: ["api.anthropic.com"]
 agents:
-  claude-code:
+  claude:
     # Agent allow_hosts replace the global list (presets are global-only), so hosts are spelled out.
     allow_hosts: ["api.anthropic.com", "statsig.anthropic.com", "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "github.com", "api.github.com"]
   mcp-fetch:

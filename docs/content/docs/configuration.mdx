@@ -1,0 +1,96 @@
+---
+title: 'Configuration'
+description: 'Reference for capyshield.yaml, CapyShield''s declarative egress policy file: every key, the host presets, exit codes, and the environment variables it reads.'
+---
+
+`capyshield.yaml` is declarative, and unknown keys are rejected: a typo exits with code `1` instead of silently weakening your policy.
+
+```yaml
+version: 1
+mode: enforce              # audit | enforce
+fail_mode: fail_closed     # fail_open | fail_closed
+
+egress:
+  tls_inspection: mitm     # sni | mitm
+  tls_bypass_hosts: ["*.apple.com"]
+  allow_presets: ["npm", "python", "openai"]
+  allow_hosts: ["npm.pkg.example.com"]          # extra hosts, e.g. a private registry
+  deny_hosts: ["*.ngrok-free.app", "webhook.site"]
+  max_outbound_bytes: 131072                     # hosts outside the allowlist
+  scan:
+    builtin_secret_patterns: true
+    runtime_env_fingerprints: true
+    env_include: []                              # extra ENV names to fingerprint
+    env_exclude: ["PATH", "HOME", "PWD", "LANG"]
+    high_entropy: true
+    entropy_threshold: 4.2
+    pii_patterns: ["credit_card", "private_key"] # + email, ssn, nik
+    secret_allow:                                # secret → hosts it may reach
+      OPENAI_API_KEY: ["api.openai.com"]
+
+agents:                                          # selected by X-Agent-ID or --agent-id
+  coding-agent:
+    allow_hosts: ["api.anthropic.com"]           # replaces the global allowlist
+    max_outbound_bytes: 65536
+
+vex:
+  ecosystems: ["node", "python"]
+  exclude_paths: ["tests/**", "**/__tests__/**", "docs/**"]
+  redact_paths: true
+  local_rules_file: ".capyshield/vex-rules.yaml"
+```
+
+Host patterns are `exact.host`, `*.domain` (subdomains only) or `*`.
+
+## Host presets
+
+`allow_presets` expands named groups of registry and API hosts that are maintained with each release. Run `capyshield presets` to list them.
+
+| Preset | Hosts |
+|---|---|
+| `npm` | registry.npmjs.org, registry.yarnpkg.com, repo.yarnpkg.com |
+| `nodejs` | nodejs.org |
+| `python` | pypi.org, files.pythonhosted.org |
+| `pytorch` | download.pytorch.org |
+| `rust` | crates.io, index.crates.io, static.crates.io, static.rust-lang.org |
+| `go` | proxy.golang.org, sum.golang.org |
+| `docker` | registry-1.docker.io, auth.docker.io, production.cloudflare.docker.com |
+| `anthropic` · `openai` | api.anthropic.com · api.openai.com |
+| `github` ⚠ | github.com, api.github.com, codeload.github.com, objects/raw/release-assets.githubusercontent.com |
+| `gitlab` ⚠ | gitlab.com, registry.gitlab.com |
+| `bitbucket` ⚠ | bitbucket.org, api.bitbucket.org, bbuseruploads.s3.amazonaws.com |
+| `chrome-for-testing` ⚠ | storage.googleapis.com |
+
+⚠ These hosts serve content anyone can upload, so they can also carry exfiltrated data. Enable them only if your build needs them. Request bodies and URLs sent to them are still scanned for secrets. Self-hosted GitLab, Bitbucket Data Center or GitHub Enterprise instances aren't presets; add their hostnames to `allow_hosts`.
+
+To build a tight <Term id="allowlist">allowlist</Term>, run your build once with `capyshield watch --emit-policy capyshield.allow.yaml -- <build>`. The generated file lists every host the build reached and notes which preset covers each one.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success: no egress violation (or audit mode). Otherwise the wrapped command's own exit code is passed through. |
+| `1` | Internal error or invalid configuration |
+| `2` | Egress violation blocked (`secret_leak`, `disallowed_host`, `payload_limit`, `pii_detected`) |
+| `3` | `vex --fail-on` matched an `affected` finding at one of the listed severities |
+| `4` | `actions --fail-on` matched a workflow finding at or above the given severity |
+| `5` | `pq --fail-on` matched a host's post-quantum category (only when the wrapped command itself succeeded) |
+| `6` | `secrets scan --fail-on` matched a secret at or above the given severity |
+| `7` | `container scan --fail-on` matched a Dockerfile, compose or image finding |
+| `8` | `k8s scan --fail-on` matched a Kubernetes manifest finding |
+| `9` | `scan --fail-on` or `report generate --fail-on` matched a finding |
+| `10` | `agent mcp scan --fail-on` matched an MCP finding, or `agent policy validate` found a critical or high MCP finding |
+
+## Environment variables
+
+None are required. CapyShield runs fully offline by default.
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `CAPYSHIELD_TOKEN` (or `CAPYSHIELD_API_KEY`) | `vex --sync`, `guard --sync`, `pq --sync` | Authenticates to CapyShield Cloud. Sync is never attempted without `--sync`. `watch` and `guard` always remove both from the wrapped command's environment, so install scripts and agents never see the token. |
+| `CAPYSHIELD_API_URL` | `vex --sync`, `guard --sync`, `pq --sync` | Overrides the API endpoint (default `https://api.capyshield.com`). |
+| `CAPYSHIELD_LOG` | all commands | Log filter for diagnostics on stderr, e.g. `debug` or `capyshield_proxy=debug` (default `warn`). |
+| `SOURCE_DATE_EPOCH` | `vex`, `pq --cbom` | Fixes the OpenVEX and CBOM timestamps for byte-for-byte reproducible output. |
+| `SSL_CERT_FILE` | `guard`/`watch` with `mitm` | If set, used as the base trust bundle that the local CA is appended to for the wrapped process. |
+
+`watch` and `guard` also *set* variables for the wrapped process: `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` (and their lowercase forms) and `NO_PROXY`, plus the CA variables listed under [TLS modes](/commands/egress-guard/#tls-modes) in `mitm` mode.

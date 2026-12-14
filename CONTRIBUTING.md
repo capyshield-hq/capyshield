@@ -36,9 +36,9 @@ CI also runs security scanners on every PR, on `main` and weekly: zizmor (workfl
 | `capyshield-vex` | Trivy/Grype/OSV-Scanner ingestion, triage, OpenVEX output |
 | `capyshield-pq` | Post-quantum categories, the TLS probe, table/Markdown/CycloneDX CBOM output |
 | `capyshield-sync` | Optional cloud client |
-| `capyshield` (`crates/capyshield-cli`) | CLI wiring, terminal output, exit codes, the `actions` workflow audit (`src/actions.rs`) |
+| `capyshield` (`crates/capyshield-cli`) | CLI wiring, terminal output, exit codes, and the file scanners: `actions`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report` (`src/<module>.rs`; shared finding/SARIF helpers in `src/scan.rs`) |
 
-[docs/how-it-works.md](docs/how-it-works.md) has Mermaid diagrams of every decision path: the process wrapper, CONNECT/SNI/MITM, request inspection, the scanner pipeline, post-quantum readiness, and VEX triage. If you change one of those flows, update its diagram in the same PR.
+The [How it works](https://docs.capyshield.com/how-it-works) page (`docs/content/docs/how-it-works.mdx`) has diagrams of every decision path: the process wrapper, CONNECT/SNI/MITM, request inspection, the scanner pipeline, post-quantum readiness, and VEX triage. Their Mermaid sources live in [`docs/diagrams/`](docs/diagrams/). If you change one of those flows, update and re-render its diagram in the same PR.
 
 ## Adding a secret pattern
 
@@ -53,23 +53,24 @@ Add a row to `crates/capyshield-scanner/src/patterns.rs`:
 - Regexes run on bytes with Unicode disabled; no look-around.
 - Prefer a distinctive prefix over generic `key = value` heuristics, and add a positive case to `detects_known_formats` when the format is common.
 
-## Demo GIF
+## Demo GIFs
 
-`docs/demos/watch.gif` (shown at the top of the README) is rendered from `docs/demos/watch.tape` with [VHS](https://github.com/charmbracelet/vhs):
+The terminal demos in the README and on the docs site are scripted in `docs/demos/*.tape` and rendered with [VHS](https://github.com/charmbracelet/vhs):
 
 ```bash
 brew install vhs
 cargo build --release
-vhs docs/demos/watch.tape
+vhs docs/demos/watch.tape   # writes docs/public/demos/watch.gif
 vhs docs/demos/agent.tape   # AI-agent before/after demo
 vhs docs/demos/vex.tape     # VEX demo; uses the trimmed Trivy report in docs/demos/fixtures/
 vhs docs/demos/pq.tape      # post-quantum readiness demo
+# also: container, k8s, sbom and report tapes
 ```
 
 - **What runs off-camera:** a hidden setup block puts `target/release` on `PATH`, uses a throwaway `HOME` (with a CA from `capyshield init`) and a fresh npm cache, and exports AWS's documented fake `EXAMPLE` key. No personal paths or real secrets appear.
 - **Network:** the recording makes real requests to `registry.npmjs.org` and `httpbin.org`.
-- **When to re-record:** whenever `watch`/`guard` terminal output changes. Check a few frames before committing, for example `ffmpeg -sseof -0.2 -i docs/demos/watch.gif -frames:v 1 last.png`.
-- **Size:** keep the GIF under the 512 KB `check-added-large-files` limit. The current one is about 210 KB.
+- **When to re-record:** whenever the terminal output of the recorded command changes. Check a few frames before committing, for example `ffmpeg -sseof -0.2 -i docs/public/demos/watch.gif -frames:v 1 last.png`.
+- **Size:** keep each GIF under the 512 KB `check-added-large-files` limit.
 
 ## Packaging
 

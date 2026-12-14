@@ -1,0 +1,21 @@
+flowchart TD
+    start(["capyshield pq -- cmd"]) --> proxy["Proxy in audit mode (same path as watch)"]
+    targets(["capyshield pq host:port …"]) --> group
+    proxy --> hello["ClientHello: offered groups<br/>→ client_offered_pq"]
+    proxy --> server["ServerHello: TLS version + selected group<br/>MITM: our upstream handshake + certificate key"]
+    hello & server --> events["Events with tls facts"]
+    events --> group["Group by host:port"]
+    group --> probe["Probe each host: one TLS handshake, then close<br/>post-quantum-preferring rustls · 8 at a time · 5 s<br/>certificate not validated, no data sent"]
+    probe --> cat{"Category per host<br/>(worst connection wins)"}
+    cat --> pq["pq: traffic used a PQ group"]
+    cat --> client["client: traffic classical, probe got PQ"]
+    cat --> srv["server: probe offered PQ, server chose classical"]
+    cat --> legacy["legacy: TLS 1.2 or older"]
+    cat --> classical["classical: probe failed"]
+    cat --> unknown["unknown: not readable"]
+    pq & client & srv & legacy & classical & unknown --> out["Table + hints · --report JSON · --summary Markdown<br/>--cbom CycloneDX 1.6 · --sync"]
+    out --> code{"Wrapped command failed?"}
+    code -->|yes| passthrough(["exit with cmd's own code"])
+    code -->|no| failon{"Host in a --fail-on category?"}
+    failon -->|yes| exit5(["exit 5"])
+    failon -->|no| exit0(["exit 0"])

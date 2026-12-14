@@ -1,0 +1,9 @@
+# Default gitleaks rules, plus an allowlist for the deliberately insecure example
+# fixtures (fake credentials the scanners are demonstrated against). JSON can't
+# carry an inline `gitleaks:allow` comment, so these are allowed by path.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials in example fixtures"
+paths = ['''^examples/(agent/\.mcp\.json|secrets/scan-files/|container/\.env)''']

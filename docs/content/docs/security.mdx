@@ -1,0 +1,47 @@
+---
+title: 'Privacy & security model'
+description: 'CapyShield''s privacy and security model: what stays on your machine, measured performance, known limitations, and how the open-source CLI and Cloud split.'
+---
+
+## Privacy
+
+- **Zero source-code exfiltration.** Import analysis runs locally and keeps only package names and file counts.
+- **Secrets stay in memory.** ENV values are fingerprinted in process memory. Logs, reports and terminal output contain only variable names and rule ids.
+- **No telemetry.** CapyShield makes no network calls of its own unless you run a command with `--sync` and `CAPYSHIELD_TOKEN` set, or `capyshield pq`, whose probe makes one <Term id="tls">TLS</Term> handshake to each host it reports.
+- **<Term id="pqc">Post-quantum</Term> transport.** TLS connections CapyShield opens itself (`--sync` to CapyShield Cloud, and upstream connections in `mitm` mode) offer and prefer the hybrid key exchange <Term id="mlkem">X25519MLKEM768</Term>, so traffic recorded today stays protected against a future quantum computer. `api.capyshield.com` supports it; servers that don't get classical X25519. `capyshield pq` checks the same thing for the tools you run.
+- **Small, inspectable sync payloads.** They contain vulnerability ids, <Term id="purl">purls</Term>, <Term id="vex">VEX</Term> statuses and <Term id="reachability">reachability</Term> facts, capped at 500 KB. `--redact-paths` replaces file paths and the project name with deterministic `sha256:` hashes. `--dry-run` prints the exact payload without sending it. `guard --sync` sends only blocked `host`, `port`, `rule_id` and `count`, never payloads or ENV values.
+
+## Performance
+
+Measured on an Apple Silicon laptop with a release build on macOS arm64:
+
+| Metric | Result |
+|---|---|
+| Cold start (`capyshield --version`) | p50 4.3 ms · p95 4.8 ms |
+| Memory while proxying 4,000 keep-alive requests | 12.5 MB RSS |
+| Full-inspection overhead, empty body | +0.11 ms p95 |
+| Full-inspection overhead, 64 KB body | +1.47 ms p95 |
+| Binary size | 8.5 MB |
+
+Full inspection means the host policy check plus pattern, ENV, <Term id="pii">PII</Term> and <Term id="entropy">entropy</Term> scans of the URL, headers and whole body. <Term id="mitm">MITM</Term> mode adds TLS termination on top. <Term id="sni">SNI</Term> mode only parses the ClientHello and splices bytes.
+
+## Security model & limitations
+
+- **It's an application-level firewall, not a network one.** The <Term id="proxy">proxy</Term> is cooperative: it reliably covers tools that honor proxy variables: npm, pip, uv, curl, git, most SDKs and agent runtimes. Code that deliberately opens raw sockets can bypass it. For a hard boundary, run the command in a container or network namespace whose only way out is the CapyShield proxy.
+- **Reachability is static and package-level** ([details](/how-it-works/#triage-decision)). It uses <Term id="lockfile">lockfiles</Term> and import statements, not call graphs. Transitive dependencies that aren't imported directly are reported as `under_investigation` rather than guessed. Record your own triage decisions as local VEX rules.
+- **Payload inspection over HTTPS needs `mitm`.** In `sni` mode, the policy is enforced on hosts and byte counts only.
+- **Scanning untrusted repositories is safe by design.** The offline scanners (`scan`, `report`, `secrets`, `container`, `k8s`, `agent`, `actions`, `sbom`) never follow symlinks, read at most 2 MiB per file, skip binary files, and resolve YAML `<<: *anchor` merges the way Docker Compose and kubectl do. Text taken from scanned files is printed with control characters escaped, so a crafted name can't inject terminal escape codes or CI workflow commands. Secret values never appear in any output, only a short `sha256` fingerprint. `init` refuses to write through a symlink.
+
+Report vulnerabilities privately as described in [SECURITY.md](https://github.com/capyshield-hq/capyshield/blob/main/SECURITY.md).
+
+## Open source & CapyShield Cloud
+
+This repository is the complete, standalone data plane, and is free under Apache 2.0. [CapyShield Cloud](https://capyshield.com) adds team features on top:
+
+- a multi-project dashboard with <Term id="rbac">RBAC</Term>
+- VEX rule caching across releases
+- executive PDF reports and protected share links
+- centralized agent policy, with human-in-the-loop quarantine through Slack or Teams
+- a long-term immutable audit log
+
+Want CapyShield for your team? Learn more at [capyshield.com](https://capyshield.com).

@@ -1,0 +1,14 @@
+flowchart TD
+    wf[(".github/workflows/*.yml")] --> parse["Parse YAML<br/>triggers · permissions · jobs · steps"]
+    parse --> perms{"permissions"}
+    perms -->|write-all| wa["high: write-all-permissions"]
+    perms -->|none at workflow or job level| mp["medium: missing-permissions"]
+    parse --> uses{"uses: owner/action@ref"}
+    uses -->|ref is not a 40-char SHA<br/>local ./ and docker:// skipped| up["high: unpinned-uses"]
+    uses -->|actions/checkout without<br/>persist-credentials: false| pc["medium: persist-credentials"]
+    uses -->|checkout of PR head ref under<br/>pull_request_target / workflow_run| uc["critical: untrusted-checkout"]
+    parse --> scripts{"run: · github-script script:"}
+    scripts -->|"${{ github.event.issue.title }}, PR body,<br/>comment body, head_ref, …"| ti["high: template-injection"]
+    wa & mp & up & pc & uc & ti --> failon{"--fail-on severity<br/>at or above?"}
+    failon -->|yes| exit4(["exit 4"])
+    failon -->|no| exit0(["exit 0"])

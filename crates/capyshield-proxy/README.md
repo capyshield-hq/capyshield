@@ -11,6 +11,6 @@ cargo install capyshield --locked     # or: uvx capyshield, npx capyshield, brew
 ```
 
 See the [README](https://github.com/capyshield-hq/capyshield#readme) and
-[how it works](https://github.com/capyshield-hq/capyshield/blob/main/docs/how-it-works.md).
+[how it works](https://docs.capyshield.com/how-it-works).
 
 Licensed under [Apache-2.0](https://github.com/capyshield-hq/capyshield/blob/main/LICENSE).

@@ -1,0 +1,112 @@
+---
+title: 'How it works'
+description: 'How CapyShield works inside: the crate architecture, the egress proxy with SNI and MITM modes, the scanner pipeline, post-quantum probing and VEX triage.'
+---
+
+<Callout type="info" title="In plain terms">
+CapyShield is one program, made of small parts, that runs on your computer. This page explains how those parts watch network traffic, look for secrets and decide which security bugs matter, for readers who want the details.
+</Callout>
+
+This page explains what happens inside `capyshield` when you run `watch`, `guard`, `pq` or `vex`. Everything described here runs locally, in a single process.
+
+
+## Architecture
+
+The binary is a Cargo workspace of small, single-purpose crates. The CLI wires them together. Only two things talk to the network on their own: `capyshield-sync`, only with `--sync`, and the `capyshield-pq` probe, only in `capyshield pq`.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/architecture.svg`} alt="Crate architecture: capyshield-cli wires together the policy, scanner, proxy, reach, vex, pq and sync crates" style={{ width: '100%', height: 'auto' }} />
+
+## Process wrapper: `watch` and `guard`
+
+`watch` and `guard` share one code path. `watch` forces `mode: audit` and `fail_mode: fail_open`. `guard` uses your `capyshield.yaml`, or enforces the built-in checks when there's no file.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/process-wrapper-watch-and-guard.svg`} alt="Flowchart of guard: load and validate capyshield.yaml, fingerprint ENV values, start the proxy, spawn the command, print the summary, and exit 2 if anything was blocked" style={{ width: '100%', height: 'auto' }} />
+
+<Term id="proxy">Proxy</Term> variables are cooperative: tools that honor them (npm, pip, uv, curl, git, most SDKs) route through the proxy, but code that opens raw sockets can bypass it. For a hard boundary, run the command in a container or network namespace whose only route out is the proxy.
+
+## Egress proxy
+
+The proxy speaks plain HTTP/1.1 forward-proxy requests and `CONNECT` tunnels. Every decision produces one event: `timestamp`, `destination_host`, `port`, `protocol`, `bytes_sent`, `action`, `rule_id` and `tls` (<Term id="tls">TLS</Term> version, key-exchange group, whether the client offered <Term id="pqc">post-quantum</Term>, `null` for plain HTTP).
+
+The **host policy** check runs first for every connection, request and <Term id="sni">SNI</Term> name:
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/egress-proxy.svg`} alt="Host policy decision: deny_hosts first, then the allowlist, then a check for secrets inside the hostname" style={{ width: '100%', height: 'auto' }} />
+
+A violation becomes `blocked` in `enforce` mode and `audited` in `audit` mode. The agent identity comes from the `X-Agent-ID` request header, falling back to `--agent-id`.
+
+### CONNECT tunnels: SNI and MITM
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/connect-tunnels-sni-and-mitm.svg`} alt="CONNECT tunnel handling: SNI mode reads the ClientHello without decrypting, MITM mode terminates TLS with a per-host certificate from the local CA" style={{ width: '100%', height: 'auto' }} />
+
+Notes:
+- **Domain fronting:** in SNI mode, a ClientHello whose SNI differs from the CONNECT target is checked against the policy too. In <Term id="mitm">MITM</Term> mode, a `Host` header that differs from the target is.
+- **Fail modes:** in SNI mode, a tunnel that doesn't start with a TLS ClientHello within 3 seconds is blocked under `enforce` + `fail_closed`, and allowed otherwise. If a leaf certificate can't be generated, MITM falls back to an SNI tunnel under `fail_open` and blocks under `fail_closed`.
+- **Long-lived tunnels:** events are recorded when the tunnel opens and their byte counts update live, so keep-alive connections that outlive the wrapped command still show up in the summary.
+
+### Request inspection
+
+This applies to plain HTTP requests and to every decrypted request in MITM mode:
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/request-inspection.svg`} alt="Request inspection: headers, URL and body are scanned for secrets, ENV fingerprints, entropy, PII and payload size" style={{ width: '100%', height: 'auto' }} />
+
+Credentials in authentication headers sent to an allow-listed host count as normal API usage. The same value anywhere else in the request, or sent to any other host, counts as a leak. `secret_allow` grants named exceptions (`OPENAI_API_KEY: ["api.openai.com"]`).
+
+### Scanner pipeline
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/scanner-pipeline.svg`} alt="Scanner pipeline: an Aho-Corasick keyword prefilter selects which of the 210+ credential regexes run, then ENV value variants and PII patterns are matched; findings carry the rule id or ENV name, never the value" style={{ width: '100%', height: 'auto' }} />
+
+The <Term id="entropy">entropy</Term> check runs separately on individual header and query values (Shannon entropy ≥ `entropy_threshold`, tokens of 24+ characters, skipping SRI hashes like `sha512-…`).
+
+## Post-quantum readiness: `pq`
+
+`capyshield pq` measures whether the TLS connections a command makes use a post-quantum key exchange (a hybrid group such as <Term id="mlkem">X25519MLKEM768</Term>), and whose side to fix when they don't. It reuses the `watch` code path (audit mode, nothing blocked), then probes every TLS host it saw, or only probes the hosts given on the command line.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/post-quantum-readiness-pq.svg`} alt="pq flow: run the command in audit mode or take hosts from the command line, probe each TLS host, and categorize it as pq, client, server, legacy, classical or unknown" style={{ width: '100%', height: 'auto' }} />
+
+- **No decryption in SNI mode.** The ServerHello is read as it passes through; bytes are forwarded unchanged. A ServerHello split across records or larger than 16 KB is `unknown`.
+- **The probe is measurement only.** It accepts any certificate so hosts behind a private CA can be measured, never uses the result to trust a server, sends no application data and connects directly (not through proxy settings). `watch` and `guard` never probe.
+- **Certificates are still classical.** Public CAs don't issue ML-DSA certificates yet, so the <Term id="cbom">CBOM</Term> lists certificate keys with NIST quantum security level 0.
+
+## VEX & reachability: `vex`
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/vex-reachability-vex.svg`} alt="vex flow: parse the scanner report, read lockfiles and imports, triage each finding, and write OpenVEX plus an optional Markdown summary" style={{ width: '100%', height: 'auto' }} />
+
+### Triage decision
+
+The first matching source wins:
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/triage-decision.svg`} alt="Triage decision tree: a matching local rule wins, then a cloud rule (with --sync); otherwise node and python packages are classified by dependency scope and production imports as not_affected or affected, and everything else stays under_investigation" style={{ width: '100%', height: 'auto' }} />
+
+<Term id="reachability">Reachability</Term> is static and package-level: it works from <Term id="lockfile">lockfiles</Term> and import statements, not call graphs. Transitive packages that production code doesn't import directly stay `under_investigation` rather than being guessed. Record your own decisions as local rules.
+
+### Cloud sync (optional)
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/cloud-sync-optional.svg`} alt="vex sync sequence: --dry-run prints the payload and sends nothing; --sync pulls team VEX rules, triages locally, then posts metadata to CapyShield Cloud" style={{ width: '100%', height: 'auto' }} />
+
+The payload contains vulnerability ids, <Term id="purl">purls</Term>, statuses and reachability facts, never source code. With `--redact-paths`, file paths and the project name are replaced by deterministic `sha256:` hashes.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/cloud-sync-optional-2.svg`} alt="guard --sync sequence: pull the team egress policy, run the command with the token removed from its environment, then report blocked hosts to CapyShield Cloud" style={{ width: '100%', height: 'auto' }} />
+
+The team policy rejects unknown fields. If the pull or the report fails, `guard` warns and keeps enforcing the local policy; the <Term id="exit-code">exit code</Term> still reflects blocked <Term id="egress">egress</Term>.
+
+## Workflow audit: `actions`
+
+`capyshield actions` reads `.github/workflows/*.yml` and runs a small, fixed rule set. It is offline: no GitHub API calls and nothing is executed. Each finding points at its line.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/workflow-audit-actions.svg`} alt="actions rules: missing or write-all permissions, unpinned uses, persist-credentials, untrusted checkout and template injection in run steps" style={{ width: '100%', height: 'auto' }} />
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success, no egress violation (or audit mode). Otherwise the wrapped command's own exit code. |
+| `1` | Internal error or invalid configuration |
+| `2` | Egress violation blocked |
+| `3` | `vex --fail-on` matched an `affected` finding |
+| `4` | `actions --fail-on` matched a workflow finding |
+| `5` | `pq --fail-on` matched a host's post-quantum category |
+| `6` | `secrets scan --fail-on` matched a secret finding |
+| `7` | `container scan --fail-on` matched a container finding |
+| `8` | `k8s scan --fail-on` matched a Kubernetes finding |
+| `9` | `scan --fail-on` or `report generate --fail-on` matched a finding |
+| `10` | `agent` matched an MCP finding (`agent mcp scan --fail-on`, or a critical/high MCP finding in `agent policy validate`) |

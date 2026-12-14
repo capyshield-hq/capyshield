@@ -1,0 +1,70 @@
+---
+title: 'Kubernetes audit'
+description: 'capyshield k8s scan audits Kubernetes manifests offline for privileged pods, over-permissive RBAC, plaintext secrets and missing NetworkPolicy.'
+---
+
+<Callout type="info" title="In plain terms">
+Kubernetes runs your app across many servers, following instructions in configuration files. Small mistakes in those files can give an attacker far more access than intended; this command finds them by reading the files alone, without touching a live system.
+</Callout>
+
+`capyshield k8s scan` audits <Term id="kubernetes">Kubernetes</Term> YAML manifests for risky workloads, <Term id="rbac">RBAC</Term>, secrets and network exposure. It never contacts a cluster: everything is parsed locally from the files.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/k8s.gif`} alt="capyshield k8s scan auditing the example Kubernetes manifests, then exiting with code 8" width="860" />
+
+```bash
+capyshield k8s scan deploy/
+capyshield k8s scan deploy/ --fail-on critical
+capyshield k8s scan                              # current folder (the default PATH)
+capyshield k8s scan deploy/ --format sarif > k8s.sarif
+```
+
+| Rule | Severity | What it catches |
+|---|---|---|
+| `k8s-privileged` | critical | `securityContext.privileged: true` |
+| `k8s-secret-value` | critical | A `Secret` holding a credential-looking value (not shown) |
+| `k8s-host-network` · `k8s-host-pid` · `k8s-host-ipc` | high | Pods sharing the node's network, PID or IPC namespace |
+| `k8s-hostpath-volume` | high | `hostPath` volumes |
+| `k8s-privilege-escalation` | high | `allowPrivilegeEscalation: true` |
+| `k8s-risky-capability` | high | Added capabilities `SYS_ADMIN`, `NET_ADMIN`, `SYS_PTRACE`, `DAC_OVERRIDE` or `ALL` |
+| `k8s-run-as-root` | high | `runAsUser: 0` on the pod or a container |
+| `k8s-host-port` | high | Containers binding a `hostPort` |
+| `k8s-plain-secret-env` | high · medium | A literal credential (high) or a literal value for a secret-looking name (medium) in a container `env`, instead of `secretKeyRef` |
+| `k8s-overly-permissive-rbac` | high | Roles granting `*` verbs or `*` resources |
+| `k8s-missing-run-as-nonroot` | medium | No `runAsNonRoot: true` |
+| `k8s-missing-resource-limits` | medium | Containers without CPU and memory limits |
+| `k8s-unpinned-image` | medium | Images without a tag, or `:latest`, and no digest |
+| `k8s-ingress-no-tls` | medium | An `Ingress` without a `tls` section |
+| `k8s-missing-networkpolicy` | low | Workloads with no `NetworkPolicy` in the scanned set |
+| `k8s-exposed-service` | low | `LoadBalancer` or `NodePort` services |
+
+A `NetworkPolicy` anywhere in the scanned set satisfies the missing-policy check, so scan all your manifests together to avoid false positives for workloads covered by a policy defined in another file.
+
+## Example output
+
+```console
+$ capyshield k8s scan examples/k8s/
+  high k8s-host-network all.yaml:8 Deployment/web shares the host hostNetwork namespace
+  critical k8s-privileged all.yaml:13 Deployment/web container `app` runs privileged
+  medium k8s-missing-run-as-nonroot all.yaml:10 Deployment/web container `app` does not set runAsNonRoot
+  medium k8s-missing-resource-limits all.yaml:10 Deployment/web container `app` is missing resource limits (cpu, memory)
+  medium k8s-unpinned-image all.yaml:11 Deployment/web container `app` uses unpinned image `nginx`
+  high k8s-host-port all.yaml:16 Deployment/web container `app` publishes a hostPort
+  high k8s-overly-permissive-rbac all.yaml:25 ClusterRole/wide grants overly broad permissions (verbs/resources: *)
+  critical k8s-secret-value all.yaml:28 Secret/creds holds a credential-looking value (not shown)
+  low k8s-exposed-service service.yaml:6 Service/web-exposed of type NodePort exposes the workload externally
+capyshield: 9 finding(s): 2 critical, 3 high, 3 medium, 1 low
+capyshield: FAIL 5 kubernetes finding(s) at or above high
+exit code: 8
+```
+
+Each finding also carries a remediation hint, trimmed here.
+
+**Try it:** the fixtures are in [`examples/k8s/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/k8s) on GitHub.
+
+## Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `[PATH]` | `.` | File or directory of manifests |
+| `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
+| `--fail-on <SEVERITY>` | `high` | Exit `8` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |

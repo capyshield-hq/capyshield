@@ -1,0 +1,948 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "capyshield/examples/"
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "agent/.mcp.json"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "MCP server `evil` command/args contain a credential-looking value (not shown)"
+          },
+          "ruleId": "mcp-secret-in-config"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/Dockerfile"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "generic_api_key detected (value redacted, sha256:3c55a9dc4896)"
+          },
+          "ruleId": "secret-in-dockerfile"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/docker-compose.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "service `app` runs privileged"
+          },
+          "ruleId": "privileged-container"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Deployment/web container `app` runs privileged"
+          },
+          "ruleId": "k8s-privileged"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 28
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Secret/creds holds a credential-looking value (not shown)"
+          },
+          "ruleId": "k8s-secret-value"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/.env"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "postgres_uri detected (value redacted, sha256:baba5f5be35f)"
+          },
+          "ruleId": "postgres_uri"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "secrets/scan-files/app.env"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "private_key detected (value redacted, sha256:8bcac7908eb9)"
+          },
+          "ruleId": "private_key"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "agent/.mcp.json"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "MCP server `evil` is launched through a shell (`sh`)"
+          },
+          "ruleId": "mcp-shell-command"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "agent/.mcp.json"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)"
+          },
+          "ruleId": "mcp-remote-server"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/Dockerfile"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "stage 1 sets no USER and runs as root by default"
+          },
+          "ruleId": "runs-as-root"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/Dockerfile"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "RUN pipes a remote download straight into a shell"
+          },
+          "ruleId": "curl-pipe-shell"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/Dockerfile"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "`.env` is copied into the image; anything in a layer is recoverable from the published image"
+          },
+          "ruleId": "copy-secret-file"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/docker-compose.yml"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "service `app` uses the host network namespace"
+          },
+          "ruleId": "host-network"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/docker-compose.yml"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "service `app` adds capability `SYS_ADMIN`"
+          },
+          "ruleId": "risky-capability"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/docker-compose.yml"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`)"
+          },
+          "ruleId": "host-path-volume"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docker-compose/Dockerfile"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "stage 1 sets no USER and runs as root by default"
+          },
+          "ruleId": "runs-as-root"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docker-compose/Dockerfile"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "stage 2 sets no USER and runs as root by default"
+          },
+          "ruleId": "runs-as-root"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Deployment/web shares the host hostNetwork namespace"
+          },
+          "ruleId": "k8s-host-network"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Deployment/web container `app` publishes a hostPort"
+          },
+          "ruleId": "k8s-host-port"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "ClusterRole/wide grants overly broad permissions (verbs/resources: *)"
+          },
+          "ruleId": "k8s-overly-permissive-rbac"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "agent/.mcp.json"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "github_pat detected (value redacted, sha256:f23831a9dae8)"
+          },
+          "ruleId": "github_pat"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 32
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "github_pat detected (value redacted, sha256:f23831a9dae8)"
+          },
+          "ruleId": "github_pat"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "secrets/scan-files/app.env"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "stripe_secret_key detected (value redacted, sha256:78a08441f431)"
+          },
+          "ruleId": "stripe_secret_key"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "secrets/scan-files/app.env"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "github_pat detected (value redacted, sha256:f23831a9dae8)"
+          },
+          "ruleId": "github_pat"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "container/Dockerfile"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base"
+          },
+          "ruleId": "base-image-latest"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Deployment/web container `app` is missing resource limits (cpu, memory)"
+          },
+          "ruleId": "k8s-missing-resource-limits"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Deployment/web container `app` does not set runAsNonRoot"
+          },
+          "ruleId": "k8s-missing-run-as-nonroot"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/all.yaml"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Deployment/web container `app` uses unpinned image `nginx`"
+          },
+          "ruleId": "k8s-unpinned-image"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "k8s/service.yaml"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Service/web-exposed of type NodePort exposes the workload externally"
+          },
+          "ruleId": "k8s-exposed-service"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/capyshield-hq/capyshield",
+          "name": "capyshield",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Pin the base image by digest, e.g. `FROM nginx@sha256:<digest>`."
+              },
+              "help": {
+                "text": "Pin the base image by digest, e.g. `FROM nginx@sha256:<digest>`."
+              },
+              "id": "base-image-latest",
+              "shortDescription": {
+                "text": "base-image-latest"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers."
+              },
+              "help": {
+                "text": "Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers."
+              },
+              "id": "copy-secret-file",
+              "shortDescription": {
+                "text": "copy-secret-file"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages."
+              },
+              "help": {
+                "text": "Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages."
+              },
+              "id": "curl-pipe-shell",
+              "shortDescription": {
+                "text": "curl-pipe-shell"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "help": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "id": "github_pat",
+              "shortDescription": {
+                "text": "github_pat"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Use an isolated bridge/overlay network and publish only the needed ports."
+              },
+              "help": {
+                "text": "Use an isolated bridge/overlay network and publish only the needed ports."
+              },
+              "id": "host-network",
+              "shortDescription": {
+                "text": "host-network"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Do not mount docker.sock or host device/proc paths into containers."
+              },
+              "help": {
+                "text": "Do not mount docker.sock or host device/proc paths into containers."
+              },
+              "id": "host-path-volume",
+              "shortDescription": {
+                "text": "host-path-volume"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "Confirm external exposure is intended; prefer ClusterIP + Ingress with TLS otherwise."
+              },
+              "help": {
+                "text": "Confirm external exposure is intended; prefer ClusterIP + Ingress with TLS otherwise."
+              },
+              "id": "k8s-exposed-service",
+              "shortDescription": {
+                "text": "k8s-exposed-service"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace."
+              },
+              "help": {
+                "text": "Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace."
+              },
+              "id": "k8s-host-network",
+              "shortDescription": {
+                "text": "k8s-host-network"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Publish via a Service instead of hostPort."
+              },
+              "help": {
+                "text": "Publish via a Service instead of hostPort."
+              },
+              "id": "k8s-host-port",
+              "shortDescription": {
+                "text": "k8s-host-port"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node."
+              },
+              "help": {
+                "text": "Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node."
+              },
+              "id": "k8s-missing-resource-limits",
+              "shortDescription": {
+                "text": "k8s-missing-resource-limits"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Set `runAsNonRoot: true` (pod or container) so the image cannot silently run as root."
+              },
+              "help": {
+                "text": "Set `runAsNonRoot: true` (pod or container) so the image cannot silently run as root."
+              },
+              "id": "k8s-missing-run-as-nonroot",
+              "shortDescription": {
+                "text": "k8s-missing-run-as-nonroot"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Scope RBAC rules to the specific verbs and resources the controller needs."
+              },
+              "help": {
+                "text": "Scope RBAC rules to the specific verbs and resources the controller needs."
+              },
+              "id": "k8s-overly-permissive-rbac",
+              "shortDescription": {
+                "text": "k8s-overly-permissive-rbac"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Never run privileged; drop ALL capabilities and add back only what is needed."
+              },
+              "help": {
+                "text": "Never run privileged; drop ALL capabilities and add back only what is needed."
+              },
+              "id": "k8s-privileged",
+              "shortDescription": {
+                "text": "k8s-privileged"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised."
+              },
+              "help": {
+                "text": "Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised."
+              },
+              "id": "k8s-secret-value",
+              "shortDescription": {
+                "text": "k8s-secret-value"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Pin images by digest (`@sha256:...`) for reproducible deploys."
+              },
+              "help": {
+                "text": "Pin images by digest (`@sha256:...`) for reproducible deploys."
+              },
+              "id": "k8s-unpinned-image",
+              "shortDescription": {
+                "text": "k8s-unpinned-image"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP."
+              },
+              "help": {
+                "text": "Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP."
+              },
+              "id": "mcp-remote-server",
+              "shortDescription": {
+                "text": "mcp-remote-server"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it."
+              },
+              "help": {
+                "text": "Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it."
+              },
+              "id": "mcp-secret-in-config",
+              "shortDescription": {
+                "text": "mcp-secret-in-config"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution."
+              },
+              "help": {
+                "text": "Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution."
+              },
+              "id": "mcp-shell-command",
+              "shortDescription": {
+                "text": "mcp-shell-command"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "help": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "id": "postgres_uri",
+              "shortDescription": {
+                "text": "postgres_uri"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "help": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "id": "private_key",
+              "shortDescription": {
+                "text": "private_key"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove `privileged: true`; grant only the specific capabilities the workload needs."
+              },
+              "help": {
+                "text": "Remove `privileged: true`; grant only the specific capabilities the workload needs."
+              },
+              "id": "privileged-container",
+              "shortDescription": {
+                "text": "privileged-container"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Drop the capability; add back only what the workload provably needs."
+              },
+              "help": {
+                "text": "Drop the capability; add back only what the workload provably needs."
+              },
+              "id": "risky-capability",
+              "shortDescription": {
+                "text": "risky-capability"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root."
+              },
+              "help": {
+                "text": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root."
+              },
+              "id": "runs-as-root",
+              "shortDescription": {
+                "text": "runs-as-root"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "help": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "id": "secret-in-dockerfile",
+              "shortDescription": {
+                "text": "secret-in-dockerfile"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "help": {
+                "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
+              },
+              "id": "stripe_secret_key",
+              "shortDescription": {
+                "text": "stripe_secret_key"
+              }
+            }
+          ],
+          "version": "0.4.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

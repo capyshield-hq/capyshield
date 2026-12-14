@@ -1,0 +1,15 @@
+flowchart TD
+    req["HTTP request"] --> hostcheck["Host policy:<br/>target host + Host header"]
+    hostcheck -->|violation, enforce| block(["403 · event blocked"])
+    hostcheck --> body["Buffer request body"]
+    body --> payload["Scan URL + non-auth headers + body"]
+    payload -->|secret or PII,<br/>not in secret_allow| verdict
+    payload --> known{"host explicitly<br/>allow-listed?"}
+    known -->|yes| verdict
+    known -->|no| auth["Scan auth headers<br/>Authorization, X-Api-Key, Cookie, …"]
+    auth --> limit["Body > max_outbound_bytes?"]
+    limit --> entropy["High-entropy query values<br/>and custom headers"]
+    entropy --> verdict{"violation?"}
+    verdict -->|none| fwd(["forward upstream · allowed"])
+    verdict -->|audit mode| fwdaudit(["forward upstream · audited"])
+    verdict -->|enforce mode| block

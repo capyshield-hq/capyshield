@@ -44,14 +44,21 @@ const UNTRUSTED: &[&str] = &[
 pub fn audit_repo(repo: &Path) -> Result<(usize, Vec<Finding>), String> {
     let dir = repo.join(".github/workflows");
     let mut files: Vec<_> = match std::fs::read_dir(&dir) {
-        Ok(rd) => rd.filter_map(Result::ok).map(|e| e.path()).collect(),
+        // Regular files only: a committed symlink (to /dev/zero, a FIFO, or a file outside the repo) is
+        // skipped rather than read, as everywhere else that walks untrusted checkouts.
+        Ok(rd) => rd
+            .filter_map(Result::ok)
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+            .map(|e| e.path())
+            .collect(),
         Err(_) => return Ok((0, vec![])),
     };
     files.retain(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("yml" | "yaml")));
     files.sort();
     let mut out = vec![];
     for p in &files {
-        let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        // Capped read (and binary files skipped); oversized workflows are not audited.
+        let Some(text) = crate::scan::read_text(p) else { continue };
         let name = p.strip_prefix(repo).unwrap_or(p).display().to_string();
         out.extend(audit(&name, &text)?);
     }

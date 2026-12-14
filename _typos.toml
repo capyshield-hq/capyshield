@@ -1,3 +1,7 @@
 [default.extend-words]
 # Fly.io token prefix (`fo1_`) in crates/capyshield-scanner/src/patterns.rs
 fo = "fo"
+
+[files]
+# Generated assets: typos "fixes" base64/font data inside them.
+extend-exclude = ["*.svg", "docs/pnpm-lock.yaml"]

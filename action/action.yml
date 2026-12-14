@@ -1,6 +1,6 @@
 name: CapyShield
 author: CapyShield HQ
-description: Install capyshield, the deterministic egress guard and OpenVEX reachability engine
+description: Install capyshield, one security layer for your code, dependencies, infrastructure and AI agents
 branding:
   icon: shield
   color: green

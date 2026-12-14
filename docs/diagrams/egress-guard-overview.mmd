@@ -1,0 +1,8 @@
+flowchart LR
+    cmd["Wrapped command<br/>npm · pip · agent · MCP server"] -->|HTTP_PROXY / HTTPS_PROXY| proxy
+    subgraph proxy["capyshield proxy (127.0.0.1)"]
+        direction TB
+        hosts["Host policy<br/>allow · deny · presets · per-agent"] --> scan["Scanners<br/>210+ secret patterns · ENV fingerprints<br/>entropy · PII · payload limits"]
+    end
+    proxy -->|allowed| net(("Internet"))
+    proxy -.->|blocked → exit 2| cmd

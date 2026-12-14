@@ -1,0 +1,70 @@
+---
+title: 'Container audit'
+description: 'capyshield container scan audits Dockerfiles, docker-compose files and local images offline for misconfigurations such as root users, latest tags and secrets.'
+---
+
+<Callout type="info" title="In plain terms">
+Containers package your app with everything it needs to run, and a few common shortcuts in their setup files make them easier to attack. This command reads those files and flags the risky ones, without downloading or running anything.
+</Callout>
+
+`capyshield container scan` audits the <Term id="dockerfile">Dockerfiles</Term> and docker-compose files in a folder for misconfigurations. It's offline: no image is pulled and no registry is contacted.
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/container.gif`} alt="capyshield container scan auditing the example Dockerfile and docker-compose file, then exiting with code 7" width="860" />
+
+```bash
+capyshield container scan my-app/
+capyshield container scan --fail-on critical     # current folder (the default PATH)
+capyshield container scan my-app/ --format sarif > container.sarif
+
+# Inspect an image you've already pulled or built, instead of files
+capyshield container scan --image myimage:tag
+```
+
+| Rule | Severity | What it catches |
+|---|---|---|
+| `secret-in-dockerfile` · `secret-in-compose` | critical | A credential pattern in the file (value not shown) |
+| `privileged-container` | critical | Compose `privileged: true` |
+| `runs-as-root` | high | No `USER` directive, or `USER root` |
+| `image-runs-as-root` | high | `--image`: the image's default user is root |
+| `curl-pipe-shell` | high | `curl … \| sh`, `wget … -O- \| bash` |
+| `copy-secret-file` | high | `COPY` or `ADD` of `.env*`, SSH keys, `.npmrc`, `.pypirc`, `credentials` or `service-account.json` |
+| `copy-context-without-dockerignore` | medium | `COPY`/`ADD` of the whole <Term id="build-context">build context</Term> (`.`) with no `.dockerignore` (or `<Dockerfile>.dockerignore`) next to the Dockerfile, so `.env`, `.git` and local files land in the image |
+| `secret-in-env` | high | `ENV` or `ARG` assigning a literal value to a secret-looking name |
+| `host-network` | high | Compose `network_mode: host` |
+| `risky-capability` | high | Compose `cap_add` with `SYS_ADMIN`, `NET_ADMIN`, `SYS_PTRACE`, `DAC_OVERRIDE` or `ALL` |
+| `host-path-volume` | high | Compose volumes mounting `docker.sock`, `/proc` or `/dev` |
+| `base-image-latest` | medium | `FROM` with no tag or `:latest` |
+| `add-remote-url` | medium | `ADD https://…` without checksum verification |
+| `base-image-unpinned` | low | `FROM` with a tag but no `@sha256:` digest |
+
+## Example output
+
+```console
+$ capyshield container scan examples/container/
+  medium base-image-latest Dockerfile:2 base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base
+  high curl-pipe-shell Dockerfile:3 RUN pipes a remote download straight into a shell
+  high copy-secret-file Dockerfile:4 `.env` is copied into the image; anything in a layer is recoverable from the published image
+  high secret-in-env Dockerfile:5 `API_KEY` is assigned a literal value in the image configuration (value not shown)
+  high runs-as-root Dockerfile:2 stage 1 sets no USER and runs as root by default
+  critical secret-in-dockerfile Dockerfile:5 generic_api_key detected (value redacted, sha256:3c55a9dc4896)
+  critical privileged-container docker-compose.yml:3 service `app` runs privileged
+  high host-network docker-compose.yml:4 service `app` uses the host network namespace
+  high risky-capability docker-compose.yml:5 service `app` adds capability `SYS_ADMIN`
+  high host-path-volume docker-compose.yml:6 service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`)
+capyshield: 10 finding(s): 2 critical, 7 high, 1 medium, 0 low
+capyshield: FAIL 9 container finding(s) at or above high
+exit code: 7
+```
+
+Each finding also carries a remediation hint, trimmed here.
+
+**Try it:** the fixtures are in [`examples/container/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/container) on GitHub.
+
+## Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `[PATH]` | `.` | Directory to scan |
+| `--image <IMAGE>` | | Inspect a local Docker image instead of scanning files |
+| `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
+| `--fail-on <SEVERITY>` | `high` | Exit `7` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |
