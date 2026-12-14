@@ -1,10 +1,31 @@
 import { defineDocs } from "fumadocs-mdx/macro";
 import { loader } from "fumadocs-core/source";
+import { rehypeCodeDefaultOptions } from "fumadocs-core/mdx-plugins";
+import { applyMdxPreset } from "fumadocs-mdx/config";
+
+type ShikiTransformer = NonNullable<typeof rehypeCodeDefaultOptions.transformers>[number];
+
+const languageAttr: ShikiTransformer = {
+  name: "language-class",
+  pre(node) {
+    // A class, not a data- attribute: Fumadocs' CodeBlock drops unknown props but moves the <pre>'s
+    // classes onto its <figure>, which is what the CSS labels.
+    this.addClassToHast(node, `lang-${this.options.lang}`);
+  },
+};
 import { VERSION_SOURCES } from "./version-sources";
 
 const docs = defineDocs({
   dir: "content/docs",
   docs: {
+    // Tag each code block with its language (`lang-<name>` class) so CSS can label it (">_ terminal" for shell, else the
+    // language name); everything else stays Fumadocs' default highlighting.
+    mdxOptions: applyMdxPreset({
+      rehypeCodeOptions: {
+        ...rehypeCodeDefaultOptions,
+        transformers: [...(rehypeCodeDefaultOptions.transformers ?? []), languageAttr],
+      },
+    }),
     // Git commit time per page: TechArticle dateModified + sitemap lastmod.
     lastModified: true,
     postprocess: {
