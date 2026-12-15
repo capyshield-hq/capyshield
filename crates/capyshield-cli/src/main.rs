@@ -40,7 +40,7 @@ struct Cli {
     cmd: Cmd,
 }
 
-/// `--sync` options shared by every offline scanner (CLI 0.5+).
+/// `--sync` options shared by every offline scanner (CLI 0.4.1+).
 #[derive(clap::Args, Clone)]
 struct SyncOpts {
     /// Send the findings you see (counts, rules, hashed file names) to CapyShield Cloud (needs CAPYSHIELD_TOKEN)

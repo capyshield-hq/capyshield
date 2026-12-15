@@ -69,7 +69,7 @@ Results appear on your project page within seconds.
 ```
 
 - `project` — the display name: the scanned folder's name as a URL-safe slug (hashed when path redaction is on), or `--project`.
-- `repo_id` — optional, 64 hex characters: the hash of your git remote (CLI 0.5+). Omitted without a remote or with `--project`.
+- `repo_id` — optional, 64 hex characters: the hash of your git remote (CLI 0.4.1+). Omitted without a remote or with `--project`.
 - `findings[]` — one per vulnerability and package, with `reachability.matched_files`.
 - Paths are real relative paths unless `--redact-paths` or `vex.redact_paths: true` is set; then they are `sha256:<hex>`.
 
@@ -104,7 +104,7 @@ See [Post-quantum readiness](/commands/post-quantum/) for the command itself.
 
 ## How a project is identified
 
-From CLI 0.5, every `--sync` (`vex`, `guard`, `pq` and the offline scanners) sends a `repo_id` next to the `project` name, so a laptop clone and a CI checkout with different folder names land on the same project, with no configuration.
+From CLI 0.4.1, every `--sync` (`vex`, `guard`, `pq` and the offline scanners) sends a `repo_id` next to the `project` name, so a laptop clone and a CI checkout with different folder names land on the same project, with no configuration.
 
 `repo_id` is the SHA-256 of your `origin` remote, normalised: scheme, credentials, port and a trailing `.git` or `/` are dropped and the rest is lowercased. `git@github.com:Org/Repo.git` and `https://github.com/org/repo` both become `github.com/org/repo`. The CLI reads it with `git remote get-url origin` in the scanned folder.
 
@@ -114,7 +114,7 @@ From CLI 0.5, every `--sync` (`vex`, `guard`, `pq` and the offline scanners) sen
 - **Only the hash is sent.** Never the remote URL, credentials or the subfolder path. Two URLs that differ only in credentials give the same hash. The hash is a pseudonym, not anonymous: anyone who can guess your remote URL (a public repository) can compute it and compare. And the remote is read from `.git/config` of the folder you scan, so a hostile repository can claim another project's remote: only sync repositories you trust, or pass `--project`.
 - The GET calls that carry the project (team VEX rules, team egress policy) also send `repo_id` as a query parameter.
 
-## Security reports: `scan`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report` (CLI 0.5+)
+## Security reports: `scan`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report` (CLI 0.4.1+)
 
 The offline scanners can sync the findings they print, so the dashboard shows one *Security report* per project: a summary by severity and module, the findings table, an SBOM card and the history of runs. Add `--sync` to any of `scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `sbom generate` and `report generate`:
 
@@ -132,7 +132,7 @@ The scan prints and sets its exit code first. A failed sync only prints a warnin
 {
   "project": "my-repo",
   "generated_at": "2026-12-15T10:00:00Z",
-  "cli_version": "0.5.0",
+  "cli_version": "0.4.1",
   "command": "scan",
   "modules": ["secrets", "actions", "container", "k8s", "agent", "sbom"],
   "repo_id": "9f2c…64 hex characters…",

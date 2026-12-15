@@ -68,7 +68,7 @@ Each finding also carries a remediation hint, trimmed here.
 | `--image <IMAGE>` | | Inspect a local Docker image instead of scanning files |
 | `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
 | `--fail-on <SEVERITY>` | `high` | Exit `7` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |
-| `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (CLI 0.5+; needs `CAPYSHIELD_TOKEN`) |
+| `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (CLI 0.4.1+; needs `CAPYSHIELD_TOKEN`) |
 | `--dry-run` | off | Print the exact payload on stderr instead of sending it (needs no token) |
 | `--send-paths` | off | Send real relative file paths instead of `file-<hash>` names |
 | `--project <NAME>` | git remote | Cloud project name. Overrides the automatic identity from your `origin` remote (see [Sync](/cloud/sync/#how-a-project-is-identified)) |
@@ -77,7 +77,7 @@ Each finding also carries a remediation hint, trimmed here.
 
 ## Sync to CapyShield Cloud
 
-Add `--sync` (CLI 0.5+) to keep this result in your dashboard's *Security report* section, after the command has printed its findings and set its exit code:
+Add `--sync` (CLI 0.4.1+) to keep this result in your dashboard's *Security report* section, after the command has printed its findings and set its exit code:
 
 ```bash
 capyshield container scan . --sync --dry-run   # preview the payload, nothing is sent

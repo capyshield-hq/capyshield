@@ -87,8 +87,8 @@ None are required. CapyShield runs fully offline by default.
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `CAPYSHIELD_TOKEN` (or `CAPYSHIELD_API_KEY`) | `vex --sync`, `guard --sync`, `pq --sync` | Authenticates to CapyShield Cloud. Sync is never attempted without `--sync`. `watch` and `guard` always remove both from the wrapped command's environment, so install scripts and agents never see the token. |
-| `CAPYSHIELD_API_URL` | `vex --sync`, `guard --sync`, `pq --sync` | Overrides the API endpoint (default `https://api.capyshield.com`). Must be `https://`; plain `http://` is accepted only for `localhost`, so the token is never sent unencrypted. |
+| `CAPYSHIELD_TOKEN` (or `CAPYSHIELD_API_KEY`) | any `--sync` (`vex`, `guard`, `pq`, `scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `sbom generate`, `report generate`) | Authenticates to CapyShield Cloud. Sync is never attempted without `--sync`. `watch` and `guard` always remove both from the wrapped command's environment, so install scripts and agents never see the token. |
+| `CAPYSHIELD_API_URL` | any `--sync` | Overrides the API endpoint (default `https://api.capyshield.com`). Must be `https://`; plain `http://` is accepted only for `localhost`, so the token is never sent unencrypted. |
 | `CAPYSHIELD_LOG` | all commands | Log filter for diagnostics on stderr, e.g. `debug` or `capyshield_proxy=debug` (default `warn`). |
 | `SOURCE_DATE_EPOCH` | `vex`, `pq --cbom` | Fixes the OpenVEX and CBOM timestamps for byte-for-byte reproducible output. |
 | `SSL_CERT_FILE` | `guard`/`watch` with `mitm` | If set, used as the base trust bundle that the local CA is appended to for the wrapped process. |

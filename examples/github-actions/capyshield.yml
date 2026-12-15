@@ -28,7 +28,7 @@ jobs:
           # CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
 
       # Offline audit of the whole repo (secrets, workflows, containers, Kubernetes, MCP, SBOM), shown in
-      # your CapyShield Cloud dashboard (CLI 0.5+). Create a token at https://app.capyshield.com/tokens,
+      # your CapyShield Cloud dashboard (CLI 0.4.1+). Create a token at https://app.capyshield.com/tokens,
       # add it as a repository secret named CAPYSHIELD_TOKEN (Settings > Secrets and variables > Actions),
       # then uncomment. The project is identified by your git remote, so CI and laptop runs share it
       # (add --project <name> only for unusual setups); the run is labelled with the branch and commit. A failed sync only warns; it never fails the build.

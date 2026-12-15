@@ -22,7 +22,7 @@ With a CapyShield Cloud Team plan, add `--sync` to use the team <Term id="egress
     CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
 ```
 
-To keep the offline audit (secrets, workflows, containers, Kubernetes, MCP configs, SBOM) in your dashboard's *Security report*, add a `scan` step with `--sync` (CLI 0.5+). Create the token under [API tokens](https://app.capyshield.com/tokens) and store it as a secret named `CAPYSHIELD_TOKEN`. CI and laptop runs land on the same project through your git remote (pass `--project` only for unusual setups), and the run is labelled with the CI system, branch and commit automatically:
+To keep the offline audit (secrets, workflows, containers, Kubernetes, MCP configs, SBOM) in your dashboard's *Security report*, add a `scan` step with `--sync` (CLI 0.4.1+). Create the token under [API tokens](https://app.capyshield.com/tokens) and store it as a secret named `CAPYSHIELD_TOKEN`. CI and laptop runs land on the same project through your git remote (pass `--project` only for unusual setups), and the run is labelled with the CI system, branch and commit automatically:
 
 ```yaml
 - run: capyshield scan . --sync
