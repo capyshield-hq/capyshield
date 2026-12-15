@@ -7,3 +7,10 @@ useDefault = true
 [[allowlists]]
 description = "Fake credentials in example fixtures"
 paths = ['''^examples/(agent/\.mcp\.json|secrets/scan-files/|container/\.env)''']
+
+[[allowlists]]
+description = "Fake secrets planted in the sync masking tests (cloud.rs, report_sync.rs) to prove they never reach a payload"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^crates/capyshield-cli/(src/cloud\.rs|tests/report_sync\.rs)$''']
+regexes = ['''(BEARERTOK99|S3CRETPASS|TOKARG77|QUERYTOK8|PATHSECRET55)''']
