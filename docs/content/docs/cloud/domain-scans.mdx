@@ -9,6 +9,21 @@ A domain scan checks the outside of a domain you own, without attacking it, and 
 It looks at your domain the way anyone on the internet can (DNS records, certificates, web pages, open ports) and tells you what an attacker could notice, with no attack traffic.
 </Callout>
 
+## Add the DNS record
+
+When you add a domain, the dialog shows a TXT record with a type, a name and a value. Add it where your DNS is managed. Under the record, "How do I add this record?" opens on the provider your domain's name servers point to (Cloudflare when we can't tell) and lists the steps for it, with a link to that provider's dashboard.
+
+| Provider | Where |
+|---|---|
+| Cloudflare | Pick the domain, then `DNS → Records → Add record` |
+| GoDaddy | `Your domain → DNS → Add New Record` |
+| Namecheap | `Manage → Advanced DNS → Add New Record` |
+| Hetzner | Open the project, then `Networking → DNS → DNS Zones`, then the zone |
+| Amazon Route 53 | `Hosted zone → Create record` (put the value in double quotes) |
+| Anything else | Add a record of type `TXT` with your provider's name and value fields |
+
+The name is `_capyshield` plus your domain. Most providers add the domain for you, so type only `_capyshield` (or `_capyshield.shop` for `shop.example.com`); some want the full name. Copy the value exactly. DNS changes can take up to an hour, and you can close the dialog and come back: it resumes at this step. Keep the record in place afterwards, because we check it every day.
+
 ## Run a scan
 
 1. **Verify the domain.** In `Domains → Add a domain`, enter it and publish the TXT record it shows. The same verified domains serve your [trust portal](/cloud/trust-portal/). We never scan a domain that isn't verified.

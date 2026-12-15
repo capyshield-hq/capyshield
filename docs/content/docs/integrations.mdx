@@ -6,7 +6,7 @@ description: 'Use CapyShield in GitHub Actions, in Docker images, and around AI 
 ## GitHub Actions
 
 ```yaml
-- uses: capyshield-hq/capyshield/action@6605048daa09e1f17694afe05510d9ab26e6e9c1 # v0.4.0
+- uses: capyshield-hq/capyshield/action@ef9a07fba5bbb936e4d5f2284510c11ace84bd3c # v0.4.1
 - run: capyshield guard --config capyshield.yaml --report egress.json -- npm ci
 - run: |
     trivy fs --format json -o trivy.json .
