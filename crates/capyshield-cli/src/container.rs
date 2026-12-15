@@ -331,6 +331,11 @@ pub fn audit_compose(file: &str, text: &str, scanner: &Scanner) -> Result<Vec<Fi
 
 /// Audit `docker image inspect` JSON for an already-local image (no registry contact).
 pub fn audit_image_inspect(image: &str, json_text: &str) -> Result<Vec<Finding>, String> {
+    // `user:pass@registry/app` carries registry credentials; a digest (`app@sha256:..`) has no `/` after the `@`
+    let image = match image.split_once('@') {
+        Some((cred, rest)) if !cred.contains('/') && rest.contains('/') => rest,
+        _ => image,
+    };
     let doc: Json = serde_json::from_str(json_text).map_err(|e| format!("docker image inspect {image}: {e}"))?;
     let arr = doc
         .as_array()

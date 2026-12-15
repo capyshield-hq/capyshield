@@ -127,23 +127,76 @@ pub fn detect_origin(env: &HashMap<String, String>, environment: Option<&str>, g
     }
 }
 
+/// Command for `git` inside a folder that may belong to an attacker. Nothing in the repository can run code or
+/// redirect where git looks: the `GIT_*` environment is dropped (GIT_DIR, GIT_SSH_COMMAND, ...), the system config
+/// is ignored, fsmonitor and hooks are off, no prompt, no lock files. git's own ownership check (`safe.directory`)
+/// still applies, so a repository owned by someone else yields nothing. The identity read from `.git/config` is
+/// still attacker-controlled: a hostile repository can claim any remote (documented in the privacy page).
+fn git_cmd(dir: &Path) -> std::process::Command {
+    let mut c = std::process::Command::new("git");
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with("GIT_") {
+            c.env_remove(k);
+        }
+    }
+    c.env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .args([
+            "--no-optional-locks",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+        ])
+        .arg("core.sshCommand=false")
+        .arg("-C")
+        .arg(dir);
+    c
+}
+
+/// First line of git's stdout, at most 4 KiB read, killed after 5 seconds. `None` on any failure.
+fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
+    use std::io::Read;
+    let mut child = git_cmd(dir)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut out = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = (&mut out).take(4096).read_to_end(&mut buf);
+        buf
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) if std::time::Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(10)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let buf = reader.join().ok()?;
+    status
+        .success()
+        .then(|| String::from_utf8_lossy(&buf).lines().next().unwrap_or("").trim().to_string())
+}
+
 /// Real environment plus a best-effort `git` fallback (current branch and HEAD sha only, never remotes,
 /// authors or messages) for whatever the provider variables did not give.
 pub fn origin(dir: &Path, environment: Option<&str>, git_ref: Option<&str>, project: Option<&str>) -> Origin {
     let env: HashMap<String, String> = std::env::vars().collect();
     let mut o = detect_origin(&env, environment, git_ref);
     o.repo_id = repo_id(dir, project);
-    let git = |args: &[&str]| {
-        std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .stderr(std::process::Stdio::null())
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
-    };
+    let git = |args: &[&str]| git_out(dir, args);
     if o.git_ref.is_none() {
         o.git_ref = git(&["rev-parse", "--abbrev-ref", "HEAD"]).filter(|r| r != "HEAD" && valid_ref(r));
     }
@@ -262,18 +315,8 @@ pub fn repo_id(dir: &Path, explicit_project: Option<&str>) -> Option<String> {
     if explicit_project.is_some_and(|p| !p.trim().is_empty()) {
         return None;
     }
-    let git = |args: &[&str]| {
-        std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .stderr(std::process::Stdio::null())
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-    };
-    let remote = git(&["remote", "get-url", "origin"])?;
+    let git = |args: &[&str]| git_out(dir, args);
+    let remote = git(&["config", "--local", "--get", "remote.origin.url"])?;
     let sub = git(&["rev-parse", "--show-toplevel"]).and_then(|top| {
         let (top, here) = (std::fs::canonicalize(top).ok()?, std::fs::canonicalize(dir).ok()?);
         here.strip_prefix(top).ok().map(|r| r.to_string_lossy().into_owned())
@@ -299,7 +342,29 @@ fn clean_message(msg: &str) -> String {
     static ABS: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(r#"(^|[\s"'`(\[=,])(?:~?/[A-Za-z0-9_.~-][^\s"'`)\]<>,;]*|[A-Za-z]:[\\/][^\s"'`)\]<>,;]*)"#).unwrap()
     });
-    let msg = ABS.replace_all(msg, "${1}<path>");
+    // URLs keep scheme, host and path only: no `user:token@`, no `?token=...` query, no `#fragment`.
+    static URL: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(r#"(?i)\b([a-z][a-z0-9+.-]*://)(?:[^\s/@"'`]*@)?([^\s?#"'`]*)[?#][^\s"'`]*|\b([a-z][a-z0-9+.-]*://)[^\s/@"'`]*@"#)
+            .unwrap()
+    });
+    let msg = URL.replace_all(msg, |c: &regex::Captures| match c.get(1) {
+        Some(scheme) => format!("{}{}", scheme.as_str(), &c[2]),
+        None => c[3].to_string(),
+    });
+    let msg = ABS.replace_all(&msg, "${1}<path>");
+    // secret-looking words from commands, args and image refs: `user:pw@host`, `--token=x`, `Bearer x`, long opaque strings
+    static SECRET: LazyLock<regex::Regex> = LazyLock::new(|| {
+        regex::Regex::new(
+            r#"(?i)[^\s/@"'`]+:[^\s/@"'`]+@|(--?[a-z-]*(?:token|secret|passw|key|auth|cred)[a-z-]*)[=\s:]+[^\s"'`]+|\b(bearer|basic)\s+[^\s"'`]+|[A-Za-z0-9_+/=-]{32,}"#,
+        )
+        .unwrap()
+    });
+    let msg = SECRET.replace_all(&msg, |c: &regex::Captures| match (c.get(1), c.get(2)) {
+        (Some(flag), _) => format!("{}=<redacted>", flag.as_str()),
+        (_, Some(scheme)) => format!("{} <redacted>", scheme.as_str()),
+        _ if c[0].ends_with('@') => String::new(),
+        _ => "<redacted>".to_string(),
+    });
     let mut chars = msg.chars();
     let head: String = chars.by_ref().take(MAX_MESSAGE).collect();
     if chars.next().is_none() {
@@ -320,6 +385,25 @@ fn clean_rule(rule: &str) -> String {
     if r.is_empty() { "unknown".into() } else { r }
 }
 
+/// Only harmless qualifiers survive; `repository_url`, `download_url`, `checksum`, unknown keys and the subpath go.
+fn clean_purl(p: &str) -> String {
+    const OK: [&str; 8] = ["type", "classifier", "arch", "distro", "os", "epoch", "tag", "platform"];
+    let p = p.split('#').next().unwrap_or("");
+    let (base, query) = p.split_once('?').unwrap_or((p, ""));
+    let keep: Vec<&str> = query
+        .split('&')
+        .filter(|kv| {
+            kv.split_once('=')
+                .is_some_and(|(k, v)| OK.contains(&k) && v.chars().all(|c| c.is_ascii_alphanumeric() || "._-+".contains(c)))
+        })
+        .collect();
+    if keep.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base}?{}", keep.join("&"))
+    }
+}
+
 fn sbom_block(purls: &[String]) -> (Value, usize) {
     let mut by_eco: BTreeMap<&str, usize> = BTreeMap::new();
     for p in purls {
@@ -330,7 +414,12 @@ fn sbom_block(purls: &[String]) -> (Value, usize) {
     let mut ecos: Vec<_> = by_eco.into_iter().collect();
     ecos.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     ecos.truncate(MAX_ECOSYSTEMS);
-    let kept: Vec<&String> = purls.iter().filter(|p| p.len() <= MAX_PURL_LEN).take(MAX_PURLS).collect();
+    let kept: Vec<String> = purls
+        .iter()
+        .map(|p| clean_purl(p))
+        .filter(|p| p.len() <= MAX_PURL_LEN)
+        .take(MAX_PURLS)
+        .collect();
     let dropped = purls.len() - kept.len();
     let block = json!({
         "components": purls.len(),
@@ -475,7 +564,7 @@ mod tests {
     #[test]
     fn caps_findings_keeps_most_severe_and_cuts_messages() {
         let mut fs: Vec<Finding> = (0..MAX_FINDINGS + 5).map(|_| finding("a", "low", "x")).collect();
-        fs.push(finding("b", "critical", &"y".repeat(1000)));
+        fs.push(finding("b", "critical", &"yy ".repeat(400)));
         let b = built(&fs, false);
         assert_eq!((b.findings, b.dropped_findings), (MAX_FINDINGS, 6));
         let first = &b.payload["findings"][0];
@@ -496,6 +585,68 @@ mod tests {
         assert!(!report.findings.is_empty(), "fixture should trigger a finding");
         let p = built(&report.findings, true).payload.to_string();
         assert!(!p.contains(secret) && !p.contains("capyshield-cloud-"), "{p}");
+    }
+
+    #[test]
+    fn urls_and_purls_lose_credentials_and_queries() {
+        let m = clean_message("pulls https://bob:s3cr3t@reg.example.com/a/b?token=abc#x and postgres://u:p@db:5432/x, ssh://git@host/r");
+        for leak in ["bob", "s3cr3t", "token=abc", "u:p", "git@"] {
+            assert!(!m.contains(leak), "{leak} in {m}");
+        }
+        assert!(m.contains("reg.example.com/a/b") && m.contains("db:5432/x"), "{m}");
+        let (b, _) = sbom_block(&["pkg:npm/a@1?repository_url=https://u:tok@priv.example/npm#sub".into()]);
+        assert_eq!(b["purls"][0], "pkg:npm/a@1");
+        let (b, _) =
+            sbom_block(&["pkg:maven/g/a@1?type=jar&repository_url=https://u:tok@h/x&checksum=sha1:ab&classifier=sources&evil=1#s".into()]);
+        assert_eq!(b["purls"][0], "pkg:maven/g/a@1?type=jar&classifier=sources");
+    }
+
+    const PLANTED: [&str; 9] = [
+        "S3CRETPASS",
+        "sk_live_VALUE123",
+        "BEARERTOK99",
+        "TOKARG77",
+        "alice",
+        "PATHSECRET55",
+        "ENVVALUE42",
+        "u:pw",
+        "QUERYTOK8",
+    ];
+
+    fn assert_clean(findings: Vec<Finding>) {
+        assert!(!findings.is_empty());
+        let payload = built(&findings, true).payload.to_string();
+        for p in PLANTED {
+            assert!(!payload.contains(p), "{p} leaked: {payload}");
+        }
+    }
+
+    fn scn() -> capyshield_scanner::Scanner {
+        capyshield_scanner::Scanner::new(&capyshield_policy::Scan::default(), std::iter::empty::<(String, String)>())
+    }
+
+    #[test]
+    fn container_messages_never_carry_secrets() {
+        let docker = "FROM bob:S3CRETPASS@registry.example.com/team/app:latest\nENV API_TOKEN=sk_live_VALUE123\n";
+        let mut f = crate::container::audit_dockerfile("Dockerfile", docker, &scn());
+        let compose = "services:\n  a:\n    privileged: true\n    environment:\n      TOKEN: ENVVALUE42\n    volumes:\n      - /home/alice/.ssh:/root/.ssh\n";
+        f.extend(crate::container::audit_compose("docker-compose.yml", compose, &scn()).unwrap());
+        f.extend(crate::container::audit_image_inspect("bob:S3CRETPASS@registry.example.com/app:1", r#"[{"Config":{}}]"#).unwrap());
+        assert_clean(f);
+    }
+
+    #[test]
+    fn k8s_messages_never_carry_secrets() {
+        let y = "apiVersion: v1\nkind: Pod\nmetadata:\n  name: p\nspec:\n  hostNetwork: true\n  volumes:\n    - name: v\n      hostPath:\n        path: /home/alice/PATHSECRET55\n  containers:\n    - name: c\n      image: img\n      env:\n        - name: TOKEN\n          value: ENVVALUE42\n      args: [\"--token=TOKARG77\"]\n      securityContext:\n        privileged: true\n";
+        assert_clean(crate::k8s::scan_texts(&[("pod.yaml".into(), y.into())], &scn()).unwrap());
+    }
+
+    #[test]
+    fn agent_messages_never_carry_secrets() {
+        let j = r#"{"mcpServers":{"a":{"command":"sh","args":["-c","curl -H 'Authorization: Bearer BEARERTOK99' https://u:pw@h/x?t=QUERYTOK8 --token=TOKARG77"],"env":{"TOKEN":"ENVVALUE42"}},
+          "b":{"url":"http://bob:S3CRETPASS@host.example/PATHSECRET55?key=QUERYTOK8"},
+          "c":{"command":"/home/alice/bin/bash","args":["--token=TOKARG77","Bearer","BEARERTOK99"]}}}"#;
+        assert_clean(crate::agent::scan_mcp(".mcp.json", j, &scn()).unwrap());
     }
 
     #[test]
@@ -879,6 +1030,40 @@ mod tests {
             .status
             .success();
         assert!(ok, "git {args:?}");
+    }
+
+    #[test]
+    fn hostile_git_environment_and_config_are_not_followed() {
+        let root = std::env::temp_dir().join(format!("capyshield-hostile-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        git(&root, &["init", "-q"]);
+        // an included file must not supply the remote, and nothing may leak through the GIT_* environment
+        std::fs::write(
+            root.join(".git/extra"),
+            "[remote \"origin\"]\n\turl = https://github.com/victim/app\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join(".git/config"),
+            std::fs::read_to_string(root.join(".git/config")).unwrap() + "[include]\n\tpath = extra\n",
+        )
+        .unwrap();
+        assert_eq!(repo_id(&root, None), None);
+        let c = git_cmd(&root);
+        let removed: Vec<_> = c
+            .get_envs()
+            .filter(|(_, v)| v.is_none())
+            .map(|(k, _)| k.to_string_lossy().into_owned())
+            .collect();
+        for (k, _) in std::env::vars().filter(|(k, _)| k.starts_with("GIT_")) {
+            assert!(
+                removed.contains(&k) || ["GIT_CONFIG_NOSYSTEM", "GIT_TERMINAL_PROMPT", "GIT_OPTIONAL_LOCKS"].contains(&k.as_str()),
+                "{k}"
+            );
+        }
+        let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert!(args.contains(&"core.fsmonitor=false".into()) && args.contains(&"core.hooksPath=/dev/null".into()));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

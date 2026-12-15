@@ -17,20 +17,16 @@ pub const DEFAULT_API: &str = "https://api.capyshield.com";
 /// The token travels as a Bearer header, so the API URL must be https; plain http is allowed only for a
 /// loopback host (a local API during development).
 pub fn check_api_url(url: &str) -> Result<(), String> {
-    if url.starts_with("https://") {
+    // Judge the host the way the HTTP client will read it (`http://evil.example?@localhost` has host evil.example).
+    let uri: Option<Uri> = url.parse().ok();
+    let host = uri.as_ref().and_then(|u| u.host());
+    let ok = match (uri.as_ref().and_then(|u| u.scheme_str()), host) {
+        (Some("https"), Some(_)) => true,
+        (Some("http"), Some(h)) => matches!(h, "localhost" | "127.0.0.1" | "[::1]"),
+        _ => false,
+    };
+    if ok {
         return Ok(());
-    }
-    if let Some(rest) = url.strip_prefix("http://") {
-        let authority = &rest[..rest.find('/').unwrap_or(rest.len())];
-        let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-        let host = if host.starts_with('[') {
-            &host[..host.find(']').map_or(host.len(), |i| i + 1)]
-        } else {
-            host.split(':').next().unwrap_or(host)
-        };
-        if matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
-            return Ok(());
-        }
     }
     Err(
         "CAPYSHIELD_API_URL must start with https:// (plain http is only allowed for localhost), so the token is never sent unencrypted"
@@ -47,11 +43,28 @@ pub struct ApiError {
 
 impl std::fmt::Display for ApiError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.status, self.body)
+        // The body is server-controlled and ends up in a terminal or CI log: escape control characters, cap the length.
+        let body: String = self
+            .body
+            .chars()
+            .take(300)
+            .map(|c| {
+                if c.is_control() {
+                    c.escape_default().to_string()
+                } else {
+                    c.to_string()
+                }
+            })
+            .collect();
+        write!(f, "{}: {body}", self.status)
     }
 }
 
 impl std::error::Error for ApiError {}
+
+/// A reply bigger than this is dropped, and the whole exchange gets this long, so a hostile server cannot hang or flood the CLI.
+const MAX_RESPONSE_BYTES: usize = 1 << 20;
+const REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub const MAX_PAYLOAD_BYTES: usize = 500 * 1024;
 
@@ -60,6 +73,7 @@ type BoxError = Box<dyn std::error::Error + Send + Sync>;
 pub struct Client {
     base: String,
     token: String,
+    timeout: std::time::Duration,
 }
 
 impl Client {
@@ -74,6 +88,7 @@ impl Client {
         Ok(Client {
             base: base.trim_end_matches('/').to_string(),
             token,
+            timeout: REQUEST_TIMEOUT,
         })
     }
 
@@ -128,6 +143,12 @@ impl Client {
     }
 
     async fn request(&self, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<Bytes, BoxError> {
+        tokio::time::timeout(self.timeout, self.request_inner(method, path, body))
+            .await
+            .map_err(|_| "the API did not answer in time")?
+    }
+
+    async fn request_inner(&self, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<Bytes, BoxError> {
         let uri: Uri = format!("{}{path}", self.base).parse()?;
         let host = uri.host().ok_or("API URL has no host")?.to_string();
         let https = uri.scheme_str() == Some("https");
@@ -159,7 +180,10 @@ impl Client {
             .get("retry-after")
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.trim().parse().ok());
-        let bytes = resp.into_body().collect().await?.to_bytes();
+        let bytes = http_body_util::Limited::new(resp.into_body(), MAX_RESPONSE_BYTES)
+            .collect()
+            .await?
+            .to_bytes();
         if !status.is_success() {
             return Err(ApiError {
                 status: status.as_u16(),
@@ -222,9 +246,78 @@ mod tests {
             "http://user@evil.example",
             "http://evil.example/localhost",
             "ftp://localhost",
+            "http://evil.example?@localhost",
+            "http://evil.example#@localhost",
+            "http://localhost:80@evil.example",
+            "http://evil.example\\@localhost",
+            "https://",
+            "https:///x",
             "api.capyshield.com",
         ] {
             assert!(check_api_url(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn api_error_body_cannot_inject_terminal_escapes() {
+        let e = super::ApiError {
+            status: 500,
+            retry_after: None,
+            body: "\u{1b}]0;pwn\u{7}\nok ::error x".into(),
+        };
+        let shown = e.to_string();
+        assert!(!shown.chars().any(char::is_control), "{shown:?}");
+        assert!(shown.starts_with("500: "));
+    }
+
+    async fn serve(body_len: Option<usize>) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = s.read(&mut buf).await;
+            match body_len {
+                Some(n) => {
+                    let _ = s
+                        .write_all(format!("HTTP/1.1 200 OK\r\ncontent-length: {n}\r\n\r\n").as_bytes())
+                        .await;
+                    let _ = s.write_all(&vec![b'a'; n]).await;
+                }
+                None => std::future::pending::<()>().await, // accepts, then never answers
+            }
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn oversized_response_is_refused() {
+        let base = serve(Some(2 << 20)).await;
+        let c = super::Client {
+            base,
+            token: "t".into(),
+            timeout: std::time::Duration::from_secs(10),
+        };
+        assert!(c.request(super::Method::GET, "/x", None).await.is_err());
+        let base = serve(Some(1000)).await;
+        let c = super::Client {
+            base,
+            token: "t".into(),
+            timeout: std::time::Duration::from_secs(10),
+        };
+        assert_eq!(c.request(super::Method::GET, "/x", None).await.unwrap().len(), 1000);
+    }
+
+    #[tokio::test]
+    async fn silent_server_times_out() {
+        let base = serve(None).await;
+        let c = super::Client {
+            base,
+            token: "t".into(),
+            timeout: std::time::Duration::from_millis(300),
+        };
+        let e = c.request(super::Method::GET, "/x", None).await.unwrap_err();
+        assert!(e.to_string().contains("in time"), "{e}");
     }
 }

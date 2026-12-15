@@ -111,7 +111,7 @@ From CLI 0.5, every `--sync` (`vex`, `guard`, `pq` and the offline scanners) sen
 - **Monorepos.** When you scan a subfolder of the repository, its path from the git root (`#services/api`, lowercase) is added before hashing, so two folders of one repository stay two projects.
 - **`--project <name>` wins.** An explicit name is sent (cleaned to a URL-safe slug) and `repo_id` is left out, so the Cloud keys on that name. Pass the same `--project` everywhere to make runs converge without a remote.
 - **No remote, no git, or a local remote** (`file://`, a path): no `repo_id`, and the folder name identifies the project as before.
-- **Only the hash is sent.** Never the remote URL, credentials or the subfolder path. Two URLs that differ only in credentials give the same hash.
+- **Only the hash is sent.** Never the remote URL, credentials or the subfolder path. Two URLs that differ only in credentials give the same hash. The hash is a pseudonym, not anonymous: anyone who can guess your remote URL (a public repository) can compute it and compare. And the remote is read from `.git/config` of the folder you scan, so a hostile repository can claim another project's remote: only sync repositories you trust, or pass `--project`.
 - The GET calls that carry the project (team VEX rules, team egress policy) also send `repo_id` as a query parameter.
 
 ## Security reports: `scan`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report` (CLI 0.5+)
@@ -149,7 +149,7 @@ The scan prints and sets its exit code first. A failed sync only prints a warnin
 ```
 
 - `command` is `scan`, `secrets`, `container`, `k8s`, `agent`, `sbom` or `report`; `modules` lists the scanners that ran (`scan` and `report` run all of them). `sbom` appears only when a lockfile was found.
-- `file` is `file-<8 hex>`, a hash of the relative path, unless you pass `--send-paths` (real relative paths; ignored when `vex.redact_paths: true`). Absolute paths are never sent: a path inside a message becomes `<path>`.
+- `file` is `file-<8 hex>`, an unsalted hash of the relative path (a pseudonym: common names like `Dockerfile` or `.env` can be guessed from it, so it hides paths from casual readers, not from a determined one), unless you pass `--send-paths` (real relative paths; ignored when `vex.redact_paths: true`). Absolute paths are never sent: a path inside a message becomes `<path>`.
 - `message` is at most 300 characters. Secret findings carry the rule and a `sha256:` fingerprint, never the value.
 - At most 2000 findings are sent, most severe first; the CLI warns how many were dropped. `sbom` sends counts, ecosystems and package URLs (at most 3000), never paths. Over 500 KB the CLI sends nothing and tells you to scan a smaller folder, use `--exclude` (`secrets scan`) or drop `--send-paths`.
 - Only what you see is sent: `--exclude`, allowlists and baselines have already been applied.
