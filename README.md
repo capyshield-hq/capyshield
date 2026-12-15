@@ -52,7 +52,7 @@ CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glib
 | **Homebrew** (coming soon) | `brew install capyshield-hq/tap/capyshield` |
 | **Docker** | `docker run --rm -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest --help` |
 | **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), with a SHA-256 checksum and SLSA build provenance for every archive |
-| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@6605048daa09e1f17694afe05510d9ab26e6e9c1 # v0.4.0` (pin the commit; the `version` input picks the binary, default `latest`) |
+| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@ef9a07fba5bbb936e4d5f2284510c11ace84bd3c # v0.4.1` (pin the commit; the `version` input picks the binary, default `latest`) |
 
 More install details, including release verification, are in the [installation guide](https://docs.capyshield.com/installation).
 
