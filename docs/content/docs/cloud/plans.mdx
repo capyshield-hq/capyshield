@@ -3,7 +3,7 @@ title: 'Plans & limits'
 description: 'CapyShield Cloud plans: Free, Team and Business. What each includes, how active projects are counted and billed, rate limits, support and billing answers.'
 ---
 
-A CapyShield Cloud plan sets how many active projects, members, API tokens and trust portal domains your team gets. Each plan includes a number of **active projects** (a project is one scanned folder, usually a repository). A project is active once it syncs in the billing period — your subscription period on Team, the UTC calendar month on Free. Archived projects never count, and an idle project frees its place until it syncs again. Need more on Team? Add extra ones from Billing and usage at $3 a month each. You pay per project, not per seat and not per scan. Syncs are unlimited on every plan.
+A CapyShield Cloud plan sets how many active projects, members, API tokens and trust portal domains your team gets. Each plan includes a number of **active projects** (a project is one repository). A project is active once it syncs in the billing period — your subscription period on Team, the UTC calendar month on Free. Archived projects never count, and an idle project frees its place until it syncs again. Need more on Team? Add extra ones from Billing and usage at $3 a month each. You pay per project, not per seat and not per scan. Syncs are unlimited on every plan.
 
 ## Tiers
 
@@ -83,7 +83,7 @@ For security and compliance teams. Start it from Billing with a 14-day free tria
 
 ### What counts as an active project?
 
-A project that synced in the billing period (Team: your subscription period; Free: the UTC calendar month). A project is identified by the scanned folder's name, so laptop and CI runs of the same folder count once. Archived projects never count, and an idle project frees its place until it syncs again.
+A project that synced in the billing period (Team: your subscription period; Free: the UTC calendar month). A project is identified by its repository (the git remote, hashed on your machine) or by `--project`, so laptop and CI runs of the same repository count once. Any sync, `vex` or a scanner report, makes it active. Archived projects never count, and an idle project frees its place until it syncs again.
 
 ### Why is yearly the default?
 

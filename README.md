@@ -113,7 +113,7 @@ Exit code `1` means an internal error or invalid configuration. Otherwise `watch
 
 ## Open source & CapyShield Cloud
 
-This repository is the complete, standalone data plane, free under Apache 2.0. [CapyShield Cloud](https://capyshield.com) adds team features on top: a multi-project dashboard with history, team VEX rules and egress policy pulled by the CLI, domain scans, and a trust portal with an evidence pack and customer share links. Only `vex`, `guard` and `pq` results sync, and only with `--sync`; see the [Cloud docs](https://docs.capyshield.com/cloud/sync/).
+This repository is the complete, standalone data plane, free under Apache 2.0. [CapyShield Cloud](https://capyshield.com) adds team features on top: a multi-project dashboard with history, team VEX rules and egress policy pulled by the CLI, domain scans, and a trust portal with an evidence pack and customer share links. Only results sync, and only with `--sync`: `vex`, `guard`, `pq` and (CLI 0.4.1+) the offline scanners `scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `sbom generate` and `report generate`, from CI or your laptop (one project per git remote, `--project` overrides); see the [Cloud docs](https://docs.capyshield.com/cloud/sync/).
 
 ## Contributing
 

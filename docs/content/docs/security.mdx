@@ -45,6 +45,6 @@ This repository is the complete, standalone data plane, and is free under Apache
 - a [trust portal](/cloud/trust-portal/) with an evidence pack, customer share links and a public medal
 - an audit-log export on Business
 
-Reports from `scan`, `report` and the other offline scanners stay on your machine or CI: only `vex`, `guard` and `pq` results sync, and only with `--sync`. See [what the Cloud receives](/cloud/privacy/).
+Nothing syncs unless you pass `--sync` (with `CAPYSHIELD_TOKEN` set): `vex`, `guard`, `pq` and the offline scanners (`scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `sbom generate`, `report generate`) can each send their results, from your machine or from CI. File names are hashed by default, and secret values, source code, absolute paths and your repository URL never leave. See [what the Cloud receives](/cloud/privacy/).
 
 Want CapyShield for your team? Learn more at [capyshield.com](https://capyshield.com).

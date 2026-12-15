@@ -13,6 +13,9 @@ use std::path::Path;
 pub struct SbomSummary {
     pub components: usize,
     pub ecosystems: Vec<String>,
+    /// Package URLs for `--sync` (not part of the JSON/HTML report).
+    #[serde(skip)]
+    pub purls: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -80,6 +83,7 @@ pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
         Ok((comps, _, ecos)) => Some(SbomSummary {
             components: comps.len(),
             ecosystems: ecos,
+            purls: comps.iter().map(|c| c.purl.clone()).collect(),
         }),
         Err(e) if e.contains("no supported lockfile") => None,
         Err(e) => {

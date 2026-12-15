@@ -61,6 +61,12 @@ Each finding also carries a remediation hint, trimmed here. The JSON and <Term i
 | `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
 | `-o, --output <FILE>` | stdout | Write the report to a file |
 | `--fail-on <SEVERITY>` | `high` | Exit `9` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |
+| `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (CLI 0.4.1+; needs `CAPYSHIELD_TOKEN`) |
+| `--dry-run` | off | Print the exact payload on stderr instead of sending it (needs no token) |
+| `--send-paths` | off | Send real relative file paths instead of `file-<hash>` names |
+| `--project <NAME>` | git remote | Cloud project name. Overrides the automatic identity from your `origin` remote (see [Sync](/cloud/sync/#how-a-project-is-identified)) |
+| `--environment <ENV>` | detected | Label the run `ci` or `local` |
+| `--ref <NAME>` | detected | Branch or tag to record |
 
 ## CI gate
 
@@ -73,3 +79,15 @@ capyshield scan my-app/ --format sarif -o capyshield.sarif
 ```
 
 For an interactive HTML report of the same findings, use [`report generate --format html`](/commands/report/).
+
+## Sync to CapyShield Cloud
+
+Add `--sync` (CLI 0.4.1+) to keep this result in your dashboard's *Security report* section, after the command has printed its findings and set its exit code:
+
+```bash
+capyshield scan . --sync --dry-run   # preview the payload, nothing is sent
+export CAPYSHIELD_TOKEN=<token>
+capyshield scan . --sync
+```
+
+It sends the findings the scan printed (rule, severity, line, a short message) and the package URLs of any lockfile it found. File names are hashed (`file-1a2b3c4d`) unless you pass `--send-paths`; source code, secret values and absolute paths are never sent. A failed sync prints a warning and does not change the exit code. See [Sync to the Cloud](/cloud/sync/) for the payload and for running this in CI.

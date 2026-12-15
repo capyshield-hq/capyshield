@@ -1,0 +1,20 @@
+# bitbucket-pipelines.yml
+# Offline audit of the whole repo (secrets, workflows, containers, Kubernetes, MCP, SBOM).
+# The step fails (exit code 9) on a high or critical finding. To also show it in your CapyShield Cloud
+# dashboard (CLI 0.4.1+), create a token at https://app.capyshield.com/tokens, add it under
+# Repository settings > Repository variables as CAPYSHIELD_TOKEN (Secured), and uncomment --sync.
+# The project is identified by your git remote; add --project <name> only for unusual setups.
+image: node:22
+pipelines:
+  branches:
+    main:
+      - step:
+          name: CapyShield
+          script:
+            - npx --yes capyshield scan . --fail-on high # --sync
+  pull-requests:
+    '**':
+      - step:
+          name: CapyShield
+          script:
+            - npx --yes capyshield scan . --fail-on high # --sync
