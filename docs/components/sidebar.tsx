@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { DocGroup, DocItem } from "@/lib/docs";
+import { versionFromPath, versionHref } from "@/lib/versions";
 import { SearchBox } from "./search-box";
 import { VersionSelect } from "./version-select";
 import { Logo } from "./logo";
@@ -19,11 +20,13 @@ function CategoryGroup({
   heading,
   items,
   active,
+  hrefFor,
   onNavigate,
 }: {
   heading: string;
   items: DocItem[];
   active: string;
+  hrefFor: (slug: string) => string;
   onNavigate?: () => void;
 }) {
   return (
@@ -35,7 +38,7 @@ function CategoryGroup({
           return (
             <Link
               key={item.slug}
-              href={`/${item.slug}/`}
+              href={hrefFor(item.slug)}
               aria-current={isActive ? "page" : undefined}
               onClick={onNavigate}
               className={`flex items-center rounded px-2 py-1.5 text-[13px] transition-colors ${
@@ -81,6 +84,10 @@ export function Sidebar({
 }) {
   const pathname = usePathname() ?? "";
   const active = currentSlug(pathname);
+  // Links stay in the version being viewed; latest is unversioned.
+  const latest = versions[0] ?? "";
+  const current = versionFromPath(pathname, latest);
+  const hrefFor = (slug = "") => versionHref(current, slug, "", latest);
   return (
     <>
       {open && (
@@ -100,7 +107,7 @@ export function Sidebar({
         } lg:translate-x-0`}
       >
         <div className="mb-6 flex items-center justify-between px-1">
-          <Link href="/" aria-label="CapyShield Docs home">
+          <Link href={hrefFor()} aria-label="CapyShield Docs home">
             <Logo />
           </Link>
           {onCollapse && (
@@ -126,14 +133,14 @@ export function Sidebar({
           </button>
         </div>
         <div className="mb-6 px-1">
-          <SearchBox initialIndex={searchIndex} />
+          <SearchBox initialIndex={searchIndex} versions={versions} />
           <div className="mt-3">
             <VersionSelect versions={versions} />
           </div>
         </div>
         <div className="px-1">
           {groups.map((g) => (
-            <CategoryGroup key={g.heading} {...g} active={active} onNavigate={onClose} />
+            <CategoryGroup key={g.heading} {...g} active={active} hrefFor={hrefFor} onNavigate={onClose} />
           ))}
         </div>
       </aside>

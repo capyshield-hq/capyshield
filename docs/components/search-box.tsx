@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import type { DocItem } from "@/lib/docs";
+import { retargetVersion, versionFromPath } from "@/lib/versions";
 import type { SearchPage } from "@/app/search-index.json/route";
 
 interface Result {
@@ -76,9 +78,13 @@ function search(index: SearchPage[], query: string): Result[] {
 }
 
 /** Sidebar search box (matches docs.capyshield.com). Full-text index loads on first focus. */
-export function SearchBox({ initialIndex }: { initialIndex: DocItem[] }) {
+export function SearchBox({ initialIndex, versions }: { initialIndex: DocItem[]; versions: string[] }) {
   // Plain <a> below, so prefix basePath ourselves (usePathname omits it).
   const base = process.env.NEXT_BASE_PATH ?? "";
+  // The index covers latest only; retarget hits into the version being viewed.
+  const pathname = usePathname() ?? "";
+  const latest = versions[0] ?? "";
+  const current = versionFromPath(pathname, latest);
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -131,7 +137,7 @@ export function SearchBox({ initialIndex }: { initialIndex: DocItem[] }) {
 
   const hrefOf = (r: Result) => {
     const [path, hash] = r.href.split("#");
-    return `${base}/${path}/${hash ? `#${hash}` : ""}`;
+    return `${base}${retargetVersion(`/${path}`, current, latest)}${hash ? `#${hash}` : ""}`;
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
