@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod agent;
+pub mod cloud;
 pub mod container;
 pub mod k8s;
 pub mod report;

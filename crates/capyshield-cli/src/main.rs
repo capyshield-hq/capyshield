@@ -40,6 +40,29 @@ struct Cli {
     cmd: Cmd,
 }
 
+/// `--sync` options shared by every offline scanner (CLI 0.5+).
+#[derive(clap::Args, Clone)]
+struct SyncOpts {
+    /// Send the findings you see (counts, rules, hashed file names) to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
+    #[arg(long)]
+    sync: bool,
+    /// Print the exact sync payload on stderr instead of sending it
+    #[arg(long)]
+    dry_run: bool,
+    /// Send real relative file paths instead of file-<hash> names (ignored when vex.redact_paths is set)
+    #[arg(long)]
+    send_paths: bool,
+    /// Cloud project name [default: the folder name]; use it so CI and laptop runs share one project
+    #[arg(long)]
+    project: Option<String>,
+    /// Label the run `ci` or `local` [default: detected from the environment]
+    #[arg(long, value_parser = ["ci", "local"])]
+    environment: Option<String>,
+    /// Branch or tag to record [default: from the CI provider or git]
+    #[arg(long = "ref")]
+    git_ref: Option<String>,
+}
+
 #[derive(Subcommand)]
 enum Cmd {
     /// Zero-config egress audit: run a command and list every outbound destination
@@ -84,6 +107,9 @@ enum Cmd {
         /// Pull the team egress policy from and report blocked hosts to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
         #[arg(long)]
         sync: bool,
+        /// Cloud project name [default: the folder name]
+        #[arg(long)]
+        project: Option<String>,
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
@@ -116,6 +142,9 @@ enum Cmd {
         /// Print the exact sync payload instead of sending it
         #[arg(long)]
         dry_run: bool,
+        /// Cloud project name [default: the folder name]
+        #[arg(long)]
+        project: Option<String>,
         /// Policy file (default: <repo>/capyshield.yaml if present)
         #[arg(long)]
         config: Option<PathBuf>,
@@ -159,6 +188,9 @@ enum Cmd {
         /// Send per-host results to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
         #[arg(long)]
         sync: bool,
+        /// Cloud project name [default: the folder name]
+        #[arg(long)]
+        project: Option<String>,
         /// Hosts to probe instead of running a command: host or host:port (default port 443)
         targets: Vec<String>,
         #[arg(last = true)]
@@ -183,6 +215,8 @@ enum Cmd {
         /// Exit 9 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        #[command(flatten)]
+        sync: SyncOpts,
     },
     /// Scan files, staged changes or Git history for leaked secrets (matched values are never printed)
     Secrets {
@@ -262,6 +296,8 @@ enum SecretsCmd {
         /// Record current findings (before allowlist/baseline filtering) as a baseline JSON file
         #[arg(long)]
         write_baseline: Option<PathBuf>,
+        #[command(flatten)]
+        sync: SyncOpts,
     },
 }
 
@@ -278,6 +314,8 @@ enum SbomCmd {
         /// Write to this file instead of stdout
         #[arg(long, short)]
         output: Option<PathBuf>,
+        #[command(flatten)]
+        sync: SyncOpts,
     },
 }
 
@@ -297,6 +335,8 @@ enum ContainerCmd {
         /// Exit 7 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        #[command(flatten)]
+        sync: SyncOpts,
     },
 }
 
@@ -313,6 +353,8 @@ enum K8sCmd {
         /// Exit 8 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        #[command(flatten)]
+        sync: SyncOpts,
     },
 }
 
@@ -392,6 +434,8 @@ enum McpCmd {
         /// Exit 10 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        #[command(flatten)]
+        sync: SyncOpts,
     },
 }
 
@@ -411,6 +455,8 @@ enum ReportCmd {
         /// Exit 9 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        #[command(flatten)]
+        sync: SyncOpts,
     },
 }
 
@@ -442,8 +488,9 @@ async fn main() -> ExitCode {
             agent_id,
             report,
             sync,
+            project,
             command,
-        } => guard(config, mode, fail_mode, tls, agent_id, report, sync, command).await,
+        } => guard(config, mode, fail_mode, tls, agent_id, report, sync, project, command).await,
         Cmd::Vex {
             scanner,
             input,
@@ -454,6 +501,7 @@ async fn main() -> ExitCode {
             redact_paths,
             sync,
             dry_run,
+            project,
             config,
             author,
         } => {
@@ -467,6 +515,7 @@ async fn main() -> ExitCode {
                 redact_paths,
                 sync,
                 dry_run,
+                project,
                 config,
                 author,
             )
@@ -481,16 +530,18 @@ async fn main() -> ExitCode {
             cbom,
             fail_on,
             sync,
+            project,
             targets,
             command,
-        } => pq(config, tls, report, summary, cbom, fail_on, sync, targets, command).await,
+        } => pq(config, tls, report, summary, cbom, fail_on, sync, project, targets, command).await,
         // Shares the `report generate` code path; only the format set differs (no HTML).
         Cmd::Scan {
             path,
             format,
             output,
             fail_on,
-        } => report_cmd(path, &format, output, fail_on),
+            sync,
+        } => report_cmd("scan", path, &format, output, fail_on, sync).await,
         Cmd::Secrets { secrets } => match secrets {
             SecretsCmd::Scan {
                 path,
@@ -503,21 +554,31 @@ async fn main() -> ExitCode {
                 allowlist,
                 baseline,
                 write_baseline,
-            } => secrets_cmd(
-                path,
-                staged,
-                history,
-                &format,
-                fail_on,
-                &patterns,
-                &exclude,
-                allowlist,
-                baseline,
-                write_baseline,
-            ),
+                sync,
+            } => {
+                secrets_cmd(
+                    path,
+                    staged,
+                    history,
+                    &format,
+                    fail_on,
+                    &patterns,
+                    &exclude,
+                    allowlist,
+                    baseline,
+                    write_baseline,
+                    sync,
+                )
+                .await
+            }
         },
         Cmd::Sbom { sbom } => match sbom {
-            SbomCmd::Generate { path, format, output } => sbom_cmd(path, &format, output),
+            SbomCmd::Generate {
+                path,
+                format,
+                output,
+                sync,
+            } => sbom_cmd(path, &format, output, sync).await,
         },
         Cmd::Container { container } => match container {
             ContainerCmd::Scan {
@@ -525,10 +586,16 @@ async fn main() -> ExitCode {
                 image,
                 format,
                 fail_on,
-            } => container_cmd(path, image, &format, fail_on),
+                sync,
+            } => container_cmd(path, image, &format, fail_on, sync).await,
         },
         Cmd::K8s { k8s } => match k8s {
-            K8sCmd::Scan { path, format, fail_on } => k8s_cmd(path, &format, fail_on),
+            K8sCmd::Scan {
+                path,
+                format,
+                fail_on,
+                sync,
+            } => k8s_cmd(path, &format, fail_on, sync).await,
         },
         Cmd::Agent { agent } => agent_cmd(agent).await,
         Cmd::Report { report } => match report {
@@ -537,7 +604,8 @@ async fn main() -> ExitCode {
                 format,
                 output,
                 fail_on,
-            } => report_cmd(path, &format, output, fail_on),
+                sync,
+            } => report_cmd("report", path, &format, output, fail_on, sync).await,
         },
         Cmd::Init { force, no_ca, git_hook } => init(force, no_ca, git_hook),
     };
@@ -592,6 +660,7 @@ async fn guard(
     agent_id: Option<String>,
     report: Option<PathBuf>,
     sync: bool,
+    project: Option<String>,
     command: Vec<String>,
 ) -> Result<u8, String> {
     // Without a policy file, guard still enforces the builtin secret/ENV/PII checks.
@@ -621,12 +690,13 @@ async fn guard(
     let cloud = if sync {
         let client = capyshield_sync::Client::from_env()?;
         // Same project identity as `vex --sync` / `pq --sync` (hashed when vex.redact_paths is set).
-        let project = project_id(Path::new("."), cfg.vex.redact_paths);
-        match client.pull_egress_policy(&project).await {
+        let project_name = project_id(Path::new("."), cfg.vex.redact_paths, project.as_deref());
+        let repo_id = capyshield::cloud::repo_id(Path::new("."), project.as_deref());
+        match client.pull_egress_policy(&project_name, repo_id.as_deref()).await {
             Ok(t) => cfg.merge_team_egress(&t).map_err(|e| format!("cloud egress policy: {e}"))?,
             Err(e) => eprintln!("capyshield: could not pull the team egress policy ({e}); continuing with the local policy"),
         }
-        Some((client, project))
+        Some((client, project_name, repo_id))
     } else {
         None
     };
@@ -644,8 +714,15 @@ fn project_slug(dir: &Path) -> String {
         .collect()
 }
 
-/// Cloud project identity, shared by `vex --sync` and `pq --sync`: the slug, or its hash when paths are redacted.
-fn project_id(dir: &Path, redact: bool) -> String {
+/// Cloud project identity, shared by every `--sync`: `--project` (cleaned like a slug), else the folder
+/// slug, or its hash when paths are redacted.
+fn project_id(dir: &Path, redact: bool, explicit: Option<&str>) -> String {
+    if let Some(p) = explicit.map(str::trim).filter(|p| !p.is_empty()) {
+        return p
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '-' })
+            .collect();
+    }
     if !redact {
         return project_slug(dir);
     }
@@ -708,19 +785,22 @@ async fn run_guarded(
     agent_id: Option<String>,
     report: Option<PathBuf>,
     emit_policy: Option<PathBuf>,
-    cloud: Option<(capyshield_sync::Client, String)>,
+    cloud: Option<(capyshield_sync::Client, String, Option<String>)>,
     command: Vec<String>,
 ) -> Result<u8, String> {
     let mitm = cfg.egress.tls_inspection == TlsInspection::Mitm;
     let (events, status) = run_proxied(cfg, agent_id, &command).await?;
     print_events(&events, mitm);
-    if let Some((client, project)) = cloud {
+    if let Some((client, project, repo_id)) = cloud {
         let blocked = blocked_report(&events);
         let n: usize = blocked.iter().map(|r| r["count"].as_u64().unwrap_or(0) as usize).sum();
-        let payload = json!({
+        let mut payload = json!({
             "project": project, "generated_at": now_rfc3339(),
             "cli_version": env!("CARGO_PKG_VERSION"), "blocked": blocked,
         });
+        if let Some(id) = repo_id {
+            payload["repo_id"] = id.into();
+        }
         match client.push_egress_report(&payload).await {
             Ok(_) => eprintln!("capyshield: synced {n} blocked connection(s) to CapyShield Cloud"),
             Err(e) => eprintln!("capyshield: could not report blocked hosts to CapyShield Cloud ({e})"),
@@ -915,6 +995,7 @@ async fn pq(
     cbom: Option<PathBuf>,
     fail_on: Option<String>,
     sync: bool,
+    project: Option<String>,
     targets: Vec<String>,
     command: Vec<String>,
 ) -> Result<u8, String> {
@@ -929,7 +1010,11 @@ async fn pq(
     let mut cfg = load_config(config, Path::new("."))?.unwrap_or_default();
     let cloud = if sync {
         let client = capyshield_sync::Client::from_env()?;
-        Some((client, project_id(Path::new("."), cfg.vex.redact_paths)))
+        Some((
+            client,
+            project_id(Path::new("."), cfg.vex.redact_paths, project.as_deref()),
+            capyshield::cloud::repo_id(Path::new("."), project.as_deref()),
+        ))
     } else {
         None
     };
@@ -984,7 +1069,7 @@ async fn pq(
         )?;
         eprintln!("{} wrote {}", "capyshield:".cyan().bold(), p.display());
     }
-    if let Some((client, project)) = cloud {
+    if let Some((client, project, repo_id)) = cloud {
         // ponytail: the API takes up to 500 hosts; results are sorted most severe first, so the tail is what's cut.
         let hosts: Vec<_> = results
             .iter()
@@ -996,10 +1081,13 @@ async fn pq(
                 })
             })
             .collect();
-        let payload = json!({
+        let mut payload = json!({
             "project": project, "generated_at": now_rfc3339(),
             "cli_version": env!("CARGO_PKG_VERSION"), "hosts": hosts,
         });
+        if let Some(id) = repo_id {
+            payload["repo_id"] = id.into();
+        }
         match client.push_pq_report(&payload).await {
             Ok(r) if r["dropped"] == true => {
                 eprintln!("capyshield: post-quantum history is a Team feature; results were not stored")
@@ -1050,6 +1138,7 @@ async fn vex(
     redact_paths: bool,
     sync: bool,
     dry_run: bool,
+    project: Option<String>,
     config: Option<PathBuf>,
     author: String,
 ) -> Result<u8, String> {
@@ -1063,7 +1152,8 @@ async fn vex(
         Err(_) => vec![],
     };
     let redact = redact_paths || cfg.vex.redact_paths;
-    let project = project_id(&repo, redact);
+    let repo_id = capyshield::cloud::repo_id(&repo, project.as_deref());
+    let project = project_id(&repo, redact, project.as_deref());
 
     let client = if sync && !dry_run {
         Some(capyshield_sync::Client::from_env().map_err(|e| format!("{e}; use --dry-run to preview"))?)
@@ -1071,7 +1161,7 @@ async fn vex(
         None
     };
     let cloud_rules = match &client {
-        Some(c) => match c.pull_vex_rules(&project).await {
+        Some(c) => match c.pull_vex_rules(&project, repo_id.as_deref()).await {
             Ok(t) => capyshield_vex::parse_rules(&t).map_err(|e| format!("cloud rules: {e}"))?,
             Err(e) => {
                 eprintln!("capyshield: could not pull cloud VEX rules ({e}); continuing with local rules");
@@ -1115,10 +1205,13 @@ async fn vex(
                 v
             })
             .collect();
-        let payload = json!({
+        let mut payload = json!({
             "project": project, "scanner": kind, "generated_at": ts,
             "cli_version": env!("CARGO_PKG_VERSION"), "openvex": doc, "findings": facts,
         });
+        if let Some(id) = &repo_id {
+            payload["repo_id"] = id.as_str().into();
+        }
         let size = capyshield_sync::check_size(&payload).map_err(|e| e.to_string())?.len();
         if dry_run {
             eprintln!("capyshield: --dry-run, this exact payload ({size} bytes) would be sent:");
@@ -1268,8 +1361,97 @@ fn report_findings(findings: &[capyshield::scan::Finding], fail_on: &[String], e
     0
 }
 
+/// Token check done before scanning (like `pq --sync`), so a missing token fails fast and `--dry-run` needs none.
+fn sync_client(o: &SyncOpts) -> Result<Option<capyshield_sync::Client>, String> {
+    if o.sync && !o.dry_run {
+        capyshield_sync::Client::from_env()
+            .map(Some)
+            .map_err(|e| format!("{e}; use --dry-run to preview"))
+    } else {
+        Ok(None)
+    }
+}
+
+/// Sends (or, with `--dry-run`, prints) what the command just showed. Never changes the exit code:
+/// every failure is a warning on stderr.
 #[allow(clippy::too_many_arguments)]
-fn secrets_cmd(
+async fn sync_report(
+    o: &SyncOpts,
+    client: Option<&capyshield_sync::Client>,
+    dir: &Path,
+    command: &str,
+    modules: &[&str],
+    findings: &[capyshield::scan::Finding],
+    purls: Option<&[String]>,
+) {
+    if !(o.sync || o.dry_run) {
+        return;
+    }
+    let dir = if dir.is_file() {
+        dir.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))
+    } else {
+        dir
+    };
+    // A config that fails to load hashes everything: never leak a name the user may have wanted hidden.
+    let redact = load_config(None, dir).map_or(true, |c| c.is_some_and(|c| c.vex.redact_paths));
+    let origin = capyshield::cloud::origin(dir, o.environment.as_deref(), o.git_ref.as_deref(), o.project.as_deref());
+    let built = capyshield::cloud::build(
+        &project_id(dir, redact, o.project.as_deref()),
+        &now_rfc3339(),
+        command,
+        modules,
+        findings,
+        purls,
+        o.send_paths && !redact,
+        &origin,
+    );
+    if built.dropped_findings > 0 {
+        eprintln!(
+            "capyshield: warning: sending the {} most severe of {} findings; {} dropped (the sync limit is {})",
+            built.findings,
+            built.findings + built.dropped_findings,
+            built.dropped_findings,
+            capyshield::cloud::MAX_FINDINGS
+        );
+    }
+    if built.dropped_purls > 0 {
+        eprintln!(
+            "capyshield: warning: {} package URL(s) not sent (over the sync limit)",
+            built.dropped_purls
+        );
+    }
+    let size = match capyshield_sync::check_report_size(&built.payload) {
+        Ok(b) => b.len(),
+        Err(e) => return eprintln!("capyshield: could not sync the report to CapyShield Cloud ({e})"),
+    };
+    match client {
+        None => {
+            eprintln!("capyshield: --dry-run, this exact payload ({size} bytes) would be sent:");
+            eprintln!("{}", serde_json::to_string_pretty(&built.payload).unwrap());
+        }
+        Some(c) => match c.push_report(&built.payload).await {
+            Ok(r) if r["unchanged"] == true => eprintln!("capyshield: no changes since the last report"),
+            Ok(_) => eprintln!(
+                "capyshield: synced {} finding(s) ({size} bytes) to CapyShield Cloud",
+                built.findings
+            ),
+            Err(e) => match e.downcast_ref::<capyshield_sync::ApiError>() {
+                Some(api) if api.status == 429 => {
+                    let wait = api
+                        .retry_after
+                        .map_or(String::new(), |s| format!(" in {} min", s.div_ceil(60).max(1)));
+                    eprintln!(
+                        "capyshield: sync limit reached for this project; try again{wait}, or see your plan's limits at https://docs.capyshield.com/cloud/plans/"
+                    );
+                }
+                _ => eprintln!("capyshield: could not sync the report to CapyShield Cloud ({e})"),
+            },
+        },
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn secrets_cmd(
     path: PathBuf,
     staged: bool,
     history: bool,
@@ -1280,10 +1462,12 @@ fn secrets_cmd(
     allowlist: Option<PathBuf>,
     baseline: Option<PathBuf>,
     write_baseline: Option<PathBuf>,
+    sync: SyncOpts,
 ) -> Result<u8, String> {
     if staged && history {
         return Err("--staged and --history cannot be used together".into());
     }
+    let client = sync_client(&sync)?;
     let fail_on = fail_on_or_default(fail_on)?;
     let custom = capyshield::secrets::parse_custom(patterns)?;
     let scanner = local_scanner();
@@ -1317,13 +1501,16 @@ fn secrets_cmd(
     };
     findings = capyshield::secrets::filter_findings(findings, &allow, &base);
     emit_findings(&findings, format)?;
-    Ok(report_findings(&findings, &fail_on, EXIT_SECRETS, "secret"))
+    let code = report_findings(&findings, &fail_on, EXIT_SECRETS, "secret");
+    sync_report(&sync, client.as_ref(), &path, "secrets", &["secrets"], &findings, None).await;
+    Ok(code)
 }
 
-fn sbom_cmd(path: PathBuf, format: &str, output: Option<PathBuf>) -> Result<u8, String> {
+async fn sbom_cmd(path: PathBuf, format: &str, output: Option<PathBuf>, sync: SyncOpts) -> Result<u8, String> {
     if !matches!(format, "cyclonedx" | "spdx") {
         return Err(format!("--format {format:?}: expected cyclonedx or spdx"));
     }
+    let client = sync_client(&sync)?;
     let (comps, edges, ecos) = capyshield::sbom::generate(&path)?;
     let ts = now_rfc3339();
     let doc = if format == "spdx" {
@@ -1345,11 +1532,14 @@ fn sbom_cmd(path: PathBuf, format: &str, output: Option<PathBuf>) -> Result<u8, 
         }
         None => println!("{body}"),
     }
+    let purls: Vec<String> = comps.iter().map(|c| c.purl.clone()).collect();
+    sync_report(&sync, client.as_ref(), &path, "sbom", &["sbom"], &[], Some(&purls)).await;
     Ok(0)
 }
 
-fn container_cmd(path: PathBuf, image: Option<String>, format: &str, fail_on: Vec<String>) -> Result<u8, String> {
+async fn container_cmd(path: PathBuf, image: Option<String>, format: &str, fail_on: Vec<String>, sync: SyncOpts) -> Result<u8, String> {
     let fail_on = fail_on_or_default(fail_on)?;
+    let client = sync_client(&sync)?;
     let scanner = local_scanner();
     let findings = match &image {
         Some(img) => {
@@ -1368,21 +1558,34 @@ fn container_cmd(path: PathBuf, image: Option<String>, format: &str, fail_on: Ve
         None => capyshield::container::scan_path(&path, &scanner)?,
     };
     emit_findings(&findings, format)?;
-    Ok(report_findings(&findings, &fail_on, EXIT_CONTAINER, "container"))
+    let code = report_findings(&findings, &fail_on, EXIT_CONTAINER, "container");
+    sync_report(&sync, client.as_ref(), &path, "container", &["container"], &findings, None).await;
+    Ok(code)
 }
 
-fn k8s_cmd(path: PathBuf, format: &str, fail_on: Vec<String>) -> Result<u8, String> {
+async fn k8s_cmd(path: PathBuf, format: &str, fail_on: Vec<String>, sync: SyncOpts) -> Result<u8, String> {
     let fail_on = fail_on_or_default(fail_on)?;
+    let client = sync_client(&sync)?;
     let findings = capyshield::k8s::scan_path(&path, &local_scanner())?;
     emit_findings(&findings, format)?;
-    Ok(report_findings(&findings, &fail_on, EXIT_K8S, "kubernetes"))
+    let code = report_findings(&findings, &fail_on, EXIT_K8S, "kubernetes");
+    sync_report(&sync, client.as_ref(), &path, "k8s", &["k8s"], &findings, None).await;
+    Ok(code)
 }
 
-fn report_cmd(path: PathBuf, format: &str, output: Option<PathBuf>, fail_on: Vec<String>) -> Result<u8, String> {
+async fn report_cmd(
+    command: &str,
+    path: PathBuf,
+    format: &str,
+    output: Option<PathBuf>,
+    fail_on: Vec<String>,
+    sync: SyncOpts,
+) -> Result<u8, String> {
     if !matches!(format, "terminal" | "json" | "html" | "sarif") {
         return Err(format!("--format {format:?}: expected terminal, json, html or sarif"));
     }
     let fail_on = fail_on_or_default(fail_on)?;
+    let client = sync_client(&sync)?;
     let report = capyshield::report::aggregate(&path, &local_scanner())?;
     // Resolved folder name (e.g. `my-app`), never a bare `.`.
     let project = project_slug(&path);
@@ -1406,7 +1609,14 @@ fn report_cmd(path: PathBuf, format: &str, output: Option<PathBuf>, fail_on: Vec
         }
         None => print!("{body}"),
     }
-    Ok(report_findings(&report.findings, &fail_on, EXIT_REPORT, "report"))
+    let code = report_findings(&report.findings, &fail_on, EXIT_REPORT, "report");
+    let mut modules = vec!["secrets", "actions", "container", "k8s", "agent"];
+    let purls = report.sbom.as_ref().map(|s| s.purls.as_slice());
+    if purls.is_some() {
+        modules.push("sbom");
+    }
+    sync_report(&sync, client.as_ref(), &path, command, &modules, &report.findings, purls).await;
+    Ok(code)
 }
 
 async fn agent_cmd(agent: AgentCmd) -> Result<u8, String> {
@@ -1457,8 +1667,14 @@ async fn agent_cmd(agent: AgentCmd) -> Result<u8, String> {
             }
         },
         AgentCmd::Mcp { mcp } => match mcp {
-            McpCmd::Scan { path, format, fail_on } => {
+            McpCmd::Scan {
+                path,
+                format,
+                fail_on,
+                sync,
+            } => {
                 let fail_on = fail_on_or_default(fail_on)?;
+                let client = sync_client(&sync)?;
                 let scanner = local_scanner();
                 let mut findings = vec![];
                 if path.is_dir() {
@@ -1480,7 +1696,9 @@ async fn agent_cmd(agent: AgentCmd) -> Result<u8, String> {
                     findings = capyshield::agent::scan_mcp(&path.to_string_lossy(), &text, &scanner)?;
                 }
                 emit_findings(&findings, &format)?;
-                Ok(report_findings(&findings, &fail_on, EXIT_AGENT, "MCP"))
+                let code = report_findings(&findings, &fail_on, EXIT_AGENT, "MCP");
+                sync_report(&sync, client.as_ref(), &path, "agent", &["agent"], &findings, None).await;
+                Ok(code)
             }
         },
         AgentCmd::Run {

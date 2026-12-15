@@ -37,6 +37,22 @@ pub fn check_api_url(url: &str) -> Result<(), String> {
             .into(),
     )
 }
+/// A non-2xx answer from the API; `retry_after` is the `Retry-After` header in seconds (sent with `429`).
+#[derive(Debug)]
+pub struct ApiError {
+    pub status: u16,
+    pub retry_after: Option<u64>,
+    pub body: String,
+}
+
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.status, self.body)
+    }
+}
+
+impl std::error::Error for ApiError {}
+
 pub const MAX_PAYLOAD_BYTES: usize = 500 * 1024;
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -62,15 +78,25 @@ impl Client {
     }
 
     /// Team VEX rules for a project, as the same YAML/JSON shape as `.capyshield/vex-rules.yaml`.
-    pub async fn pull_vex_rules(&self, project: &str) -> Result<String, BoxError> {
-        let body = self.request(Method::GET, &format!("/v1/vex/rules?project={project}"), None).await?;
+    pub async fn pull_vex_rules(&self, project: &str, repo_id: Option<&str>) -> Result<String, BoxError> {
+        let body = self
+            .request(
+                Method::GET,
+                &format!("/v1/vex/rules?project={project}{}", repo_query(repo_id)),
+                None,
+            )
+            .await?;
         Ok(String::from_utf8(body.to_vec())?)
     }
 
     /// Team egress policy for a project: `{allow_presets, allow_hosts, deny_hosts}`.
-    pub async fn pull_egress_policy(&self, project: &str) -> Result<String, BoxError> {
+    pub async fn pull_egress_policy(&self, project: &str, repo_id: Option<&str>) -> Result<String, BoxError> {
         let body = self
-            .request(Method::GET, &format!("/v1/egress/policy?project={project}"), None)
+            .request(
+                Method::GET,
+                &format!("/v1/egress/policy?project={project}{}", repo_query(repo_id)),
+                None,
+            )
             .await?;
         Ok(String::from_utf8(body.to_vec())?)
     }
@@ -87,6 +113,12 @@ impl Client {
     /// connections}]}`, up to 500 hosts. Returns `{ok}`, plus `dropped: true` when the team plan doesn't store it.
     pub async fn push_pq_report(&self, payload: &Value) -> Result<Value, BoxError> {
         self.post("/v1/pq/report", payload).await
+    }
+
+    /// Offline scanner report (`scan`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report`); returns `{run_id}`.
+    pub async fn push_report(&self, payload: &Value) -> Result<Value, BoxError> {
+        check_report_size(payload)?;
+        self.post("/v1/reports/sync", payload).await
     }
 
     async fn post(&self, path: &str, payload: &Value) -> Result<Value, BoxError> {
@@ -122,12 +154,27 @@ impl Client {
             send(tcp, req).await?
         };
         let status = resp.status();
+        let retry_after = resp
+            .headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse().ok());
         let bytes = resp.into_body().collect().await?.to_bytes();
         if !status.is_success() {
-            return Err(format!("{status}: {}", String::from_utf8_lossy(&bytes)).into());
+            return Err(ApiError {
+                status: status.as_u16(),
+                retry_after,
+                body: String::from_utf8_lossy(&bytes).into_owned(),
+            }
+            .into());
         }
         Ok(bytes)
     }
+}
+
+/// `&repo_id=<hash>` when the CLI computed one (a hash of the git remote, never the remote itself).
+fn repo_query(repo_id: Option<&str>) -> String {
+    repo_id.map(|r| format!("&repo_id={r}")).unwrap_or_default()
 }
 
 pub fn check_size(payload: &Value) -> Result<Vec<u8>, BoxError> {
@@ -136,6 +183,14 @@ pub fn check_size(payload: &Value) -> Result<Vec<u8>, BoxError> {
         return Err(format!("sync payload is {} bytes, limit is {MAX_PAYLOAD_BYTES}", body.len()).into());
     }
     Ok(body)
+}
+
+/// `check_size` with advice on how to shrink a report.
+pub fn check_report_size(payload: &Value) -> Result<Vec<u8>, BoxError> {
+    check_size(payload).map_err(|e| {
+        format!("{e}; shrink the report by scanning a smaller folder, adding --exclude globs (secrets scan), or dropping --send-paths")
+            .into()
+    })
 }
 
 async fn send<S>(stream: S, req: Request<Full<Bytes>>) -> Result<hyper::Response<hyper::body::Incoming>, BoxError>

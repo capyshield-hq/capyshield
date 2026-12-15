@@ -122,6 +122,8 @@ fn sync_sends_the_contract_payload() {
     let body: serde_json::Value = serde_json::from_str(&body).unwrap();
     let mut keys: Vec<&str> = body.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort();
+    // `repo_id` (hash of the git remote) is present only when the working directory has an origin remote.
+    keys.retain(|k| *k != "repo_id");
     assert_eq!(keys, ["cli_version", "generated_at", "hosts", "project"]);
     let (host, port) = target.split_once(':').unwrap();
     assert_eq!(
