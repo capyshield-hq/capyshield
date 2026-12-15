@@ -1,6 +1,6 @@
 ---
 title: 'Installation'
-description: 'Install CapyShield on Linux or macOS with uv, pip, npm, Cargo, Docker or a prebuilt binary, run it in GitHub Actions, and verify release checksums.'
+description: 'Install CapyShield on Linux or macOS with uv, pip, npm, Cargo, Docker or a prebuilt binary, update it, run it in GitHub Actions, and verify release checksums.'
 ---
 
 CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glibc and musl) and **macOS** (Apple Silicon, Intel, universal).
@@ -19,6 +19,29 @@ CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glib
 | **GitHub Actions** | `uses: capyshield-hq/capyshield/action@ef9a07fba5bbb936e4d5f2284510c11ace84bd3c # v0.4.1` (pin the commit; the `version` input picks the binary, default `latest`) |
 
 The PyPI and npm packages contain only the native binary. PyPI ships it as a platform wheel. npm ships a small launcher plus a per-platform `@capyshield/<os>-<cpu>` package, and installs only the one that matches your machine. Neither has runtime dependencies.
+
+## Updating
+
+Check what you have with `capyshield --version`, then upgrade the way you installed:
+
+| Method | Command |
+|---|---|
+| **uv** (tool) | `uv tool upgrade capyshield` |
+| **pipx / pip** | `pipx upgrade capyshield` or `pip install -U capyshield` |
+| **npm** | `npm install -g capyshield@latest`, or `npm install -D capyshield@latest` to also update the entry in `package.json` |
+| **Cargo** | `cargo install capyshield --locked --force` (add `--version 0.4.1` to upgrade to, or pin, a specific release) |
+| **Homebrew** (coming soon) | `brew upgrade capyshield` |
+| **Docker** | `docker pull ghcr.io/capyshield-hq/capyshield:latest`, then re-run; pin a version tag or digest (for example `:v0.4.1@sha256:…`) in a `Dockerfile` and bump it to upgrade |
+| **Prebuilt binaries** | Download the new archive from [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), verify it below, and replace the binary on your `PATH` |
+| **GitHub Actions** | Bump the pinned commit and set `version:` (omit it for `latest`) |
+
+```yaml
+- uses: capyshield-hq/capyshield/action@<commit-sha> # v0.4.1
+  with:
+    version: v0.4.1
+```
+
+The run-without-installing forms need nothing: `uvx` and `npx` fetch the latest release on each run (pin one with `uvx capyshield@0.4.1` or `npx capyshield@0.4.1`, or force a re-fetch with `uvx --refresh capyshield …`).
 
 To verify a downloaded release:
 

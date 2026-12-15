@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { createRelativeLink } from "fumadocs-ui/mdx";
 import { versionHref } from "@/lib/versions";
 import { getVersions } from "@/lib/releases";
-import { VersionSelect } from "@/components/version-select";
 import { ALL_DOCS, DOC_GROUPS, groupOf } from "@/lib/docs";
 import { DocsCta } from "@/components/docs-cta";
 import { JsonLd, SITE_NAME, SITE_URL, mdPath, pageUrl } from "@/lib/seo";
@@ -95,30 +94,17 @@ function iconFor(slug: string): ReactNode {
   );
 }
 
-/** Shown only when a real per-release snapshot is being rendered. */
-function VersionBanner({
-  version,
-  latestHref,
-  versions,
-}: {
-  version: string;
-  latestHref: string;
-  versions: string[];
-}) {
+/** Shown only when a real per-release snapshot is being rendered. The picker lives in the sidebar. */
+function VersionBanner({ version, latestHref }: { version: string; latestHref: string }) {
   return (
-    <div className="mb-10 flex flex-wrap items-start gap-3">
-      <div className="w-56 shrink-0">
-        <VersionSelect versions={versions} />
-      </div>
-      <p className="min-w-64 flex-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] leading-relaxed text-amber-800">
-        You are viewing the documentation snapshot captured for{" "}
-        <span className="font-mono font-medium">v{version}</span> — content as it existed at that
-        release, which may differ from latest.{" "}
-        <a className="font-medium underline underline-offset-4" href={latestHref}>
-          Go to latest
-        </a>
-      </p>
-    </div>
+    <p className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] leading-relaxed text-amber-800">
+      You are viewing the documentation snapshot captured for{" "}
+      <span className="font-mono font-medium">v{version}</span> — content as it existed at that
+      release, which may differ from latest.{" "}
+      <a className="font-medium whitespace-nowrap underline underline-offset-4" href={latestHref}>
+        Go to latest
+      </a>
+    </p>
   );
 }
 
@@ -143,9 +129,6 @@ function SnapshotNotice({
   const latest = versions[0] ?? "";
   return (
     <div>
-      <div className="mb-10 w-56">
-        <VersionSelect versions={versions} />
-      </div>
       <p className="font-mono text-xs tracking-widest text-emerald-700 uppercase">
         Versioned documentation
       </p>
@@ -344,7 +327,7 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
   return (
     <article>
       {jsonLd && <JsonLd data={jsonLd} />}
-      {version && <VersionBanner version={version} latestHref={latestHref} versions={offered} />}
+      {version && <VersionBanner version={version} latestHref={latestHref} />}
       <div className="mb-8 border-b border-slate-100 pb-6">
         <nav aria-label="Breadcrumb">
           <ol className="flex items-center gap-1.5 text-xs text-slate-500">
