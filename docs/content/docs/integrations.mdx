@@ -22,6 +22,23 @@ With a CapyShield Cloud Team plan, add `--sync` to use the team <Term id="egress
     CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
 ```
 
+To keep the offline audit (secrets, workflows, containers, Kubernetes, MCP configs, SBOM) in your dashboard's *Security report*, add a `scan` step with `--sync` (CLI 0.5+). Create the token under [API tokens](https://app.capyshield.com/tokens) and store it as a secret named `CAPYSHIELD_TOKEN`. CI and laptop runs land on the same project through your git remote (pass `--project` only for unusual setups), and the run is labelled with the CI system, branch and commit automatically:
+
+```yaml
+- run: capyshield scan . --sync
+  env:
+    CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
+```
+
+The same one-liner works on any CI. Ready-to-copy pipelines for [GitLab CI](https://github.com/capyshield-hq/capyshield/tree/main/examples/gitlab-ci), [Bitbucket Pipelines](https://github.com/capyshield-hq/capyshield/tree/main/examples/bitbucket) and [Azure Pipelines](https://github.com/capyshield-hq/capyshield/tree/main/examples/azure-pipelines) are in `examples/`, and [Sync to the Cloud](/cloud/sync/#cicd-and-local-runs) has Jenkins and CircleCI snippets too. A minimal GitLab CI job:
+
+```yaml
+capyshield:
+  image: node:22
+  script:
+    - npx --yes capyshield scan . --sync   # CAPYSHIELD_TOKEN: a masked CI/CD variable
+```
+
 ## AI coding agents & MCP servers
 
 ```bash

@@ -37,7 +37,7 @@ Results appear on your project page within seconds.
 
 ## What happens after a sync
 
-- **Every sync updates the official status.** A project (one repository) is identified by the scanned folder's name: the `project` field, taken from `--repo` (default: the current directory). No git remote, branch or ref is sent. Branch previews come with a later CLI release.
+- **Every sync updates the official status.** A project (one repository) is identified by a hash of your git `origin` remote (see [How a project is identified](#how-a-project-is-identified)); the `project` field is only its display name, taken from the scanned folder (`--repo`, default: the current directory) or `--project`. `vex --sync` sends no git remote, branch or ref. Branch previews come with a later CLI release.
 - **Identical syncs don't create a new history row.** If nothing changed, only `last_sync_at` is bumped. Syncs are unlimited on every plan.
 - **A refused upload fails the run.** `vex --sync` exits 1 when the upload is refused (`401`, `402`, `403`, `409`, `413`, `429`) or the Cloud is unreachable. If pulling team rules fails, the CLI warns and continues with local rules. In CI, use `continue-on-error` on the sync step if an outage shouldn't fail the build.
 
@@ -68,7 +68,8 @@ Results appear on your project page within seconds.
 }
 ```
 
-- `project` — the scanned folder's name as a URL-safe slug (hashed too when path redaction is on).
+- `project` — the display name: the scanned folder's name as a URL-safe slug (hashed when path redaction is on), or `--project`.
+- `repo_id` — optional, 64 hex characters: the hash of your git remote (CLI 0.5+). Omitted without a remote or with `--project`.
 - `findings[]` — one per vulnerability and package, with `reachability.matched_files`.
 - Paths are real relative paths unless `--redact-paths` or `vex.redact_paths: true` is set; then they are `sha256:<hex>`.
 
@@ -100,3 +101,179 @@ capyshield pq --sync -- npm ci
 - On every plan, the dashboard shows each project's latest report within your plan's history window (30 days on Free, 1 year on Team, 5 years on Business). A token bound to one project can only report for that project.
 
 See [Post-quantum readiness](/commands/post-quantum/) for the command itself.
+
+## How a project is identified
+
+From CLI 0.5, every `--sync` (`vex`, `guard`, `pq` and the offline scanners) sends a `repo_id` next to the `project` name, so a laptop clone and a CI checkout with different folder names land on the same project, with no configuration.
+
+`repo_id` is the SHA-256 of your `origin` remote, normalised: scheme, credentials, port and a trailing `.git` or `/` are dropped and the rest is lowercased. `git@github.com:Org/Repo.git` and `https://github.com/org/repo` both become `github.com/org/repo`. The CLI reads it with `git remote get-url origin` in the scanned folder.
+
+- **Monorepos.** When you scan a subfolder of the repository, its path from the git root (`#services/api`, lowercase) is added before hashing, so two folders of one repository stay two projects.
+- **`--project <name>` wins.** An explicit name is sent (cleaned to a URL-safe slug) and `repo_id` is left out, so the Cloud keys on that name. Pass the same `--project` everywhere to make runs converge without a remote.
+- **No remote, no git, or a local remote** (`file://`, a path): no `repo_id`, and the folder name identifies the project as before.
+- **Only the hash is sent.** Never the remote URL, credentials or the subfolder path. Two URLs that differ only in credentials give the same hash.
+- The GET calls that carry the project (team VEX rules, team egress policy) also send `repo_id` as a query parameter.
+
+## Security reports: `scan`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report` (CLI 0.5+)
+
+The offline scanners can sync the findings they print, so the dashboard shows one *Security report* per project: a summary by severity and module, the findings table, an SBOM card and the history of runs. Add `--sync` to any of `scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `sbom generate` and `report generate`:
+
+```bash
+capyshield scan . --sync --dry-run   # print the exact payload, send nothing (needs no token)
+export CAPYSHIELD_TOKEN=<token>
+capyshield scan . --sync
+```
+
+The scan prints and sets its exit code first. A failed sync only prints a warning on stderr: the exit codes `6` to `10` are unchanged. A missing token, or an API URL that isn't `https://` (plain `http://` is allowed only for `localhost`), stops the command before it scans, so the token is never sent unencrypted.
+
+`POST /v1/reports/sync` with the same Bearer token, at most 500 KB. Any other field is refused with `400`:
+
+```json
+{
+  "project": "my-repo",
+  "generated_at": "2026-12-15T10:00:00Z",
+  "cli_version": "0.5.0",
+  "command": "scan",
+  "modules": ["secrets", "actions", "container", "k8s", "agent", "sbom"],
+  "repo_id": "9f2c…64 hex characters…",
+  "environment": "ci",
+  "ci_provider": "github",
+  "ref": "main",
+  "commit": "9aa46f4d3a03ad17d659a16f534faba7758c6f38",
+  "findings": [
+    { "module": "k8s", "rule": "k8s-privileged", "severity": "critical", "file": "file-31dead7de", "line": 13,
+      "message": "Deployment/web container `app` runs privileged" }
+  ],
+  "sbom": { "components": 120, "ecosystems": { "npm": 118, "cargo": 2 }, "purls": ["pkg:npm/express@4.17.1"] }
+}
+```
+
+- `command` is `scan`, `secrets`, `container`, `k8s`, `agent`, `sbom` or `report`; `modules` lists the scanners that ran (`scan` and `report` run all of them). `sbom` appears only when a lockfile was found.
+- `file` is `file-<8 hex>`, a hash of the relative path, unless you pass `--send-paths` (real relative paths; ignored when `vex.redact_paths: true`). Absolute paths are never sent: a path inside a message becomes `<path>`.
+- `message` is at most 300 characters. Secret findings carry the rule and a `sha256:` fingerprint, never the value.
+- At most 2000 findings are sent, most severe first; the CLI warns how many were dropped. `sbom` sends counts, ecosystems and package URLs (at most 3000), never paths. Over 500 KB the CLI sends nothing and tells you to scan a smaller folder, use `--exclude` (`secrets scan`) or drop `--send-paths`.
+- Only what you see is sent: `--exclude`, allowlists and baselines have already been applied.
+
+## CI/CD and local runs
+
+Syncs come from pipelines and from laptops. The CLI records where a run came from, so the dashboard can label CI and local runs apart: `environment` (`ci` or `local`), the `ci_provider`, the branch or tag (`ref`) and the `commit`. They are read from the provider's own variables (GitHub Actions, GitLab CI, CircleCI, Jenkins, Azure Pipelines, Bitbucket Pipelines, Buildkite, or a plain `CI=true`), else from `git` on your machine. Remotes, authors, commit messages and every other environment variable stay out. Override with `--environment ci|local` and `--ref <name>`.
+
+<Callout type="info" title="In plain terms">
+A run from CI is the official result for a branch; a run from your laptop is a local check. The dashboard shows both, and labels which is which.
+</Callout>
+
+**Project identity.** A CI checkout often lives in a folder with a different name than your clone, but both have the same git remote, so they already land on one project (see [How a project is identified](#how-a-project-is-identified)). You only need `--project <name>` for unusual setups, such as a checkout with no `origin` remote or a mirror with a different remote. Use the same name everywhere (it also works on `vex --sync`, `pq --sync` and `guard --sync`):
+
+```bash
+capyshield scan . --sync --project my-repo
+```
+
+Store the token as a secret or masked variable named `CAPYSHIELD_TOKEN` in your CI, never in the repository. Every example below installs the CLI with `npx` (the cheapest route on runners that have Node; see [Installation](/installation/) for others), runs `capyshield scan . --sync` only on the default branch and on pull or merge requests, and leaves `--project` out because the git remote already identifies the project.
+
+**GitHub Actions** (Settings, Secrets and variables, Actions, New repository secret):
+
+```yaml
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  capyshield:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: npx --yes capyshield scan . --sync
+        env:
+          CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
+```
+
+**GitLab CI** (Settings, CI/CD, Variables, masked):
+
+```yaml
+capyshield:
+  image: node:22
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - npx --yes capyshield scan . --sync
+```
+
+**Bitbucket Pipelines** (Repository settings, Repository variables, Secured):
+
+```yaml
+pipelines:
+  branches:
+    main:
+      - step:
+          image: node:22
+          script:
+            - npx --yes capyshield scan . --sync
+  pull-requests:
+    '**':
+      - step:
+          image: node:22
+          script:
+            - npx --yes capyshield scan . --sync
+```
+
+**Azure Pipelines** (Pipelines, Library or pipeline Variables, keep this value secret; secret variables are not passed to scripts automatically, so map it):
+
+```yaml
+trigger: [main]
+pr: [main]
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - script: npx --yes capyshield scan . --sync
+    displayName: CapyShield
+    env:
+      CAPYSHIELD_TOKEN: $(CAPYSHIELD_TOKEN)
+```
+
+**Jenkins** (Manage Jenkins, Credentials, a "Secret text" credential with the id `capyshield-token`):
+
+```groovy
+pipeline {
+  agent { docker { image 'node:22' } }
+  stages {
+    stage('CapyShield') {
+      when { anyOf { branch 'main'; changeRequest() } }
+      environment { CAPYSHIELD_TOKEN = credentials('capyshield-token') }
+      steps { sh 'npx --yes capyshield scan . --sync' }
+    }
+  }
+}
+```
+
+**CircleCI** (Project settings, Environment variables):
+
+```yaml
+version: 2.1
+jobs:
+  capyshield:
+    docker: [{ image: cimg/node:22.0 }]
+    steps:
+      - checkout
+      - run: npx --yes capyshield scan . --sync
+workflows:
+  capyshield:
+    jobs:
+      - capyshield:
+          filters: { branches: { only: main } }
+```
+
+Locally:
+
+```bash
+export CAPYSHIELD_TOKEN=<token>
+capyshield scan . --sync
+```
+
+**Which hosts and CI systems are recognised.** The project identity works with any git host (GitHub, GitLab, Bitbucket Cloud and Server, Azure DevOps, Gitea and Forgejo, AWS CodeCommit, SourceHut and self-hosted servers): the ssh remote on your laptop and the https remote in CI give the same project, including `ssh.github.com`, `altssh.gitlab.com`, Azure's three URL styles and CodeCommit's `codecommit::` helper. The CI badge, branch and commit are filled in for GitHub Actions, GitLab CI, Bitbucket Pipelines, Azure Pipelines, CircleCI, Jenkins, Buildkite, TeamCity, Travis CI, Drone, Woodpecker, AWS CodeBuild, Google Cloud Build, Semaphore, Codefresh and Gitea or Forgejo Actions; any other system that sets `CI=true` is labelled `other`. A self-hosted server that serves ssh and https under different path prefixes can't be matched automatically: pass the same `--project <name>` on both sides.
+
+Sync from CI on pushes to the default branch and on pull requests, not on every local save: each plan has an hourly cap on report syncs per project (see [Plans](/cloud/plans/)). When you hit it, the CLI prints `sync limit reached for this project; try again in N min` and carries on; the exit code does not change. A report identical to the last one is not stored again, and the CLI says `no changes since the last report`.
+
+A token can be bound to one project, so a CI token can only report for it. The dashboard keeps the history of runs for your plan's window; history, retention and limits are the same as for post-quantum reports. Pin the version you install in CI to a release that has `--sync` on these commands (0.5 or later).

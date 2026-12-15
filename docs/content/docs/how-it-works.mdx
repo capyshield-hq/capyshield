@@ -87,6 +87,8 @@ The payload contains vulnerability ids, <Term id="purl">purls</Term>, statuses a
 
 <img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/cloud-sync-optional-2.svg`} alt="guard --sync sequence: pull the team egress policy, run the command with the token removed from its environment, then report blocked hosts to CapyShield Cloud" style={{ width: '100%', height: 'auto' }} />
 
+The offline scanners (`scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `sbom generate`, `report generate`) sync from CLI 0.5 with the same flag. After the findings are printed and the exit code is decided, `--sync` posts the same findings with hashed file names (or real relative paths with `--send-paths`), messages cut to 300 characters and scrubbed of absolute paths, plus a run label (CI or local, provider, branch, commit) and a `repo_id`, the hash of your git remote, so one repository is one project everywhere. `--dry-run` prints the payload instead. A failed sync only warns; exit codes `6` to `10` don't change.
+
 The team policy rejects unknown fields. If the pull or the report fails, `guard` warns and keeps enforcing the local policy; the <Term id="exit-code">exit code</Term> still reflects blocked <Term id="egress">egress</Term>.
 
 ## Workflow audit: `actions`

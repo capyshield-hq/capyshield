@@ -73,6 +73,12 @@ Each finding also carries a remediation hint, trimmed here.
 | `agent mcp scan` | `[PATH]` | `.` | MCP config file or directory of them |
 | `agent mcp scan` | `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
 | `agent mcp scan` | `--fail-on <FAIL_ON>` | `high` | Exit `10` if any finding is at or above this severity: `critical`, `high`, `medium` or `low` |
+| `agent mcp scan` | `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (CLI 0.5+; needs `CAPYSHIELD_TOKEN`) |
+| `agent mcp scan` | `--dry-run` | off | Print the exact payload on stderr instead of sending it (needs no token) |
+| `agent mcp scan` | `--send-paths` | off | Send real relative file paths instead of `file-<hash>` names |
+| `agent mcp scan` | `--project <NAME>` | git remote | Cloud project name. Overrides the automatic identity from your `origin` remote (see [Sync](/cloud/sync/#how-a-project-is-identified)) |
+| `agent mcp scan` | `--environment <ENV>` | detected | Label the run `ci` or `local` |
+| `agent mcp scan` | `--ref <NAME>` | detected | Branch or tag to record |
 | `agent doctor` | `--agent <AGENT>` | none | Agent to check for on PATH (same values as `agent init`) |
 | `agent doctor` | `--dir <DIR>` | `.` | Project directory |
 | `agent policy validate` | `--dir <DIR>` | `.` | Project directory |
@@ -80,3 +86,15 @@ Each finding also carries a remediation hint, trimmed here.
 | `agent run` | `--profile <PROFILE>` | none | Agent profile name from `capyshield.yaml` `agents:` (e.g. `strict`, `claude`) |
 | `agent run` | `--config <CONFIG>` | `./capyshield.yaml` if present | Policy file |
 | `agent run` | `--tls <TLS>` | policy `egress.tls_inspection` (`sni`) | TLS handling: `sni` (no decryption) or `mitm` (inspect HTTPS payloads with a local CA) |
+
+## Sync to CapyShield Cloud
+
+Add `--sync` (CLI 0.5+) to keep this result in your dashboard's *Security report* section, after the command has printed its findings and set its exit code:
+
+```bash
+capyshield agent mcp scan . --sync --dry-run   # preview the payload, nothing is sent
+export CAPYSHIELD_TOKEN=<token>
+capyshield agent mcp scan . --sync
+```
+
+It sends the findings the scan printed (rule, severity, line, a short message), never the contents of a config. File names are hashed (`file-1a2b3c4d`) unless you pass `--send-paths`; source code, secret values and absolute paths are never sent. A failed sync prints a warning and does not change the exit code. See [Sync to the Cloud](/cloud/sync/) for the payload and for running this in CI.
