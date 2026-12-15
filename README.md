@@ -54,7 +54,7 @@ CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glib
 | **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), with a SHA-256 checksum and SLSA build provenance for every archive |
 | **GitHub Actions** | `uses: capyshield-hq/capyshield/action@ef9a07fba5bbb936e4d5f2284510c11ace84bd3c # v0.4.1` (pin the commit; the `version` input picks the binary, default `latest`) |
 
-More install details, including release verification, are in the [installation guide](https://docs.capyshield.com/installation).
+More install details, including how to update and release verification, are in the [installation guide](https://docs.capyshield.com/installation).
 
 ## Quickstart
 
