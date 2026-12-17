@@ -1,12 +1,12 @@
 ---
 title: 'Domain scans'
-description: 'A CapyShield domain scan checks the outside of a domain you own, without attacking it, and lists each finding with its evidence and the steps to fix it.'
+description: 'A CapyShield domain scan checks the outside of a domain you own and lists each finding with its evidence and the steps to fix it.'
 ---
 
-A domain scan checks the outside of a domain you own, without attacking it, and lists what to fix: the evidence and the steps for each finding. Every plan includes it (Free: one scan every 7 days; Team and Business: daily scans and re-scan schedules, see [Limits](#limits)); owners and admins start scans, members can read the results.
+A domain scan checks the outside of a domain you own and lists what to fix: the evidence and the steps for each finding. Every plan includes it (Free: one scan every 7 days; Team and Business: daily scans and re-scan schedules, see [Limits](#limits)); owners and admins start scans, members can read the results.
 
 <Callout type="info" title="In plain terms">
-It looks at your domain the way anyone on the internet can (DNS records, certificates, web pages, open ports) and tells you what an attacker could notice, with no attack traffic.
+It looks at your domain the way anyone on the internet can (DNS records, certificates, web pages, open ports) and tells you what an attacker could notice. The Quick check only reads; the Full check also runs active tests that send harmless test input to your forms and parameters.
 </Callout>
 
 ## Add the DNS record
@@ -37,8 +37,8 @@ The name is `_capyshield` plus your domain. Most providers add the domain for yo
 
 `Scan…` opens a dialog with two presets and a checklist, each check explained in plain words. Tick or untick anything to make your own mix.
 
-- **Quick check:** email and DNS protection (SPF, DMARC, CAA), subdomains, forgotten DNS entries, website safety headers, HTTPS (whether the site serves it and sends http:// visitors there), certificates (expiry, name, trust), a page crawl, exposed files such as `/.env` and `/.git/config` (more than a thousand well-known names, asked once each, slowly), and known weaknesses and risky settings.
-- **Full check:** everything in Quick plus open ports, outdated JavaScript libraries, WordPress plugins (only when WordPress is found), a passive web audit, web server checks, HTTPS strength and more subdomain sources. These make more requests and take longer.
+- **Quick check:** email and DNS protection (SPF, DMARC, CAA), subdomains, forgotten DNS entries, website safety headers, HTTPS (whether the site serves it and sends http:// visitors there), certificates (expiry, name, trust), a page crawl, exposed files such as `/.env` and `/.git/config` (more than a thousand well-known names, asked once each, slowly), known weaknesses and risky settings, and a passive web audit (ZAP baseline).
+- **Full check:** everything in Quick plus open ports, outdated JavaScript libraries, WordPress plugins (only when WordPress is found), web server checks, HTTPS strength, more subdomain sources and active tests: an active web audit (ZAP full scan, in place of the passive one), injection checks (Wapiti), cross-site scripting (dalfox) and SQL injection (sqlmap, lowest risk setting, never reads data out). Active tests send test input, so they can fill your logs and create test records. These make more requests and take longer.
 - **Custom:** any selection. Checks marked `Heavier` are off in the Quick check.
 
 `Repeat this scan` in the same dialog re-runs your selection every day, week or month.
@@ -47,7 +47,7 @@ The name is `_capyshield` plus your domain. Most providers add the domain for yo
 
 - Only domains you verified, and only their own subdomains.
 - Only public internet addresses: a subdomain that points to a private or internal address is skipped, and if the domain itself does, the scan doesn't run.
-- No attack payloads, no password guessing, no denial-of-service tools. Request rates are capped.
+- Quick sends no attack payloads. Full sends test input (injection and cross-site scripting tests) only to the pages and parameters it found, at capped rates. Never password guessing or denial-of-service tools.
 - A tool that fails is reported and the rest of the scan still completes.
 - If your site answers on neither HTTPS nor HTTP, the web checks are skipped ("Site not reachable over HTTP or HTTPS") instead of waiting. A site that only answers on HTTP is scanned over HTTP and gets a "Site doesn't serve HTTPS" finding.
 
