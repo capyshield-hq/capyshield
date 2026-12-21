@@ -35,6 +35,8 @@ trivy fs --format json -o trivy-report.json my-app/
 capyshield vex --input trivy-report.json --repo my-app/ --output release.openvex.json
 
 #    OSV-Scanner works too: osv-scanner scan source --format json -r my-app/ > osv.json
+#    No scanner? With CAPYSHIELD_TOKEN set (CLI 0.4.2+), leave out --input: vex looks the
+#    lockfiles up in CapyShield's OSV mirror, sending only package names and versions.
 
 # 4. Hand the VEX back to your scanner. not_affected findings are suppressed.
 trivy fs --vex release.openvex.json my-app/

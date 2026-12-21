@@ -140,6 +140,12 @@ export const GLOSSARY = {
     definition: "An open, minimal file format for VEX statements that scanners such as Trivy and Grype can read.",
     href: "https://github.com/openvex/spec",
   },
+  osv: {
+    term: "OSV",
+    definition:
+      "Open Source Vulnerabilities: an open database of known vulnerabilities in open-source packages, gathered from GitHub, PyPI, Go, RustSec and others. CapyShield keeps its own copy.",
+    href: "https://osv.dev/",
+  },
   pii: {
     term: "PII",
     definition:

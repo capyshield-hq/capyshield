@@ -132,7 +132,7 @@ The scan prints and sets its exit code first. A failed sync only prints a warnin
 {
   "project": "my-repo",
   "generated_at": "2026-12-15T10:00:00Z",
-  "cli_version": "0.4.1",
+  "cli_version": "0.4.2",
   "command": "scan",
   "modules": ["secrets", "actions", "container", "k8s", "agent", "sbom"],
   "repo_id": "9f2c…64 hex characters…",
@@ -152,7 +152,21 @@ The scan prints and sets its exit code first. A failed sync only prints a warnin
 - `file` is `file-<8 hex>`, an unsalted hash of the relative path (a pseudonym: common names like `Dockerfile` or `.env` can be guessed from it, so it hides paths from casual readers, not from a determined one), unless you pass `--send-paths` (real relative paths; ignored when `vex.redact_paths: true`). Absolute paths are never sent: a path inside a message becomes `<path>`.
 - `message` is at most 300 characters. Secret findings carry the rule and a `sha256:` fingerprint, never the value.
 - At most 2000 findings are sent, most severe first; the CLI warns how many were dropped. `sbom` sends counts, ecosystems and package URLs (at most 3000), never paths. Over 500 KB the CLI sends nothing and tells you to scan a smaller folder, use `--exclude` (`secrets scan`) or drop `--send-paths`.
-- Only what you see is sent: `--exclude`, allowlists and baselines have already been applied.
+- Only what you see is sent: `--exclude`, allowlists and baselines have already been applied. `scan` reads `.capyshield/allowlist` at the repository root on its own (CLI 0.4.2+): one entry per line, a path glob, `rule:<id>` or `fingerprint:sha256:<hex>`.
+
+### The project page
+
+Each project page has three tabs:
+
+- **Dependency vulnerabilities**: the latest `vex` result, with VEX statuses.
+- **Security report**: findings grouped into issues (one secret in many files is one issue), each with a plain title and **What to do**. **Open** and **Dismissed** tabs split them.
+- **Run history**: every run, with search, a source filter (**Your CI pipelines**, **GitHub App**, **Developer machines**) and **Newer** / **Older** pages.
+
+### Dismiss an issue
+
+Members with the `rules.write` permission (the same one that edits [rules](/cloud/rules/)) can dismiss an issue as **False positive**, **Used in tests**, **Accepted risk** or **Other**. **Other** needs a note; the rest take an optional one. The issue moves to **Dismissed** with who and when, and **Reopen** brings it back.
+
+A dismissed issue stays dismissed in later runs. It no longer counts as open, doesn't fail the [GitHub App](/cloud/github-app/) check, and doesn't fail `capyshield scan --sync --fail-on`: the CLI fetches the team's dismissals before it sets the exit code. To keep an issue out of every scan from the repository itself, use `.capyshield/allowlist` instead.
 
 ## CI/CD and local runs
 

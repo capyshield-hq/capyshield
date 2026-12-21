@@ -80,6 +80,29 @@ capyshield scan my-app/ --format sarif -o capyshield.sarif
 
 For an interactive HTML report of the same findings, use [`report generate --format html`](/commands/report/).
 
+## Test data and false positives
+
+Keep findings you have decided about out of the report (and out of `--sync`) with a `.capyshield/allowlist` file in
+the folder you scan (CLI 0.4.2+). One entry per line, `#` for comments:
+
+```text
+# Fixtures for the login tests
+tests/fixtures/**
+# This value is a documented example, not a key
+fingerprint:sha256:d3a5fd0133b7
+# Not relevant to this project
+rule:base-image-latest
+```
+
+- A path glob leaves out everything found under it.
+- `fingerprint:sha256:<hex>` leaves out one secret value wherever it appears: the fingerprint is the one in the
+  finding's message (12 hex characters, or the full sha256).
+- `rule:<id>` leaves out a rule everywhere: use it sparingly.
+
+The file is part of the repository, so each entry goes through code review. The scan prints how many findings it left
+out. A real secret must be rotated, not allowlisted. In CapyShield Cloud you can also dismiss an issue from the
+project page (false positive, used in tests or accepted risk) without changing the repository.
+
 ## Sync to CapyShield Cloud
 
 Add `--sync` (CLI 0.4.1+) to keep this result in your dashboard's *Security report* section, after the command has printed its findings and set its exit code:

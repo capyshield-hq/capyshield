@@ -83,7 +83,7 @@ For security and compliance teams. Start it from Billing with a 14-day free tria
 
 ### What counts as an active project?
 
-A project that synced in the billing period (Team: your subscription period; Free: the UTC calendar month). A project is identified by its repository (the git remote, hashed on your machine) or by `--project`, so laptop and CI runs of the same repository count once. Any sync, `vex` or a scanner report, makes it active. Archived projects never count, and an idle project frees its place until it syncs again.
+A project that synced in the billing period (Team: your subscription period; Free: the UTC calendar month). A project is identified by its repository (the git remote, hashed on your machine) or by `--project`, so laptop and CI runs of the same repository count once. Any sync, `vex` or a scanner report, makes it active, and so does a [GitHub App](/cloud/github-app/) scan of that repository. Archived projects never count, and an idle project frees its place until it syncs again.
 
 ### Why is yearly the default?
 

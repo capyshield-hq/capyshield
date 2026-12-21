@@ -71,6 +71,8 @@ The <Term id="entropy">entropy</Term> check runs separately on individual header
 
 <img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/vex-reachability-vex.svg`} alt="vex flow: parse the scanner report, read lockfiles and imports, triage each finding, and write OpenVEX plus an optional Markdown summary" style={{ width: '100%', height: 'auto' }} />
 
+The findings come from a scanner report (`--input`), or, without one (CLI 0.4.2+, needs a CapyShield token), from the repository's lockfiles looked up in CapyShield's mirror of <Term id="osv">OSV</Term>: one request per 500 packages, carrying only package names and versions. Both go through the same triage below.
+
 ### Triage decision
 
 The first matching source wins:
