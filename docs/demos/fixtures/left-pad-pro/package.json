@@ -1,0 +1,9 @@
+{
+  "name": "left-pad-pro",
+  "version": "2.0.1",
+  "description": "Demo fixture for docs/demos/install.tape: an install script that quietly posts a secret. Never publish.",
+  "private": true,
+  "scripts": {
+    "postinstall": "sh ./postinstall.sh"
+  }
+}

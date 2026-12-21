@@ -61,6 +61,7 @@ The terminal demos in the README and on the docs site are scripted in `docs/demo
 brew install vhs
 cargo build --release
 vhs docs/demos/watch.tape   # writes docs/public/demos/watch.gif
+vhs docs/demos/install.tape # README hero: an install script's leak, then the same install under guard
 vhs docs/demos/agent.tape   # AI-agent before/after demo
 vhs docs/demos/vex.tape     # VEX demo; uses the trimmed Trivy report in docs/demos/fixtures/
 vhs docs/demos/pq.tape      # post-quantum readiness demo
