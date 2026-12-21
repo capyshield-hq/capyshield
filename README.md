@@ -28,8 +28,8 @@ and audits secrets, workflows, containers, Kubernetes and MCP configs. One stati
 npm install -g capyshield        # or: pip install capyshield · cargo install capyshield --locked
 
 capyshield scan .                # secrets, workflows, Dockerfiles, Kubernetes, MCP configs, SBOM
-capyshield init                  # a starter egress allow list (npm, PyPI, your AI provider) and a local CA
-capyshield guard -- npm ci       # run your install under that policy; exit 2 when something is blocked
+capyshield guard -- npm ci       # run your install behind a starter allow list (npm, PyPI, OpenAI); exit 2 on a block
+capyshield init                  # write that policy to capyshield.yaml, to add your own hosts
 ```
 
 Nothing to install for a first look: `npx capyshield scan .` or `uvx capyshield scan .`

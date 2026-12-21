@@ -3,6 +3,6 @@
 b='\033[1m'; g='\033[1;32m'; d='\033[2m'; r='\033[0m'
 printf "\n  ${b}CapyShield stops secrets leaving your installs, builds and AI agents.${r}\n\n"
 printf "  ${g}npm i -g capyshield${r}         ${d}# or pip install capyshield, cargo install capyshield${r}\n"
-printf "  ${g}capyshield init${r}             ${d}# an allow list for npm, PyPI and your AI provider${r}\n"
-printf "  ${g}capyshield guard --${r} npm ci  ${d}# or your build, tests, or: claude, codex, cursor-agent${r}\n\n"
+printf "  ${g}capyshield guard --${r} npm ci  ${d}# or your build, tests, or an AI agent${r}\n"
+printf "  ${g}capyshield init${r}             ${d}# write the allow list to add your own hosts${r}\n\n"
 printf "  ${d}Free and open source (Apache 2.0) · runs locally · no account · docs.capyshield.com${r}\n"

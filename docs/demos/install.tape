@@ -29,13 +29,13 @@ Type "attacker-log"
 Enter
 Sleep 3s
 
-# capyshield init (one time: an allow list for npm, PyPI and the AI provider) runs off screen; the caption says so.
+# No capyshield.yaml: guard applies its starter policy (CLI 0.4.2+) and says so.
 Hide
-Type `rm -rf node_modules package-lock.json "$DEMO_LEAK" && capyshield init >/dev/null 2>&1 && clear`
+Type `rm -rf node_modules package-lock.json "$DEMO_LEAK" && clear`
 Enter
 Show
 
-Type "# The same install, behind CapyShield (after a one-time capyshield init)."
+Type "# The same install, behind CapyShield."
 Enter
 Type "capyshield guard -- npm install left-pad-pro"
 Enter
