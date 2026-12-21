@@ -671,11 +671,25 @@ async fn guard(
     project: Option<String>,
     command: Vec<String>,
 ) -> Result<u8, String> {
-    // Without a policy file, guard still enforces the builtin secret/ENV/PII checks.
-    let mut cfg = load_config(config, Path::new("."))?.unwrap_or_else(|| Config {
-        mode: Mode::Enforce,
-        ..Config::default()
-    });
+    // Without a policy file, guard enforces the starter policy `capyshield init` writes (npm, PyPI and OpenAI allowed,
+    // known exfiltration hosts denied) and says so: an empty allow list would let every other host through.
+    let mut cfg = match load_config(config, Path::new("."))? {
+        Some(cfg) => cfg,
+        None => {
+            eprintln!(
+                "{} no capyshield.yaml: starter policy (npm, PyPI and OpenAI allowed, every other host blocked)\n            \
+                 run `capyshield init` to write it and add your own hosts",
+                "capyshield:".yellow().bold()
+            );
+            // Only its egress policy: the rest (e.g. `vex.redact_paths`, which names the --sync project) keeps the
+            // defaults it had, so a team's guard reports stay on the same Cloud project.
+            Config {
+                mode: Mode::Enforce,
+                egress: Config::parse(capyshield_policy::TEMPLATE)?.egress,
+                ..Config::default()
+            }
+        }
+    };
     match mode.as_deref() {
         None => {}
         Some("audit") => cfg.mode = Mode::Audit,
