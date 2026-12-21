@@ -84,9 +84,19 @@ jobs:
           path: dist
           merge-multiple: true
       - name: SLSA build provenance
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: dist/*.tar.gz
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.whl
+      # The provenance also ships as a release file (a signed Sigstore bundle with the in-toto statement), so it can
+      # be checked offline (`gh attestation verify <archive> --bundle <file> --repo capyshield-hq/capyshield`) and
+      # tools that look at release files (OpenSSF Scorecard) find it.
+      - name: Attach the provenance to the release
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: jq -c . "$BUNDLE" > "dist/capyshield-$GITHUB_REF_NAME.intoto.jsonl"
       - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
