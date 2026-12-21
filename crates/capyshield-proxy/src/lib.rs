@@ -632,6 +632,14 @@ impl Guard {
 fn announce(e: &Event) {
     if e.action != Action::Allowed {
         let verb = if e.action == Action::Blocked { "BLOCKED" } else { "AUDIT" };
+        // Red on a terminal, so a block stands out in a long install log; plain in CI logs, files and with NO_COLOR.
+        use std::io::IsTerminal;
+        let colour = std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+        let verb = if colour && e.action == Action::Blocked {
+            format!("\x1b[1;31m{verb}\x1b[0m")
+        } else {
+            verb.to_string()
+        };
         eprintln!(
             "capyshield: {verb} {}:{} ({})",
             e.destination_host,
