@@ -113,14 +113,16 @@ enum Cmd {
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
-    /// Triage a Trivy, Grype or OSV-Scanner report with local reachability and emit OpenVEX JSON
+    /// Triage Trivy, Grype or OSV-Scanner reports with local reachability and emit OpenVEX JSON
     Vex {
-        /// trivy | grype | osv (auto-detected when omitted)
+        /// trivy | grype | osv (auto-detected when omitted; applies to every --input)
         #[arg(long)]
         scanner: Option<String>,
-        /// Scanner JSON report
+        /// Scanner JSON report; repeat to merge several scanners' reports (one finding per vulnerability and package).
+        /// Without it, the repository's lockfiles are looked up in CapyShield's OSV mirror (needs CAPYSHIELD_TOKEN;
+        /// only package names and versions are sent)
         #[arg(long)]
-        input: PathBuf,
+        input: Vec<PathBuf>,
         /// Repository root to analyze
         #[arg(long, default_value = ".")]
         repo: PathBuf,
@@ -151,6 +153,10 @@ enum Cmd {
         /// OpenVEX author
         #[arg(long, default_value = "capyshield")]
         author: String,
+        /// Team VEX rules from a file (the GET /v1/vex/rules format) instead of pulling them with --sync; for a
+        /// scanner that has the rules but no token (CapyShield's GitHub App)
+        #[arg(long)]
+        team_rules: Option<PathBuf>,
     },
     /// Audit .github/workflows for unpinned actions, token exposure and script injection (offline)
     Actions {
@@ -504,6 +510,7 @@ async fn main() -> ExitCode {
             project,
             config,
             author,
+            team_rules,
         } => {
             vex(
                 scanner,
@@ -518,6 +525,7 @@ async fn main() -> ExitCode {
                 project,
                 config,
                 author,
+                team_rules,
             )
             .await
         }
@@ -1003,9 +1011,26 @@ async fn pq(
         Some(s) => capyshield_pq::parse_fail_on(&s)?,
         None => vec![],
     };
-    if command.is_empty() == targets.is_empty() {
+    if !command.is_empty() && !targets.is_empty() {
         return Err("pq needs a command after -- or host[:port] targets to probe, not both".into());
     }
+    // Neither: run the project's own install step(s), found from the lockfiles here (npm and Python in one project
+    // run one after the other, as one observation and one report).
+    let command = if command.is_empty() && targets.is_empty() {
+        let (picked, ignored) = capyshield::sbom::install_commands(std::path::Path::new("."));
+        if picked.is_empty() {
+            return Err("pq found no lockfile here: pass your install command after --, e.g. capyshield pq -- make deps".into());
+        }
+        let list: Vec<String> = picked.iter().map(|(f, c)| format!("`{c}` ({f})")).collect();
+        eprintln!("capyshield: using {}", list.join(", then "));
+        if !ignored.is_empty() {
+            eprintln!("capyshield: ignoring {} (pass a command after -- to choose)", ignored.join(", "));
+        }
+        let joined: Vec<&str> = picked.iter().map(|(_, c)| *c).collect();
+        vec!["sh".to_string(), "-c".to_string(), joined.join(" && ")]
+    } else {
+        command
+    };
     let targets = targets.iter().map(|t| parse_target(t)).collect::<Result<Vec<_>, _>>()?;
     let mut cfg = load_config(config, Path::new("."))?.unwrap_or_default();
     let cloud = if sync {
@@ -1127,10 +1152,45 @@ fn print_pq(results: &[capyshield_pq::HostResult]) {
     }
 }
 
+/// The repository's dependencies (its lockfiles, as `sbom` reads them) looked up in CapyShield's OSV mirror, 500
+/// package URLs a request. Needs a token: a CLI token, or the GitHub App scanner's short-lived lookup token.
+async fn osv_lookup(repo: &std::path::Path) -> Result<Vec<capyshield_vex::Finding>, String> {
+    let (components, _, ecosystems) = capyshield::sbom::generate(repo)?;
+    let purls: Vec<String> = components
+        .into_iter()
+        .map(|c| c.purl)
+        .filter(|p| {
+            ["pkg:npm/", "pkg:pypi/", "pkg:golang/", "pkg:cargo/", "pkg:maven/"]
+                .iter()
+                .any(|t| p.starts_with(t))
+        })
+        .collect();
+    if purls.is_empty() {
+        eprintln!("capyshield: no supported lockfile found (package-lock.json, poetry.lock, requirements.txt, go.mod, Cargo.lock)");
+        return Ok(vec![]);
+    }
+    let client = capyshield_sync::Client::from_env()
+        .map_err(|e| format!("{e}: looking dependencies up needs a token, or pass --input with a scanner report"))?;
+    let mut found = vec![];
+    for chunk in purls.chunks(500) {
+        let answer = client
+            .osv_query(chunk)
+            .await
+            .map_err(|e| format!("dependency lookup failed: {e}"))?;
+        found.extend(capyshield_vex::from_osv(&answer));
+    }
+    eprintln!(
+        "capyshield: looked up {} packages ({}) in CapyShield's vulnerability database",
+        purls.len(),
+        ecosystems.join(", ")
+    );
+    Ok(capyshield_vex::merge_findings(vec![found]))
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn vex(
     scanner: Option<String>,
-    input: PathBuf,
+    input: Vec<PathBuf>,
     repo: PathBuf,
     output: Option<PathBuf>,
     summary: Option<PathBuf>,
@@ -1141,10 +1201,30 @@ async fn vex(
     project: Option<String>,
     config: Option<PathBuf>,
     author: String,
+    team_rules: Option<PathBuf>,
 ) -> Result<u8, String> {
     let cfg = load_config(config, &repo)?.unwrap_or_default();
-    let text = std::fs::read_to_string(&input).map_err(|e| format!("{}: {e}", input.display()))?;
-    let (kind, findings) = capyshield_vex::parse_report(&text, scanner.as_deref())?;
+    // Several reports merge into one list, triaged and synced once; the scanner name lists each kind, sorted
+    // ("grype-osv-trivy"), and stays "trivy" for one report, as before.
+    let (mut kinds, mut lists) = (Vec::new(), Vec::new());
+    if input.is_empty() {
+        kinds.push(capyshield_vex::OSV_MIRROR);
+        lists.push(osv_lookup(&repo).await?);
+    }
+    for p in &input {
+        let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let (k, f) = capyshield_vex::parse_report(&text, scanner.as_deref()).map_err(|e| format!("{}: {e}", p.display()))?;
+        kinds.push(k);
+        lists.push(f);
+    }
+    kinds.sort_unstable();
+    kinds.dedup();
+    let kind = kinds.join("-");
+    let findings = if lists.len() == 1 {
+        lists.pop().unwrap_or_default()
+    } else {
+        capyshield_vex::merge_findings(lists)
+    };
     let analysis = capyshield_reach::analyze(&repo, &cfg.vex.exclude_paths, &cfg.vex.ecosystems)?;
     let rules_path = repo.join(&cfg.vex.local_rules_file);
     let local_rules = match std::fs::read_to_string(&rules_path) {
@@ -1160,15 +1240,21 @@ async fn vex(
     } else {
         None
     };
-    let cloud_rules = match &client {
-        Some(c) => match c.pull_vex_rules(&project, repo_id.as_deref()).await {
-            Ok(t) => capyshield_vex::parse_rules(&t).map_err(|e| format!("cloud rules: {e}"))?,
-            Err(e) => {
-                eprintln!("capyshield: could not pull cloud VEX rules ({e}); continuing with local rules");
-                vec![]
-            }
+    let cloud_rules = match (&team_rules, &client) {
+        (Some(p), _) => {
+            let t = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            capyshield_vex::parse_rules(&t).map_err(|e| format!("{}: {e}", p.display()))?
+        }
+        (None, client) => match client {
+            Some(c) => match c.pull_vex_rules(&project, repo_id.as_deref()).await {
+                Ok(t) => capyshield_vex::parse_rules(&t).map_err(|e| format!("cloud rules: {e}"))?,
+                Err(e) => {
+                    eprintln!("capyshield: could not pull cloud VEX rules ({e}); continuing with local rules");
+                    vec![]
+                }
+            },
+            None => vec![],
         },
-        None => vec![],
     };
 
     let items = capyshield_vex::evaluate(findings, &analysis, &local_rules, &cloud_rules);
@@ -1184,7 +1270,7 @@ async fn vex(
     if let Some(p) = &summary {
         std::fs::write(p, &md).map_err(|e| format!("{}: {e}", p.display()))?;
     }
-    print_vex_summary(kind, &items, analysis.files_scanned, output.as_deref());
+    print_vex_summary(&kind, &items, analysis.files_scanned, output.as_deref());
 
     if sync || dry_run {
         let facts: Vec<_> = items
@@ -1609,7 +1695,26 @@ async fn report_cmd(
         }
         None => print!("{body}"),
     }
-    let code = report_findings(&report.findings, &fail_on, EXIT_REPORT, "report");
+    // Issues the team dismissed in CapyShield Cloud (false positive, used in tests, accepted risk) don't fail the run;
+    // they are still synced and listed there under "Dismissed". Needs --sync (a token); a failed pull counts them all.
+    let mut gating = report.findings.clone();
+    if let (Some(c), true) = (&client, sync.sync) {
+        let redact = load_config(None, &path).map_or(true, |c| c.is_some_and(|c| c.vex.redact_paths));
+        let project = project_id(&path, redact, sync.project.as_deref());
+        let rid = capyshield::cloud::repo_id(&path, sync.project.as_deref());
+        match c.pull_dismissals(&project, rid.as_deref()).await {
+            Ok(answer) => {
+                let keys = capyshield::cloud::dismissal_keys(&answer);
+                gating.retain(|f| !capyshield::cloud::is_dismissed(f, &keys));
+                let left = report.findings.len() - gating.len();
+                if left > 0 {
+                    eprintln!("capyshield: {left} finding(s) dismissed in CapyShield Cloud don't fail this run");
+                }
+            }
+            Err(e) => eprintln!("capyshield: could not pull dismissals ({e}); every finding counts"),
+        }
+    }
+    let code = report_findings(&gating, &fail_on, EXIT_REPORT, "report");
     let mut modules = vec!["secrets", "actions", "container", "k8s", "agent"];
     let purls = report.sbom.as_ref().map(|s| s.purls.as_slice());
     if purls.is_some() {

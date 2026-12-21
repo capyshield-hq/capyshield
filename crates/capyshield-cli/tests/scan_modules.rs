@@ -546,3 +546,113 @@ fn security_audit_regressions() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[test]
+fn report_honours_the_repository_allowlist() {
+    let s = scanner();
+    let dir: PathBuf = std::env::temp_dir().join(format!("capyshield-allow-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("tests/fixtures")).unwrap();
+    std::fs::create_dir_all(dir.join(".capyshield")).unwrap();
+    std::fs::write(dir.join("tests/fixtures/login.env"), format!("STRIPE_KEY={}\n", fake_stripe_key())).unwrap();
+    std::fs::write(dir.join("app.env"), format!("STRIPE_KEY={}\n", fake_stripe_key())).unwrap();
+    std::fs::write(dir.join("Dockerfile"), "FROM nginx\n").unwrap();
+
+    let all = report::aggregate(&dir, &s).unwrap();
+    assert!(
+        all.findings.iter().any(|f| f.file.starts_with("tests/fixtures/")),
+        "{:?}",
+        rules(&all.findings)
+    );
+    assert!(rules(&all.findings).contains(&"base-image-latest"));
+
+    // A path glob and a rule: the fixture and the base-image finding drop out; the real file's secret stays.
+    std::fs::write(
+        dir.join(".capyshield/allowlist"),
+        "# test data\ntests/fixtures/**\nrule:base-image-latest\n",
+    )
+    .unwrap();
+    let some = report::aggregate(&dir, &s).unwrap();
+    assert!(
+        !some.findings.iter().any(|f| f.file.starts_with("tests/fixtures/")),
+        "{:?}",
+        some.findings
+    );
+    assert!(!rules(&some.findings).contains(&"base-image-latest"));
+    assert!(some.findings.iter().any(|f| f.file == "app.env"));
+
+    // A fingerprint covers that value everywhere.
+    let fp = some.findings.iter().find(|f| f.file == "app.env").unwrap().message.clone();
+    let hex: String = fp
+        .rsplit("sha256:")
+        .next()
+        .unwrap()
+        .chars()
+        .take_while(|c| c.is_ascii_hexdigit())
+        .collect();
+    std::fs::write(dir.join(".capyshield/allowlist"), format!("fingerprint:sha256:{hex}\n")).unwrap();
+    let none = report::aggregate(&dir, &s).unwrap();
+    assert!(!none.findings.iter().any(|f| f.module == "secrets"), "{:?}", none.findings);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn pq_install_commands_follow_the_lockfiles() {
+    let dir: PathBuf = std::env::temp_dir().join(format!("capyshield-pq-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    assert_eq!(sbom::install_commands(&dir), (vec![], vec![]), "nothing to install");
+    for f in ["package-lock.json", "requirements.txt", "uv.lock"] {
+        std::fs::write(dir.join(f), "").unwrap();
+    }
+    // npm and Python in one project: both run; uv.lock wins over its exported requirements.txt.
+    let (picked, ignored) = sbom::install_commands(&dir);
+    assert_eq!(picked, vec![("package-lock.json", "npm ci"), ("uv.lock", "uv sync --frozen")]);
+    assert_eq!(ignored, vec!["requirements.txt"]);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn dismissed_issues_match_like_the_api() {
+    let keys = capyshield::cloud::dismissal_keys(&serde_json::json!({ "dismissals": [
+        { "module": "secrets", "rule": "generic_password", "match": "abcdef123456" },
+        { "module": "container", "rule": "runs-as-root", "match": "stage 1 sets no USER" },
+        { "module": "secrets" }
+    ]}));
+    assert_eq!(keys.len(), 2, "an incomplete row is skipped");
+    let f = |module: &'static str, rule: &str, message: &str, file: &str| scan::Finding {
+        module,
+        rule: rule.into(),
+        severity: "high",
+        file: file.into(),
+        line: 1,
+        message: message.into(),
+        remediation: "",
+    };
+    // The same secret value in any file: dismissed (by fingerprint); another value: not.
+    assert!(capyshield::cloud::is_dismissed(
+        &f(
+            "secrets",
+            "generic_password",
+            "generic_password detected (value redacted, sha256:ABCDEF123456)",
+            "a.env"
+        ),
+        &keys
+    ));
+    assert!(!capyshield::cloud::is_dismissed(
+        &f(
+            "secrets",
+            "generic_password",
+            "generic_password detected (value redacted, sha256:999999999999)",
+            "a.env"
+        ),
+        &keys
+    ));
+    // Config: by rule and exact message.
+    assert!(capyshield::cloud::is_dismissed(
+        &f("container", "runs-as-root", "stage 1 sets no USER", "Dockerfile"),
+        &keys
+    ));
+    assert!(!capyshield::cloud::is_dismissed(
+        &f("container", "runs-as-root", "stage 2 sets no USER", "Dockerfile"),
+        &keys
+    ));
+}

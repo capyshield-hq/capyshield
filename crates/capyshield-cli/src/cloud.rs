@@ -495,6 +495,30 @@ pub fn build(
     }
 }
 
+/// The project's dismissed issues from `GET /v1/reports/dismissals`, as `(module, rule, match)` keys.
+pub fn dismissal_keys(answer: &serde_json::Value) -> std::collections::HashSet<(String, String, String)> {
+    let field = |d: &serde_json::Value, k: &str| d.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
+    answer
+        .get("dismissals")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|d| Some((field(d, "module")?, field(d, "rule")?, field(d, "match")?)))
+        .collect()
+}
+
+/// Whether a finding is one the team dismissed. Same rule as the API's `matchOf`: a secret by its value's 12-hex
+/// fingerprint (in its message), anything else by its exact message.
+pub fn is_dismissed(f: &crate::scan::Finding, keys: &std::collections::HashSet<(String, String, String)>) -> bool {
+    let fingerprint = (f.module == "secrets")
+        .then(|| f.message.split("sha256:").nth(1))
+        .flatten()
+        .map(|t| t.chars().take(12).collect::<String>().to_ascii_lowercase())
+        .filter(|h| h.len() == 12 && h.chars().all(|c| c.is_ascii_hexdigit()));
+    let matched = fingerprint.unwrap_or_else(|| f.message.clone());
+    keys.contains(&(f.module.to_string(), f.rule.clone(), matched))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

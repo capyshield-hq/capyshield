@@ -88,6 +88,90 @@ pub fn parse_rules(text: &str) -> Result<Vec<Rule>, String> {
     Ok(file.rules)
 }
 
+/// Several scanners' findings as one list (`vex --input a.json --input b.json`): one finding per vulnerability id and
+/// package (purl), in first-seen order, with the highest severity any scanner gave it and the first fixed version any
+/// named. ponytail: the same flaw under two ids (a CVE from one scanner, its GHSA from another) stays two findings;
+/// join on advisory aliases once the parsers keep them.
+pub fn merge_findings(lists: Vec<Vec<Finding>>) -> Vec<Finding> {
+    const RANK: [&str; 6] = ["unknown", "negligible", "low", "medium", "high", "critical"];
+    let rank = |s: &str| RANK.iter().position(|r| *r == s).unwrap_or(0);
+    let mut out: Vec<Finding> = Vec::new();
+    let mut at: std::collections::HashMap<(String, String), usize> = std::collections::HashMap::new();
+    for f in lists.into_iter().flatten() {
+        match at.get(&(f.vulnerability.clone(), f.purl.clone())) {
+            Some(&i) => {
+                let kept = &mut out[i];
+                if rank(&f.severity) > rank(&kept.severity) {
+                    kept.severity = f.severity;
+                }
+                if kept.fixed_version.is_none() {
+                    kept.fixed_version = f.fixed_version;
+                }
+            }
+            None => {
+                at.insert((f.vulnerability.clone(), f.purl.clone()), out.len());
+                out.push(f);
+            }
+        }
+    }
+    out
+}
+
+/// The scanner name a lookup in CapyShield's OSV mirror syncs as.
+pub const OSV_MIRROR: &str = "capyshield-osv";
+
+/// Findings from CapyShield's OSV mirror (`POST /v1/osv/query`: `{ results: [{ purl, vulns: [{ id, aliases, severity,
+/// fixed }] }] }`), the same shape a Trivy report gives. The vulnerability is named by its CVE when it has one (what
+/// team rules and other scanners use), so a GitHub and a PyPI advisory for one CVE become one finding.
+pub fn from_osv(answer: &Value) -> Vec<Finding> {
+    let mut out = vec![];
+    for r in answer.get("results").and_then(Value::as_array).into_iter().flatten() {
+        let Some(purl) = r.get("purl").and_then(Value::as_str) else {
+            continue;
+        };
+        // pkg:<type>/<name>@<version>: the name may hold slashes (Go, npm scopes) and is percent-encoded.
+        let Some((head, version)) = purl.rsplit_once('@') else { continue };
+        let Some((ty, name)) = head.strip_prefix("pkg:").and_then(|h| h.split_once('/')) else {
+            continue;
+        };
+        let name = name.replace("%40", "@").replace("%2F", "/").replace("%2f", "/");
+        for v in r.get("vulns").and_then(Value::as_array).into_iter().flatten() {
+            let Some(id) = v.get("id").and_then(Value::as_str) else { continue };
+            let cve = std::iter::once(id)
+                .chain(
+                    v.get("aliases")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str),
+                )
+                .find(|a| a.starts_with("CVE-"));
+            let fixed = v
+                .get("fixed")
+                .and_then(Value::as_array)
+                .and_then(|f| f.first())
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let severity = v.get("severity").and_then(Value::as_str).unwrap_or("").to_string();
+            let ty = match ty {
+                "npm" => "npm",
+                "pypi" => "python",
+                other => other,
+            };
+            out.push(finding(
+                cve.unwrap_or(id).to_string(),
+                name.clone(),
+                version.to_string(),
+                fixed,
+                severity,
+                ty,
+                Some(purl.to_string()),
+            ));
+        }
+    }
+    merge_findings(vec![out])
+}
+
 /// Parse a Trivy (`--format json`), Grype (`-o json`) or OSV-Scanner (`--format json`) report.
 /// `scanner` = None auto-detects.
 pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, Vec<Finding>), String> {

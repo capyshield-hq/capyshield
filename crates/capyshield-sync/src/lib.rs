@@ -104,6 +104,18 @@ impl Client {
         Ok(String::from_utf8(body.to_vec())?)
     }
 
+    /// The project's issues dismissed in CapyShield Cloud: `{dismissals: [{module, rule, match}]}`.
+    pub async fn pull_dismissals(&self, project: &str, repo_id: Option<&str>) -> Result<serde_json::Value, BoxError> {
+        let body = self
+            .request(
+                Method::GET,
+                &format!("/v1/reports/dismissals?project={project}{}", repo_query(repo_id)),
+                None,
+            )
+            .await?;
+        Ok(serde_json::from_slice(&body)?)
+    }
+
     /// Team egress policy for a project: `{allow_presets, allow_hosts, deny_hosts}`.
     pub async fn pull_egress_policy(&self, project: &str, repo_id: Option<&str>) -> Result<String, BoxError> {
         let body = self
@@ -118,6 +130,12 @@ impl Client {
 
     pub async fn push_vex(&self, payload: &Value) -> Result<Value, BoxError> {
         self.post("/v1/vex/sync", payload).await
+    }
+
+    /// Known vulnerabilities of these package URLs from CapyShield's OSV mirror (`POST /v1/osv/query`, at most 500 a
+    /// call). Only package names and versions are sent.
+    pub async fn osv_query(&self, purls: &[String]) -> Result<Value, BoxError> {
+        self.post("/v1/osv/query", &serde_json::json!({ "purls": purls })).await
     }
 
     pub async fn push_egress_report(&self, payload: &Value) -> Result<Value, BoxError> {

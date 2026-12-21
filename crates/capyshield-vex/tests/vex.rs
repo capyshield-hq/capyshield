@@ -76,3 +76,65 @@ fn redaction_is_deterministic() {
     assert_eq!(redact("src/a.ts"), redact("src/a.ts"));
     assert!(redact("src/a.ts").starts_with("sha256:") && !redact("src/a.ts").contains("src"));
 }
+
+#[test]
+fn merge_findings_one_per_vulnerability_and_package() {
+    let (_, trivy) = parse_report(TRIVY, None).unwrap();
+    let grype = r#"{"matches":[{"vulnerability":{"id":"CVE-2021-23337","severity":"Critical"},"artifact":{"name":"lodash","version":"4.17.20","type":"npm"}},{"vulnerability":{"id":"CVE-2021-23337","severity":"Low"},"artifact":{"name":"lodash","version":"4.17.19","type":"npm"}}]}"#;
+    let (_, grype) = parse_report(grype, None).unwrap();
+    let merged = merge_findings(vec![trivy, grype]);
+    // Trivy's duplicate collapses; Grype's same CVE on the same version merges (highest severity, Trivy's fix kept);
+    // the same CVE on another version stays its own finding.
+    let keys: Vec<(&str, &str, &str)> = merged
+        .iter()
+        .map(|f| (f.vulnerability.as_str(), f.purl.as_str(), f.severity.as_str()))
+        .collect();
+    assert_eq!(
+        keys,
+        vec![
+            ("CVE-2021-23337", "pkg:npm/lodash@4.17.20", "critical"),
+            ("CVE-2022-0001", "pkg:npm/%40scope/ui@1.0.0", "low"),
+            ("CVE-2021-23337", "pkg:npm/lodash@4.17.19", "low"),
+        ]
+    );
+    assert_eq!(merged[0].fixed_version.as_deref(), Some("4.17.21"));
+}
+
+#[test]
+fn osv_mirror_answer_becomes_findings_named_by_cve() {
+    let answer = serde_json::json!({ "results": [
+        { "purl": "pkg:npm/%40babel/traverse@7.22.0", "vulns": [
+            { "id": "GHSA-67hx-6x53-jw92", "aliases": ["CVE-2023-45133"], "severity": "critical", "fixed": ["7.23.2"] }
+        ] },
+        { "purl": "pkg:pypi/django@3.2.0", "vulns": [
+            // One CVE from two databases: one finding, at the higher severity.
+            { "id": "GHSA-aaaa-bbbb-cccc", "aliases": ["CVE-2021-1"], "severity": "medium", "fixed": ["3.2.1"] },
+            { "id": "PYSEC-2021-9", "aliases": ["CVE-2021-1"], "severity": null, "fixed": [] },
+            { "id": "MAL-2026-1", "aliases": [], "severity": null, "fixed": [] }
+        ] },
+        { "purl": "pkg:gem/rails@7", "error": "unsupported" }
+    ]});
+    let f = capyshield_vex::from_osv(&answer);
+    let got: Vec<_> = f
+        .iter()
+        .map(|x| {
+            (
+                x.vulnerability.as_str(),
+                x.package.as_str(),
+                x.version.as_str(),
+                x.severity.as_str(),
+                x.fixed_version.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("CVE-2023-45133", "@babel/traverse", "7.22.0", "critical", Some("7.23.2")),
+            ("CVE-2021-1", "django", "3.2.0", "medium", Some("3.2.1")),
+            ("MAL-2026-1", "django", "3.2.0", "unknown", None),
+        ]
+    );
+    // Node and Python findings keep their ecosystem, so reachability still applies.
+    assert!(f[0].ecosystem.is_some() && f[1].ecosystem.is_some());
+}

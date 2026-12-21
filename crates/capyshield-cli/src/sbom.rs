@@ -511,3 +511,44 @@ pub fn spdx(comps: &[Component], edges: &[Edge], timestamp: &str, doc_name: &str
         "relationships": relationships,
     })
 }
+
+/// Install commands for `capyshield pq` when none is given: one per ecosystem found at `root`, chosen by its lockfile.
+/// Within an ecosystem the first lockfile in this order wins (`uv.lock` over an exported `requirements.txt`); the
+/// others are returned as ignored, so the caller can say so. Symlinks don't count (an untrusted checkout).
+pub fn install_commands(root: &Path) -> (Vec<(&'static str, &'static str)>, Vec<&'static str>) {
+    const GROUPS: &[&[(&str, &str)]] = &[
+        &[
+            ("package-lock.json", "npm ci"),
+            ("pnpm-lock.yaml", "pnpm install --frozen-lockfile"),
+            ("yarn.lock", "yarn install --immutable"),
+            ("bun.lock", "bun install --frozen-lockfile"),
+            ("bun.lockb", "bun install --frozen-lockfile"),
+        ],
+        &[
+            ("uv.lock", "uv sync --frozen"),
+            ("poetry.lock", "poetry install --no-root"),
+            ("Pipfile.lock", "pipenv sync"),
+            ("requirements.txt", "pip install -r requirements.txt"),
+        ],
+        &[("Cargo.lock", "cargo fetch")],
+        &[("go.mod", "go mod download")],
+        &[("Gemfile.lock", "bundle install")],
+        &[("composer.lock", "composer install")],
+        &[
+            ("pom.xml", "mvn -q dependency:resolve"),
+            ("gradlew", "./gradlew dependencies"),
+            ("build.gradle", "gradle dependencies"),
+            ("build.gradle.kts", "gradle dependencies"),
+        ],
+    ];
+    let here = |f: &str| root.join(f).symlink_metadata().is_ok_and(|m| m.is_file());
+    let (mut picked, mut ignored) = (vec![], vec![]);
+    for group in GROUPS {
+        let found: Vec<_> = group.iter().filter(|(f, _)| here(f)).collect();
+        if let Some(((file, cmd), rest)) = found.split_first() {
+            picked.push((*file, *cmd));
+            ignored.extend(rest.iter().map(|(f, _)| *f));
+        }
+    }
+    (picked, ignored)
+}
