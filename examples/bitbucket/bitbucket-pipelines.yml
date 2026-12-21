@@ -12,9 +12,13 @@ pipelines:
           name: CapyShield
           script:
             - npx --yes capyshield scan . --fail-on high # --sync
+            # Dependency vulnerabilities from your lockfiles, no scanner needed (CLI 0.4.2+, needs CAPYSHIELD_TOKEN):
+            # - npx --yes capyshield vex --fail-on high,critical --sync
   pull-requests:
     '**':
       - step:
           name: CapyShield
           script:
             - npx --yes capyshield scan . --fail-on high # --sync
+            # Dependency vulnerabilities from your lockfiles, no scanner needed (CLI 0.4.2+, needs CAPYSHIELD_TOKEN):
+            # - npx --yes capyshield vex --fail-on high,critical --sync

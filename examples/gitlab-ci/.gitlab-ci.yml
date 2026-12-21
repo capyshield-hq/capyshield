@@ -11,3 +11,5 @@ capyshield:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - npx --yes capyshield scan . --fail-on high # --sync
+    # Dependency vulnerabilities from your lockfiles, no scanner needed (CLI 0.4.2+, needs CAPYSHIELD_TOKEN):
+    # - npx --yes capyshield vex --fail-on high,critical --sync

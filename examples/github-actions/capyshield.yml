@@ -32,7 +32,14 @@ jobs:
       # add it as a repository secret named CAPYSHIELD_TOKEN (Settings > Secrets and variables > Actions),
       # then uncomment. The project is identified by your git remote, so CI and laptop runs share it
       # (add --project <name> only for unusual setups); the run is labelled with the branch and commit. A failed sync only warns; it never fails the build.
+      # Issues your team dismissed in the dashboard don't fail it (CLI 0.4.2+); .capyshield/allowlist is read too.
       # - run: capyshield scan . --sync
+      #   env:
+      #     CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
+
+      # No scanner to install (CLI 0.4.2+, needs CAPYSHIELD_TOKEN): leave out --input and the Trivy step, and vex looks
+      # the lockfiles up in CapyShield's OSV mirror (only package names and versions are sent):
+      # - run: capyshield vex --repo . --output release.openvex.json --summary vex-summary.md --fail-on high,critical --sync
       #   env:
       #     CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}
 
