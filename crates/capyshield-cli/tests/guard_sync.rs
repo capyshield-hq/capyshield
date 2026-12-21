@@ -101,3 +101,28 @@ fn guard_sync_without_token_is_an_error() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("--sync needs CAPYSHIELD_TOKEN"));
 }
+
+#[test]
+fn guard_without_a_policy_file_enforces_the_starter_policy() {
+    // An empty folder: no capyshield.yaml. The host isn't in the starter allow list, so it is blocked (exit 2),
+    // and guard says which policy applied.
+    let dir = std::env::temp_dir().join(format!("capyshield-starter-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_capyshield"))
+        .current_dir(&dir)
+        .env_remove("CAPYSHIELD_TOKEN")
+        .args(["guard", "--", "sh", "-c", "curl -s -o /dev/null http://not-allowed.example/"])
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.contains("no capyshield.yaml: starter policy (npm, PyPI and OpenAI allowed"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("not-allowed.example:80 (disallowed_host:not_in_allow_hosts)"),
+        "{stderr}"
+    );
+}

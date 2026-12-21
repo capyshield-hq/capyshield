@@ -14,3 +14,8 @@ steps:
     displayName: CapyShield
     # env:
     #   CAPYSHIELD_TOKEN: $(CAPYSHIELD_TOKEN)
+  # Dependency vulnerabilities from your lockfiles, no scanner needed (CLI 0.4.2+, needs CAPYSHIELD_TOKEN):
+  # - script: npx --yes capyshield vex --fail-on high,critical --sync
+  #   displayName: Dependency vulnerabilities
+  #   env:
+  #     CAPYSHIELD_TOKEN: $(CAPYSHIELD_TOKEN)

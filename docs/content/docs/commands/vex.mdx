@@ -1,13 +1,13 @@
 ---
 title: 'VEX & reachability'
-description: 'capyshield vex triages Trivy, Grype or OSV-Scanner findings by whether your code actually reaches each package, and writes the result as standard OpenVEX.'
+description: 'capyshield vex looks up your lockfiles in CapyShield''s OSV mirror, or reads Trivy, Grype or OSV-Scanner findings, triages them by whether your code actually reaches each package, and writes the result as standard OpenVEX.'
 ---
 
 <Callout type="info" title="In plain terms">
 Vulnerability scanners often report dozens of known security bugs (<Term id="cve">CVEs</Term>), but many sit in code your app never actually uses. This command checks which ones really matter for your project and records the answer in a standard <Term id="vex">VEX</Term> file, so you can focus on the few that count.
 </Callout>
 
-`capyshield vex` reads `trivy … --format json`, `grype … -o json` or `osv-scanner scan … --format json` output and derives deterministic facts for each finding:
+`capyshield vex` gets its findings one of two ways. Without `--input` (CLI 0.4.2+), it reads your lockfiles and looks the packages up in CapyShield's OSV mirror; this needs a CLI token, and only package names and versions are sent. With `--input`, it reads `trivy … --format json`, `grype … -o json` or `osv-scanner scan … --format json` output, as before. Either way it derives deterministic facts for each finding:
 
 <img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/vex.gif`} alt="capyshield vex turning 22 Trivy findings into 6 affected, 2 not affected and 14 to review, exiting 3 on high severity" width="860" />
 
@@ -33,6 +33,19 @@ capyshield vex --scanner trivy --input trivy-report.json --repo my-app/ \
 ```
 
 `--repo` defaults to the current folder, `--scanner` is auto-detected when omitted, and the <Term id="openvex">OpenVEX</Term> document goes to stdout without `--output`. `--fail-on` exits `3` when an `affected` finding has one of the listed severities.
+
+### Combine several scanners (CLI 0.4.2+)
+
+Scanners disagree at the edges (OS packages, some ecosystems, how fast a new advisory lands), so you can give `vex` more than one report. Repeat `--input`:
+
+```bash
+trivy fs --format json --output trivy.json .
+grype dir:. -o json --file grype.json
+osv-scanner scan -r --format json --output-file osv.json . || [ $? -eq 1 ]
+capyshield vex --input trivy.json --input grype.json --input osv.json --sync
+```
+
+The reports are merged into one list before triage: one finding per vulnerability and package version, with the highest severity any scanner gave it and the first fixed version any of them named. Reachability, your rules and `--fail-on` then run once, and `--sync` sends one result. The same flaw reported under two ids (a CVE by one scanner, its GHSA by another) stays two findings for now.
 
 The output is plain [OpenVEX v0.2.0](https://github.com/openvex/spec). Trivy (`--vex`), Grype, vexctl and other OpenVEX consumers can read it. The facts are recorded in each statement's `status_notes`. Set `SOURCE_DATE_EPOCH` to make the document byte-for-byte reproducible.
 
@@ -68,7 +81,8 @@ exit code: 3
 
 | Option | Default | Purpose |
 |---|---|---|
-| `--input <INPUT>` | required | Scanner JSON report |
+| `--input <INPUT>` | the OSV mirror | Scanner JSON report; repeat to merge several scanners' reports. Without it (CLI 0.4.2+), `vex` reads the repository's lockfiles (`package-lock.json`, `poetry.lock`, `requirements.txt`, `go.mod`, `Cargo.lock`) and looks them up in CapyShield's vulnerability database, a mirror of [OSV](https://osv.dev); needs `CAPYSHIELD_TOKEN`; only package names and versions are sent. Results credit their source (GitHub Advisory Database, PyPI, Go, RustSec, OpenSSF Malicious Packages, OSS-Fuzz) |
+| `--team-rules <FILE>` | pulled with `--sync` | Team VEX rules from a file (the `GET /v1/vex/rules` format) instead of pulling them; for a scanner with the rules but no token, such as CapyShield's GitHub App (CLI 0.4.2+) |
 | `--scanner <SCANNER>` | auto-detected | `trivy`, `grype` or `osv` |
 | `--repo <REPO>` | `.` | Repository root to analyze |
 | `--output <OUTPUT>` | stdout | OpenVEX output file |

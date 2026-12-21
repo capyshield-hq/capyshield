@@ -65,6 +65,18 @@ pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
             }
         }
     }
+    // The repository's own decisions: `.capyshield/allowlist` (path globs, `rule:<id>`, `fingerprint:sha256:<hex>`,
+    // the `secrets scan --allowlist` format) keeps test fixtures and false positives out of the report and the sync.
+    let allow_path = root.join(".capyshield").join("allowlist");
+    if let Ok(text) = std::fs::read_to_string(&allow_path) {
+        let allow = crate::secrets::Allowlist::parse(&text).map_err(|e| format!("{}: {e}", allow_path.display()))?;
+        let before = findings.len();
+        findings.retain(|f| !allow.allows(f));
+        let gone = before - findings.len();
+        if gone > 0 {
+            eprintln!("capyshield: {gone} finding(s) left out by .capyshield/allowlist");
+        }
+    }
     findings.sort_by(|a, b| {
         let key = |f: &Finding| {
             (

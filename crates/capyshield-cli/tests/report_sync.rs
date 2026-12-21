@@ -107,9 +107,11 @@ fn run(url: Option<&str>, dir: &Path, args: &[&str]) -> Output {
 }
 
 fn only_body(seen: &Seen) -> (String, Value) {
+    // `scan --sync` also reads the project's dismissals first (a GET, nothing sent): only the sync counts here.
     let s = seen.lock().unwrap();
-    assert_eq!(s.len(), 1, "expected exactly one request");
-    (s[0].0.clone(), serde_json::from_str(&s[0].1).unwrap())
+    let sent: Vec<_> = s.iter().filter(|r| !r.0.starts_with("GET /v1/reports/dismissals")).collect();
+    assert_eq!(sent.len(), 1, "expected exactly one sync");
+    (sent[0].0.clone(), serde_json::from_str(&sent[0].1).unwrap())
 }
 
 #[test]
@@ -428,5 +430,85 @@ fn rate_limit_and_unchanged_answers_are_explained_without_changing_the_exit_code
     assert_eq!(out.status.code(), Some(6));
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("no changes since the last report") && !err.contains("synced"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn vex_merges_several_scanners_into_one_sync() {
+    // Trivy and Grype both report CVE-2021-23337 for lodash (different severities); Grype adds a second advisory.
+    let dir = git_fixture("vexmerge");
+    std::fs::write(
+        dir.join("trivy.json"),
+        r#"{"SchemaVersion":2,"Results":[{"Target":"package-lock.json","Type":"npm","Vulnerabilities":[
+            {"VulnerabilityID":"CVE-2021-23337","PkgName":"lodash","InstalledVersion":"4.17.20","Severity":"MEDIUM","PkgIdentifier":{"PURL":"pkg:npm/lodash@4.17.20"}}]}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("grype.json"),
+        r#"{"matches":[
+            {"vulnerability":{"id":"CVE-2021-23337","severity":"High","fix":{"versions":["4.17.21"]}},"artifact":{"name":"lodash","version":"4.17.20","type":"npm"}},
+            {"vulnerability":{"id":"GHSA-x","severity":"Low"},"artifact":{"name":"lodash","version":"4.17.20","type":"npm"}}]}"#,
+    )
+    .unwrap();
+    let (url, seen) = fake_cloud(200);
+    let out = run(
+        Some(&url),
+        &dir,
+        &["vex", "--input", "trivy.json", "--input", "grype.json", "--repo", ".", "--sync"],
+    );
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let posts: Vec<Value> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.0.starts_with("POST "))
+        .map(|r| serde_json::from_str(&r.1).unwrap())
+        .collect();
+    assert_eq!(posts.len(), 1, "one sync for both reports");
+    assert_eq!(posts[0]["scanner"], "grype-trivy");
+    let findings = posts[0]["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "the shared CVE once, plus Grype's own advisory");
+    let cve = findings.iter().find(|f| f["vulnerability"] == "CVE-2021-23337").unwrap();
+    assert_eq!(cve["severity"], "high", "the highest severity either scanner gave");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn vex_team_rules_file_decides_like_pulled_team_rules_without_a_token() {
+    // The GitHub App's scanner has the team's rules but no token: --team-rules applies them (decided_by cloud_rule),
+    // and --dry-run prints the exact payload on stdout without contacting the Cloud.
+    let dir = git_fixture("vexteamrules");
+    std::fs::write(
+        dir.join("trivy.json"),
+        r#"{"SchemaVersion":2,"Results":[{"Target":"package-lock.json","Type":"npm","Vulnerabilities":[
+            {"VulnerabilityID":"CVE-2021-23337","PkgName":"lodash","InstalledVersion":"4.17.20","Severity":"HIGH","PkgIdentifier":{"PURL":"pkg:npm/lodash@4.17.20"}}]}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("team.yaml"),
+        "rules:\n  - vulnerability: CVE-2021-23337\n    package: lodash\n    status: not_affected\n    justification: vulnerable_code_not_in_execute_path\n",
+    )
+    .unwrap();
+    let out = run(
+        None,
+        &dir,
+        &[
+            "vex",
+            "--input",
+            "trivy.json",
+            "--repo",
+            ".",
+            "--dry-run",
+            "--team-rules",
+            "team.yaml",
+        ],
+    );
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let payload: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let f = &payload["findings"][0];
+    assert_eq!(
+        (f["status"].as_str(), f["decided_by"].as_str()),
+        (Some("not_affected"), Some("cloud_rule"))
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

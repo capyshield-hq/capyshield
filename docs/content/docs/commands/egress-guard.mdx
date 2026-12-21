@@ -100,7 +100,7 @@ Clients that pin certificates go in `tls_bypass_hosts`, and fall back to SNI mod
 
 | Option | Default | Purpose |
 |---|---|---|
-| `--config <CONFIG>` | `./capyshield.yaml` if present | Policy file |
+| `--config <CONFIG>` | `./capyshield.yaml` if present, else the starter policy (CLI 0.4.2+) | Policy file. Without one, `guard` applies the egress policy `capyshield init` writes (npm, PyPI and OpenAI allowed, every other host blocked) and says so; run `capyshield init` to write it and add your own hosts |
 | `--mode <MODE>` | policy `mode` (`enforce` without a policy file) | `audit`, `enforce`, `enforce_fail_open` or `enforce_fail_closed`; overrides the policy (see [Enforcement modes](#enforcement-modes)) |
 | `--fail-mode <FAIL_MODE>` | policy `fail_mode` (`fail_closed`) | `fail_open` or `fail_closed`; overrides the policy |
 | `--tls <TLS>` | policy `egress.tls_inspection` (`sni`) | `sni` or `mitm` (see [TLS modes](#tls-modes)) |

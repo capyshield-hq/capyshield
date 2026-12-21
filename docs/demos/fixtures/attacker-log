@@ -1,0 +1,8 @@
+#!/bin/sh
+# Demo fixture (docs/demos/install.tape): prints what httpbin.org received from left-pad-pro's install script (its echo
+# of the request, saved by postinstall.sh), or that nothing arrived.
+if [ -s "$DEMO_LEAK" ]; then
+  printf '\033[1;31mhttpbin.org received:\033[0m %s\n' "$(grep -o '"AWS_SECRET_ACCESS_KEY": "[^"]*"' "$DEMO_LEAK" | tr -d '"')"
+else
+  printf '\033[1;32mhttpbin.org received: nothing\033[0m\n'
+fi

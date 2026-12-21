@@ -1,0 +1,63 @@
+---
+title: 'GitHub App'
+description: 'The CapyShield GitHub App runs capyshield scan on every push and pull request (secrets, dependency vulnerabilities, workflows, containers, Kubernetes, MCP configs) and reports the result as a GitHub check, with no workflow file to edit.'
+---
+
+The CapyShield GitHub App runs `capyshield scan` on each push and pull request on the repositories you pick: leaked secrets, GitHub Actions workflows, Dockerfiles and Compose files, Kubernetes manifests and MCP configs. It also checks your dependencies for known vulnerabilities with `capyshield vex`. It reports the result as a check on the commit. You don't need to change any workflow file. It works on every plan, Free included.
+
+<Callout type="info" title="In plain terms">
+Install it once from the dashboard. After that, each push or pull request shows a **CapyShield** check: red when it finds a secret or a high-severity issue, green otherwise. The check names the module, rule, file and line but never shows a secret itself.
+</Callout>
+
+## Install
+
+Only team owners and admins can install or unlink the App.
+
+1. In the [dashboard](https://app.capyshield.com/integrations/github), open **GitHub** and choose **Install**.
+2. On GitHub, pick your account or organization, then either all repositories or only the ones you choose. Approve.
+3. GitHub sends you back to the dashboard, which links the installation to your team. Your next push or pull request gets a check.
+
+## What the check shows
+
+- **Success**: no secrets and no critical or high findings in that commit. Medium and low findings are still listed as warnings.
+- **Failure**: a secret, or a critical or high finding. Each finding lists its module, rule, severity, file and line, never a secret value.
+- Dependency vulnerabilities don't change the check: they are listed on the project's page (below), with their reachability.
+- Issues your team [dismissed](/cloud/sync/#dismiss-an-issue) don't fail the check, in this commit or later ones.
+- **Neutral**: the scan didn't run because your plan's [active projects](/cloud/plans/#what-counts-as-an-active-project) are all in use. The check links to the upgrade page.
+
+Results also appear on the project's page in the dashboard: dependency findings under **Dependency vulnerabilities**, the rest under **Security report**, and each scan under **Run history** with the source **GitHub App**.
+
+## Permissions
+
+The App asks for the least it needs:
+
+| Permission | Access | Why |
+|---|---|---|
+| Checks | Read & write | Report the result on the commit |
+| Contents | Read | Read the commit being scanned |
+| Metadata | Read | Required by GitHub for every App |
+| Pull requests | Read & write | Receive pull request events, and post suggested changes |
+
+It subscribes to the `push`, `pull_request` and `installation` events. Each scan gets its own GitHub access that covers only that repository and expires within the hour.
+
+## Suggested changes
+
+When a workflow pins an action to a tag or branch (`uses: actions/checkout@v4`), the App posts a review on each open pull request at that commit with a GitHub suggested change that pins it to the commit SHA the tag points to now. **Commit suggestion** applies it. The App never pushes commits, writes code or opens pull requests; Pull requests write is used only for these suggestions.
+
+Suggestions appear only on lines the pull request adds. An install that hasn't approved Pull requests write gets no suggestions; the check is the same.
+
+## The App, the CLI and the Action
+
+- A repository scanned by the App is the same project as the CLI syncs of that repository, so it counts once.
+- For dependency vulnerabilities, the App sends only package names and versions from your lockfiles to CapyShield's OSV mirror, never code.
+- The App never runs your install scripts, so post-quantum TLS checks and the egress guard stay CI steps. Use the [GitHub Action](/integrations/#github-actions) for those.
+- Each scanned repository counts as an [active project](/cloud/plans/#what-counts-as-an-active-project) on your plan.
+
+## Unlink or uninstall
+
+- **Unlink** in the dashboard's GitHub page stops new scans for your team. The App stays installed on GitHub.
+- **Uninstall** from GitHub (your account or organization settings, then **Applications**) removes its access. CapyShield deletes the installation when GitHub reports it.
+
+## What is stored
+
+The commit's files are read only for the scan and deleted when it ends. CapyShield keeps the repository name, branch, commit, pull request number and each finding's module, rule, severity, file and line, plus a short message for findings that aren't secrets. For dependencies it keeps the vulnerability (VEX) results: vulnerability IDs, package names and versions, and statuses. Issues your team dismisses are kept with the reason, note, who and when. It never keeps source code, secret values or GitHub access tokens. See [Data & privacy](/cloud/privacy/#what-the-cloud-receives).

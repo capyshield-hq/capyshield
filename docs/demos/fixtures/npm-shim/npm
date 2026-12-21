@@ -1,0 +1,6 @@
+#!/bin/sh
+# Demo fixture (docs/demos/install.tape): real npm, with the one package name "left-pad-pro" resolved to the local
+# fixture instead of the registry (it must never be published). Everything else, including its install script, is npm.
+real=$(PATH=$(printf '%s' "$PATH" | sed "s#$(dirname "$0"):##") command -v npm)
+for a in "$@"; do [ "$a" = left-pad-pro ] && a="$DEMO_FIXTURES/left-pad-pro"; set -- "$@" "$a"; shift; done
+exec "$real" "$@"

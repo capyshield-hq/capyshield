@@ -28,5 +28,9 @@ capyshield secrets scan examples/secrets/scan-files/ --write-baseline baseline.j
 capyshield secrets scan examples/secrets/scan-files/ --baseline baseline.json --fail-on high
 ```
 
+`capyshield scan` (CLI 0.4.2+) reads the same format from `.capyshield/allowlist` at the scanned folder's root
+without a flag, so the decision lives in the repository and goes through code review. In CapyShield Cloud you can
+also dismiss an issue on the project page instead; a dismissed issue no longer fails `scan --sync --fail-on`.
+
 Matched values are never printed. Each finding carries a short sha256 fingerprint of the value
 (e.g. `sha256:f23831a9dae8`), which is what allowlist `fingerprint:` lines and baselines match on.
