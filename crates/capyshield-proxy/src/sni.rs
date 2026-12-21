@@ -27,7 +27,8 @@ pub fn parse(buf: &[u8]) -> Hello {
         return Hello::NotTls;
     }
     // ponytail: a ClientHello split across several records parses as "no SNI"; reassemble if seen in the wild.
-    Hello::Sni(server_name(&hs[4..]).flatten())
+    // A handshake shorter than its 4-byte header is malformed: no SNI, never a panic (found by fuzz/tls_hello).
+    Hello::Sni(hs.get(4..).and_then(server_name).flatten())
 }
 
 fn server_name(body: &[u8]) -> Option<Option<String>> {

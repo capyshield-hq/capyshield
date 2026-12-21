@@ -73,6 +73,18 @@ vhs docs/demos/pq.tape      # post-quantum readiness demo
 - **When to re-record:** whenever the terminal output of the recorded command changes. Check a few frames before committing, for example `ffmpeg -sseof -0.2 -i docs/public/demos/watch.gif -frames:v 1 last.png`.
 - **Size:** keep each GIF under the 512 KB `check-added-large-files` limit.
 
+## Fuzzing
+
+`fuzz/` holds [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets for the parsers that read untrusted input: TLS handshakes (`tls_hello`), scanner reports and VEX rules (`scanner_report`), `capyshield.yaml` (`policy`) and the secret scanner (`secret_scan`). It is its own workspace, so the normal build never compiles it. CI runs each target for two minutes weekly and on PRs that touch these parsers.
+
+```bash
+rustup toolchain install nightly && cargo install cargo-fuzz --locked
+cp Cargo.lock fuzz/                                   # same dependency versions as the main build
+cd fuzz && cargo +nightly fuzz run tls_hello -- -max_total_time=60
+```
+
+A crash saves its input under `fuzz/artifacts/<target>/`; add it as a regression test in the crate's `tests/` folder when you fix it.
+
 ## Packaging
 
 The same native binary is distributed through several channels. All of them are built by `.github/workflows/release.yml` on a `v*` tag:

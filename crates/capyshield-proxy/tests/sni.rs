@@ -139,3 +139,11 @@ fn partial_needs_more_and_garbage_is_unknown() {
         let _ = parse_server_hello(&junk);
     }
 }
+
+#[test]
+fn truncated_handshake_is_no_sni_not_a_panic() {
+    // A complete record whose handshake is shorter than its 4-byte header (found by fuzz/tls_hello).
+    let record = [0x16, 0x88, 0x00, 0x00, 0x02, 0x01, 0x00];
+    assert_eq!(capyshield_proxy::sni::parse(&record), capyshield_proxy::sni::Hello::Sni(None));
+    assert_eq!(capyshield_proxy::sni::client_groups(&record), None);
+}

@@ -1,0 +1,48 @@
+# Fuzz targets for the parsers that read untrusted input (cargo-fuzz, nightly). Its own workspace, so the main
+# build and `cargo test` never compile it. Run: cargo +nightly fuzz run <target> (see CONTRIBUTING.md).
+[package]
+name = "capyshield-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+capyshield-policy = { path = "../crates/capyshield-policy" }
+capyshield-proxy = { path = "../crates/capyshield-proxy" }
+capyshield-scanner = { path = "../crates/capyshield-scanner" }
+capyshield-vex = { path = "../crates/capyshield-vex" }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "tls_hello"
+path = "fuzz_targets/tls_hello.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scanner_report"
+path = "fuzz_targets/scanner_report.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "policy"
+path = "fuzz_targets/policy.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "secret_scan"
+path = "fuzz_targets/secret_scan.rs"
+test = false
+doc = false
+bench = false
