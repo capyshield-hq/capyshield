@@ -5,6 +5,8 @@ description: 'Install CapyShield on Linux or macOS with uv, pip, npm, Cargo, Doc
 
 CapyShield ships as one self-contained binary for **Linux** (x86_64, arm64; glibc and musl) and **macOS** (Apple Silicon, Intel, universal).
 
+There is no Windows build: the prebuilt binaries (npm, pip wheels, release archives) cover Linux and macOS only. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/) and install the Linux build inside it.
+
 | Method | Command |
 |---|---|
 | **uv** (run without installing) | `uvx capyshield watch -- npm install` |

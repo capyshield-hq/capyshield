@@ -242,7 +242,7 @@ function Landing({ versions }: { versions: string[] }) {
         </h1>
         <p className="mt-3 max-w-2xl text-lg text-slate-600">
           Egress guard, secret scanning, CVE reachability (OpenVEX), and CI,
-          container, Kubernetes and MCP audits, in one static Rust binary. Runs
+          container, Kubernetes and MCP audits, in one self-contained Rust binary. Runs
           locally. No account, no telemetry. New here? Run{" "}
           <a
             href={`${base}/commands/scan/`}
