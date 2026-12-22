@@ -14,3 +14,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^crates/capyshield-cli/(src/cloud\.rs|tests/report_sync\.rs)$''']
 regexes = ['''(BEARERTOK99|S3CRETPASS|TOKARG77|QUERYTOK8|PATHSECRET55)''']
+
+[[allowlists]]
+description = "Fake client_secret in an earlier commit of the false-positive scanner tests (now marked gitleaks:allow)"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^crates/capyshield-scanner/tests/scanner\.rs$''']
+regexes = ['''Zx9vQ2mL7pR4tY8wK3nB''']
