@@ -185,6 +185,33 @@ fn container_rules() {
     let findings = container::audit_dockerfile("Dockerfile", clean, &s);
     assert!(findings.is_empty(), "{findings:?}");
 
+    // Only the final stage ships: a root build stage whose output is copied out is fine.
+    let root_of = |df: &str| -> Vec<(usize, String)> {
+        container::audit_dockerfile("Dockerfile", df, &s)
+            .into_iter()
+            .filter(|f| f.rule == "runs-as-root")
+            .map(|f| (f.line, f.message))
+            .collect()
+    };
+    let builder =
+        "FROM golang:1.22@sha256:aa AS build\nRUN go build -o /app\nFROM debian:12@sha256:bb\nCOPY --from=build /app /app\nUSER 10001\n";
+    assert!(root_of(builder).is_empty());
+    // A final stage built on an earlier stage inherits its USER.
+    let inherited = "FROM node:22@sha256:aa AS base\nUSER node\nFROM base\nCMD [\"node\", \"app.js\"]\n";
+    assert!(root_of(inherited).is_empty());
+    // The final stage without USER runs as root, even when the build stage set one.
+    let final_root = "FROM golang:1.22@sha256:aa AS build\nUSER 10001\nFROM debian:12@sha256:bb\nCOPY --from=build /app /app\n";
+    assert_eq!(
+        root_of(final_root),
+        [(3, "the final stage sets no USER and runs as root by default".to_string())]
+    );
+    // Switching back to root last counts, at the USER line.
+    let explicit = "FROM debian:12@sha256:bb\nUSER 10001\nRUN true\nUSER root\n";
+    assert_eq!(
+        root_of(explicit),
+        [(4, "the final stage explicitly runs as root (`USER root`)".to_string())]
+    );
+
     let compose = "services:\n  app:\n    privileged: true\n    network_mode: host\n    cap_add: [\"SYS_ADMIN\"]\n    volumes: [\"/var/run/docker.sock:/var/run/docker.sock\"]\n";
     let findings = container::audit_compose("docker-compose.yml", compose, &s).unwrap();
     let got: Vec<&str> = rules(&findings);

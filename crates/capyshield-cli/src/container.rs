@@ -87,20 +87,20 @@ fn is_secret_source(src: &str) -> bool {
         || base.ends_with(".pfx")
 }
 
+/// A stage's `AS` name, lowercased: `FROM golang:1.22 AS build` → `build`.
+fn stage_name(from: &Instr) -> Option<String> {
+    let toks: Vec<&str> = from.arg.split_whitespace().collect();
+    toks.iter()
+        .position(|t| t.eq_ignore_ascii_case("as"))
+        .and_then(|p| toks.get(p + 1))
+        .map(|s| s.to_ascii_lowercase())
+}
+
 pub fn audit_dockerfile(file: &str, text: &str, scanner: &Scanner) -> Vec<Finding> {
     let mut out = vec![];
     let instrs = instructions(text);
     let stages: Vec<&Instr> = instrs.iter().filter(|i| i.op == "FROM").collect();
-    let stage_names: Vec<String> = stages
-        .iter()
-        .filter_map(|f| {
-            let toks: Vec<&str> = f.arg.split_whitespace().collect();
-            toks.iter()
-                .position(|t| t.eq_ignore_ascii_case("as"))
-                .and_then(|p| toks.get(p + 1))
-                .map(|s| s.to_ascii_lowercase())
-        })
-        .collect();
+    let stage_names: Vec<String> = stages.iter().filter_map(|f| stage_name(f)).collect();
 
     for from in &stages {
         let image = from.arg.split_whitespace().find(|t| !t.starts_with("--")).unwrap_or("");
@@ -138,21 +138,43 @@ pub fn audit_dockerfile(file: &str, text: &str, scanner: &Scanner) -> Vec<Findin
         }
     }
 
-    // Root user per stage: a stage without USER inherits root from the base image.
-    let mut stage_from: Option<&Instr> = None;
-    let mut stage_user: Option<&Instr> = None;
-    let mut stages_idx = 0usize;
-    let flush = |out: &mut Vec<Finding>, from: Option<&Instr>, user: &Option<&Instr>, file: &str, stages_idx: usize| {
-        let Some(from) = from else { return };
+    // Root user: only the final stage ships, so only its user counts. Build stages (compilers, tool images whose
+    // output is `COPY --from`'d) run as root by default and never reach production. The final stage's user is its last
+    // USER; without one it inherits from its base: an earlier stage (`FROM builder`) passes on that stage's user, an
+    // external image is taken as root.
+    let mut stage_users: Vec<(Option<String>, Option<&Instr>)> = vec![]; // (stage name, effective USER) per stage
+    for (i, from) in stages.iter().enumerate() {
+        let image = from
+            .arg
+            .split_whitespace()
+            .find(|t| !t.starts_with("--"))
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let next_line = stages.get(i + 1).map_or(usize::MAX, |f| f.line);
+        let own = instrs
+            .iter()
+            .rev()
+            .find(|x| x.op == "USER" && x.line > from.line && x.line < next_line);
+        let inherited = || {
+            stage_users
+                .iter()
+                .rev()
+                .find(|(n, _)| n.as_deref() == Some(image.as_str()))
+                .and_then(|(_, u)| *u)
+        };
+        let user = own.or_else(inherited);
+        stage_users.push((stage_name(from), user));
+    }
+    if let (Some(last), Some((_, user))) = (stages.last(), stage_users.last()) {
         match user {
             None => out.push(finding(
                 "container",
                 "high",
                 "runs-as-root",
                 file,
-                from.line,
-                format!("stage {stages_idx} sets no USER and runs as root by default"),
-                "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.",
+                last.line,
+                "the final stage sets no USER and runs as root by default".into(),
+                "Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.",
             )),
             Some(u) if ["root", "0", "0:0", "root:root"].contains(&u.arg.split_whitespace().next().unwrap_or("")) => out.push(finding(
                 "container",
@@ -160,21 +182,14 @@ pub fn audit_dockerfile(file: &str, text: &str, scanner: &Scanner) -> Vec<Findin
                 "runs-as-root",
                 file,
                 u.line,
-                format!("stage {stages_idx} explicitly runs as root (`USER {}`)", u.arg),
+                format!("the final stage explicitly runs as root (`USER {}`)", u.arg),
                 "Run as a dedicated non-root user (`USER 10001` or similar).",
             )),
             Some(_) => {}
         }
-    };
+    }
     for instr in &instrs {
         match instr.op.as_str() {
-            "FROM" => {
-                flush(&mut out, stage_from, &stage_user, file, stages_idx);
-                stages_idx += 1;
-                stage_from = Some(instr);
-                stage_user = None;
-            }
-            "USER" => stage_user = Some(instr),
             "RUN" => {
                 let a = instr.arg.to_ascii_lowercase();
                 if (a.contains("curl") || a.contains("wget"))
@@ -243,7 +258,6 @@ pub fn audit_dockerfile(file: &str, text: &str, scanner: &Scanner) -> Vec<Findin
             _ => {}
         }
     }
-    flush(&mut out, stage_from, &stage_user, file, stages_idx);
 
     for mut f in crate::secrets::scan_bytes(file, text.as_bytes(), scanner, &[], None) {
         f.module = "container";
