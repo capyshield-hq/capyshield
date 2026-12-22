@@ -14,16 +14,30 @@ import { JsonLd, SITE_NAME, SITE_URL, mdPath, pageUrl } from "@/lib/seo";
 /** FAQPage entries from a page's "## Frequently asked questions" section (### question + answer). */
 function faqFrom(md: string) {
   const plain = (t: string) =>
-    t.replace(/\[#[^\]]*\]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();
-  const section = md.split(/^## /m).find((s) => s.startsWith("Frequently asked questions"));
+    t
+      .replace(/\[#[^\]]*\]/g, "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/[`*]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const section = md
+    .split(/^## /m)
+    .find((s) => s.startsWith("Frequently asked questions"));
   return (section?.split(/^### /m).slice(1) ?? []).map((qa) => {
     const [q, ...a] = qa.split("\n");
-    return { "@type": "Question", name: plain(q), acceptedAnswer: { "@type": "Answer", text: plain(a.join(" ")) } };
+    return {
+      "@type": "Question",
+      name: plain(q),
+      acceptedAnswer: { "@type": "Answer", text: plain(a.join(" ")) },
+    };
   });
 }
 
 /** Older releases live at /v<version>/<slug>; latest is unversioned. */
-function splitVersion(slug?: string[]): { version: string | null; rest?: string[] } {
+function splitVersion(slug?: string[]): {
+  version: string | null;
+  rest?: string[];
+} {
   const m = slug?.[0]?.match(/^v(\d+\.\d+\.\d+)$/);
   if (!m) return { version: null, rest: slug };
   return { version: m[1], rest: slug!.slice(1) };
@@ -95,15 +109,43 @@ function iconFor(slug: string): ReactNode {
 }
 
 /** Shown only when a real per-release snapshot is being rendered. The picker lives in the sidebar. */
-function VersionBanner({ version, latestHref }: { version: string; latestHref: string }) {
+function VersionBanner({
+  version,
+  latestHref,
+}: {
+  version: string;
+  latestHref: string;
+}) {
   return (
-    <p className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] leading-relaxed text-amber-800">
-      You are viewing the documentation snapshot captured for{" "}
-      <span className="font-mono font-medium">v{version}</span> — content as it existed at that
-      release, which may differ from latest.{" "}
-      <a className="font-medium whitespace-nowrap underline underline-offset-4" href={latestHref}>
-        Go to latest
-      </a>
+    // As wide as its text (never wider than the page's description), so it reads as a note, not a page-wide bar.
+    <p
+      role="note"
+      className="mb-6 flex w-fit max-w-2xl items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] leading-relaxed text-amber-900"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="mt-0.5 size-4 shrink-0 text-amber-600"
+      >
+        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+      <span>
+        These are the <span className="font-mono font-medium">v{version}</span>{" "}
+        docs and may differ from the latest release.{" "}
+        <a
+          className="font-medium whitespace-nowrap underline underline-offset-4"
+          href={latestHref}
+        >
+          Go to latest
+        </a>
+      </span>
     </p>
   );
 }
@@ -148,7 +190,16 @@ function SnapshotNotice({
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
         >
           Read in latest (v{latest})
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M5 12h14" />
             <path d="m12 5 7 7-7 7" />
           </svg>
@@ -169,7 +220,11 @@ function SnapshotNotice({
 }
 
 /** "Getting started" -> "getting-started": anchor for a landing section. */
-const groupAnchor = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const groupAnchor = (heading: string) =>
+  heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 function Landing({ versions }: { versions: string[] }) {
   const base = process.env.NEXT_BASE_PATH ?? "";
@@ -177,69 +232,99 @@ function Landing({ versions }: { versions: string[] }) {
   const ver = latest;
   return (
     <div className="xl:grid xl:grid-cols-12 xl:gap-8">
-    <div className="xl:col-span-8">
-      <p className="font-mono text-xs tracking-widest text-emerald-700 uppercase">Documentation</p>
-      <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-        One security layer for your code, dependencies, infrastructure, and AI agents.
-      </h1>
-      <p className="mt-3 max-w-2xl text-lg text-slate-600">
-        Egress guard, secret scanning, CVE reachability (OpenVEX), and CI, container, Kubernetes and
-        MCP audits, in one static Rust binary. Runs locally. No account, no telemetry. New here?
-        Run{" "}
-        <a href={`${base}/commands/scan/`} className="font-mono text-base text-emerald-700 underline underline-offset-4">
-          capyshield scan my-app/
-        </a>{" "}
-        to check a whole project in one command.
-      </p>
-      {DOC_GROUPS.map((group) => (
-        <section key={group.heading} id={groupAnchor(group.heading)} className="mt-12 scroll-mt-24">
-          <h2 className="text-xl font-bold tracking-tight text-slate-900">{group.heading}</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {group.items.map((item) => (
-              <a
-                key={item.slug}
-                href={versionHref(ver, item.slug, base, latest)}
-                className="group relative overflow-hidden rounded-lg border border-slate-200 bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
-              >
-                <div className="pointer-events-none absolute -top-3 -right-3 h-20 w-20 text-slate-100 transition-colors group-hover:text-emerald-100 dark:text-white/5" aria-hidden="true">
-                  {iconFor(item.slug)}
-                </div>
-                <h3 className="relative text-sm font-semibold text-slate-900">{item.title}</h3>
-                <p className="relative mt-1 text-sm text-slate-500">{item.description}</p>
-                <span className="relative mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-600">
-                  Read more
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M5 12h14" />
-                    <path d="m12 5 7 7-7 7" />
-                  </svg>
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>
-    {/* Same right rail as article pages: jump links to the sections above, then the CTA. */}
-    <aside className="hidden xl:col-span-4 xl:block">
-      <div className="space-y-6 xl:sticky xl:top-24">
-        <nav aria-label="On this page">
-          <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">On this page</p>
-          <ul className="space-y-0.5 text-sm">
-            {DOC_GROUPS.map((group) => (
-              <li key={group.heading}>
+      <div className="xl:col-span-8">
+        <p className="font-mono text-xs tracking-widest text-emerald-700 uppercase">
+          Documentation
+        </p>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+          One security layer for your code, dependencies, infrastructure, and AI
+          agents.
+        </h1>
+        <p className="mt-3 max-w-2xl text-lg text-slate-600">
+          Egress guard, secret scanning, CVE reachability (OpenVEX), and CI,
+          container, Kubernetes and MCP audits, in one static Rust binary. Runs
+          locally. No account, no telemetry. New here? Run{" "}
+          <a
+            href={`${base}/commands/scan/`}
+            className="font-mono text-base text-emerald-700 underline underline-offset-4"
+          >
+            capyshield scan my-app/
+          </a>{" "}
+          to check a whole project in one command.
+        </p>
+        {DOC_GROUPS.map((group) => (
+          <section
+            key={group.heading}
+            id={groupAnchor(group.heading)}
+            className="mt-12 scroll-mt-24"
+          >
+            <h2 className="text-xl font-bold tracking-tight text-slate-900">
+              {group.heading}
+            </h2>
+            <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {group.items.map((item) => (
                 <a
-                  href={`#${groupAnchor(group.heading)}`}
-                  className="block rounded px-2 py-1 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  key={item.slug}
+                  href={versionHref(ver, item.slug, base, latest)}
+                  className="group relative overflow-hidden rounded-lg border border-slate-200 bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
                 >
-                  {group.heading}
+                  <div
+                    className="pointer-events-none absolute -top-3 -right-3 h-20 w-20 text-slate-100 transition-colors group-hover:text-emerald-100 dark:text-white/5"
+                    aria-hidden="true"
+                  >
+                    {iconFor(item.slug)}
+                  </div>
+                  <h3 className="relative text-sm font-semibold text-slate-900">
+                    {item.title}
+                  </h3>
+                  <p className="relative mt-1 text-sm text-slate-500">
+                    {item.description}
+                  </p>
+                  <span className="relative mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-600">
+                    Read more
+                    <svg
+                      className="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12h14" />
+                      <path d="m12 5 7 7-7 7" />
+                    </svg>
+                  </span>
                 </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <DocsCta className="xl:max-w-64" />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
-    </aside>
+      {/* Same right rail as article pages: jump links to the sections above, then the CTA. */}
+      <aside className="hidden xl:col-span-4 xl:block">
+        <div className="space-y-6 xl:sticky xl:top-24">
+          <nav aria-label="On this page">
+            <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+              On this page
+            </p>
+            <ul className="space-y-0.5 text-sm">
+              {DOC_GROUPS.map((group) => (
+                <li key={group.heading}>
+                  <a
+                    href={`#${groupAnchor(group.heading)}`}
+                    className="block rounded px-2 py-1 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  >
+                    {group.heading}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <DocsCta className="xl:max-w-64" />
+        </div>
+      </aside>
     </div>
   );
 }
@@ -256,9 +341,11 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
   const slugPath = (rest ?? []).join("/");
   const base = process.env.NEXT_BASE_PATH ?? "";
 
-  if (!version && (slugPath === "" || slugPath === "index")) return <Landing versions={versions} />;
+  if (!version && (slugPath === "" || slugPath === "index"))
+    return <Landing versions={versions} />;
 
-  const pageTitle = ALL_DOCS.find((d) => d.slug === slugPath)?.title ?? slugPath;
+  const pageTitle =
+    ALL_DOCS.find((d) => d.slug === slugPath)?.title ?? slugPath;
   const versionSource = version ? getVersionSource(version) : source;
   if (version && !versionSource) {
     return (
@@ -292,7 +379,8 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
   const latestHref = versionHref(latest, slugPath, base, latest);
   const idx = ALL_DOCS.findIndex((d) => d.slug === slugPath);
   const prev = idx > 0 ? ALL_DOCS[idx - 1] : undefined;
-  const next = idx >= 0 && idx < ALL_DOCS.length - 1 ? ALL_DOCS[idx + 1] : undefined;
+  const next =
+    idx >= 0 && idx < ALL_DOCS.length - 1 ? ALL_DOCS[idx + 1] : undefined;
   const ver = version ?? latest;
   const headings = (toc ?? []).filter((t) => t.depth <= 3);
 
@@ -308,17 +396,34 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
             description: page.data.description,
             url,
             inLanguage: "en",
-            ...(page.data.lastModified && { dateModified: page.data.lastModified.toISOString() }),
-            isPartOf: { "@type": "WebSite", name: SITE_NAME, url: `${SITE_URL}/` },
+            ...(page.data.lastModified && {
+              dateModified: page.data.lastModified.toISOString(),
+            }),
+            isPartOf: {
+              "@type": "WebSite",
+              name: SITE_NAME,
+              url: `${SITE_URL}/`,
+            },
           },
           {
             "@type": "BreadcrumbList",
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Docs", item: `${SITE_URL}/` },
-              { "@type": "ListItem", position: 2, name: page.data.title, item: url },
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Docs",
+                item: `${SITE_URL}/`,
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: page.data.title,
+                item: url,
+              },
             ],
           },
-          ...((faq) => (faq.length ? [{ "@type": "FAQPage", mainEntity: faq }] : []))(
+          ...((faq) =>
+            faq.length ? [{ "@type": "FAQPage", mainEntity: faq }] : [])(
             faqFrom(await page.data.getText("processed")),
           ),
         ],
@@ -332,7 +437,9 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
         <nav aria-label="Breadcrumb">
           <ol className="flex items-center gap-1.5 text-xs text-slate-500">
             <li>
-              <a href={`${base}/`} className="hover:text-slate-900">Docs</a>
+              <a href={`${base}/`} className="hover:text-slate-900">
+                Docs
+              </a>
             </li>
             <li aria-hidden="true">/</li>
             <li className="inline-flex items-center rounded-md border border-slate-200 bg-card px-2 py-0.5 font-medium text-slate-600">
@@ -343,8 +450,14 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
         {/* Same 12-column grid as the body below, so the title and description end where the article text does. */}
         <div className="xl:grid xl:grid-cols-12 xl:gap-8">
           <div className="xl:col-span-8">
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">{page.data.title}</h1>
-            {page.data.description && <p className="mt-2 text-lg text-slate-600">{page.data.description}</p>}
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+              {page.data.title}
+            </h1>
+            {page.data.description && (
+              <p className="mt-2 text-lg text-slate-600">
+                {page.data.description}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -358,22 +471,63 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
             />
           </DocsBody>
           {(prev || next) && (
-            <nav className="mt-12 flex items-center justify-between gap-4 border-t border-slate-200 pt-6 text-sm" aria-label="Pagination">
+            <nav
+              className="mt-12 flex items-center justify-between gap-4 border-t border-slate-200 pt-6 text-sm"
+              aria-label="Pagination"
+            >
               {prev ? (
-                <a href={versionHref(ver, prev.slug, base, latest)} className="flex flex-col items-end gap-1 rounded-lg border border-slate-200 px-4 py-3 hover:border-slate-300 hover:bg-slate-50">
-                  <span className="font-mono text-[10px] tracking-wide text-slate-400 uppercase">Previous</span>
+                <a
+                  href={versionHref(ver, prev.slug, base, latest)}
+                  className="flex flex-col items-end gap-1 rounded-lg border border-slate-200 px-4 py-3 hover:border-slate-300 hover:bg-slate-50"
+                >
+                  <span className="font-mono text-[10px] tracking-wide text-slate-400 uppercase">
+                    Previous
+                  </span>
                   <span className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-                    <span className="font-medium text-slate-900">{prev.title}</span>
+                    <svg
+                      className="h-4 w-4 text-slate-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                    <span className="font-medium text-slate-900">
+                      {prev.title}
+                    </span>
                   </span>
                 </a>
-              ) : <span />}
+              ) : (
+                <span />
+              )}
               {next && (
-                <a href={versionHref(ver, next.slug, base, latest)} className="flex flex-col items-start gap-1 rounded-lg border border-slate-200 px-4 py-3 hover:border-slate-300 hover:bg-slate-50">
-                  <span className="font-mono text-[10px] tracking-wide text-slate-400 uppercase">Next</span>
+                <a
+                  href={versionHref(ver, next.slug, base, latest)}
+                  className="flex flex-col items-start gap-1 rounded-lg border border-slate-200 px-4 py-3 hover:border-slate-300 hover:bg-slate-50"
+                >
+                  <span className="font-mono text-[10px] tracking-wide text-slate-400 uppercase">
+                    Next
+                  </span>
                   <span className="flex items-center gap-2">
-                    <span className="font-medium text-slate-900">{next.title}</span>
-                    <svg className="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                    <span className="font-medium text-slate-900">
+                      {next.title}
+                    </span>
+                    <svg
+                      className="h-4 w-4 text-slate-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
                   </span>
                 </a>
               )}
@@ -389,7 +543,10 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
                 </p>
                 <ul className="space-y-0.5 text-sm">
                   {headings.map((h) => (
-                    <li key={h.url} style={{ paddingLeft: `${(h.depth - 2) * 12}px` }}>
+                    <li
+                      key={h.url}
+                      style={{ paddingLeft: `${(h.depth - 2) * 12}px` }}
+                    >
                       <a
                         href={h.url}
                         className="block rounded px-2 py-1 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -432,7 +589,9 @@ export async function generateStaticParams() {
   return out;
 }
 
-export async function generateMetadata(props: PageProps<"/[[...slug]]">): Promise<Metadata> {
+export async function generateMetadata(
+  props: PageProps<"/[[...slug]]">,
+): Promise<Metadata> {
   const params = await props.params;
   const { version, rest } = splitVersion(params.slug);
   if (version && !(await getVersions()).slice(1).includes(version)) notFound();
@@ -452,7 +611,11 @@ export async function generateMetadata(props: PageProps<"/[[...slug]]">): Promis
 
   const isIndex = slug === "";
   // The index title is the site name; the template would repeat it.
-  const title = isIndex ? page.data.title : version ? `${page.data.title} (v${version})` : page.data.title;
+  const title = isIndex
+    ? page.data.title
+    : version
+      ? `${page.data.title} (v${version})`
+      : page.data.title;
   const fullTitle = isIndex ? title : `${title} · ${SITE_NAME}`;
   const description = page.data.description;
   // Versioned snapshots canonicalize to the latest page.
@@ -460,7 +623,10 @@ export async function generateMetadata(props: PageProps<"/[[...slug]]">): Promis
   return {
     title: { absolute: fullTitle },
     description,
-    alternates: { canonical: url, types: { "text/markdown": `${SITE_URL}${mdPath(slug)}` } },
+    alternates: {
+      canonical: url,
+      types: { "text/markdown": `${SITE_URL}${mdPath(slug)}` },
+    },
     openGraph: {
       type: isIndex ? "website" : "article",
       siteName: SITE_NAME,
@@ -469,6 +635,11 @@ export async function generateMetadata(props: PageProps<"/[[...slug]]">): Promis
       url,
       images: ["/og-image.png"],
     },
-    twitter: { card: "summary_large_image", title: fullTitle, description, images: ["/og-image.png"] },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description,
+      images: ["/og-image.png"],
+    },
   };
 }
