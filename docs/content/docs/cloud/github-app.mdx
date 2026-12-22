@@ -23,6 +23,7 @@ Only team owners and admins can install or unlink the App.
 - **Failure**: a secret, or a critical or high finding. Each finding lists its module, rule, severity, file and line, never a secret value.
 - Dependency vulnerabilities don't change the check: they are listed on the project's page (below), with their reachability.
 - Issues your team [dismissed](/cloud/sync/#dismiss-an-issue) don't fail the check, in this commit or later ones.
+- Suppression files inside the scanned commit (`capyshield.yaml`, `.capyshield/allowlist`, `.capyshield/vex-rules.yaml`) are not applied, so a pull request, including one from a fork, can't silence its own findings. The App applies your team's rules and the issues you dismiss in CapyShield instead. Their contents are still scanned for secrets. `capyshield scan` in your own CI still reads them.
 - **Neutral**: the scan didn't run because your plan's [active projects](/cloud/plans/#what-counts-as-an-active-project) are all in use. The check links to the upgrade page.
 
 Results also appear on the project's page in the dashboard: dependency findings under **Dependency vulnerabilities**, the rest under **Security report**, and each scan under **Run history** with the source **GitHub App**.
