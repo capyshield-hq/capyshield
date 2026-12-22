@@ -137,7 +137,7 @@ Updating and verifying a release: [installation guide](https://docs.capyshield.c
 
 ```yaml
 # .github/workflows/capyshield.yml
-- uses: capyshield-hq/capyshield/action@ef9a07fba5bbb936e4d5f2284510c11ace84bd3c # v0.4.1
+- uses: capyshield-hq/capyshield/action@8b214182d3285a1917d8e51728ca4bcd293feadd # v0.4.2
 - run: capyshield scan . --fail-on high
 - run: capyshield guard -- npm ci
 ```
