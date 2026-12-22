@@ -118,7 +118,7 @@ fn file_scans_skip_references_placeholders_and_local_uris() {
         ("postgres://admin:hunter22@db.internal:5432/app", "postgres_uri"),
         ("postgres://admin:hunter22@10.0.0.5:5432/app", "postgres_uri"),
         ("https://x-access-token:ghs_realtoken@github.com/o/r", "http_basic_auth_url"),
-        (r#"client_secret: "Zx9vQ2mL7pR4tY8wK3nB""#, "generic_api_key"),
+        (r#"client_secret: "fakeClientSecretValueEXAMPLE""#, "generic_api_key"), // gitleaks:allow
         ("password=Sup3rS3cretValue", "generic_password"),
     ] {
         assert_eq!(file_ids(&s, secret), vec![id.to_string()], "{secret}");
