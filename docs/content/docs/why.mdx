@@ -14,7 +14,7 @@ The easiest ways to lose a credential today don't involve your own code:
 
 Meanwhile, vulnerability scanners flag every <Term id="cve">CVE</Term> in your <Term id="lockfile">lockfile</Term>, whether your code can reach it or not.
 
-CapyShield is a single static Rust binary with two jobs:
+CapyShield is a single self-contained Rust binary with two jobs:
 
 - **<Term id="egress">Egress</Term> firewall.** An application-level, <Term id="zero-trust">zero-trust</Term> egress firewall: it wraps any command (`npm install`, `pip install`, `cargo build`, a coding agent, an MCP server) and records every outbound connection. When you enforce a policy, it blocks credential and ENV-secret leaks and connections to hosts you haven't allowed.
 - **<Term id="vex">VEX</Term> & <Term id="reachability">reachability</Term>.** It looks up your lockfiles in CapyShield's OSV mirror (with a CLI token), or takes a Trivy, Grype or OSV-Scanner report, and checks each finding against your lockfiles and production imports. It writes the result as standard **<Term id="openvex">OpenVEX</Term>**, an open format for stating which CVEs actually affect your software, so scanners like Trivy and Grype can hide the rest. Your team, auditors and customers stop chasing CVEs your code never reaches.
@@ -89,7 +89,7 @@ These tools complement each other. Here is where each one fits:
 
 ### What is CapyShield?
 
-CapyShield is a free, open-source security CLI: one static Rust binary for Linux and macOS. It wraps commands such as `npm install`, a build or an AI coding agent in an egress firewall that blocks secret leaks, triages CVE scanner findings by reachability into OpenVEX, scans for leaked secrets, and audits GitHub Actions workflows, Dockerfiles, Kubernetes manifests and MCP configs.
+CapyShield is a free, open-source security CLI: one self-contained Rust binary for Linux and macOS. It wraps commands such as `npm install`, a build or an AI coding agent in an egress firewall that blocks secret leaks, triages CVE scanner findings by reachability into OpenVEX, scans for leaked secrets, and audits GitHub Actions workflows, Dockerfiles, Kubernetes manifests and MCP configs.
 
 ### Is CapyShield free and open source?
 

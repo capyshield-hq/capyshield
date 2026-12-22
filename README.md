@@ -7,7 +7,7 @@
 **One security layer for your code, dependencies, infrastructure, and AI agents.**
 
 Stops secrets leaking from installs, CI and AI agents, shows which CVEs your code actually reaches,<br>
-and audits secrets, workflows, containers, Kubernetes and MCP configs. One static Rust binary. No account, no telemetry.
+and audits secrets, workflows, containers, Kubernetes and MCP configs. One self-contained Rust binary. No account, no telemetry.
 
 [![CI](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml/badge.svg)](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/capyshield-hq/capyshield/badge)](https://scorecard.dev/viewer/?uri=github.com/capyshield-hq/capyshield)

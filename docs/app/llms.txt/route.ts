@@ -12,7 +12,7 @@ export function GET() {
   );
   const body = [
     "# CapyShield",
-    "> CapyShield is a free, open-source (Apache-2.0) security CLI: one static Rust binary for Linux and macOS with an egress guard for builds and AI agents, secret scanning, CVE reachability triage (OpenVEX), and offline audits of GitHub Actions, containers, Kubernetes and MCP configs. It runs locally, with no account and no telemetry.",
+    "> CapyShield is a free, open-source (Apache-2.0) security CLI: one self-contained Rust binary for Linux and macOS with an egress guard for builds and AI agents, secret scanning, CVE reachability triage (OpenVEX), and offline audits of GitHub Actions, containers, Kubernetes and MCP configs. It runs locally, with no account and no telemetry.",
     `Start with \`capyshield scan my-app/\`. Full docs in one file: ${SITE_URL}/llms-full.txt`,
     ...sections,
   ].join("\n\n");

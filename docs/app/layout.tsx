@@ -20,7 +20,7 @@ const themeScript =
 const base = process.env.NEXT_BASE_PATH ?? "";
 
 const description =
-  "One security layer for your code, dependencies, infrastructure, and AI agents. Egress guard, secret scanning, CVE reachability (OpenVEX), and CI, container, Kubernetes and MCP audits, in one static Rust binary. Runs locally. No account, no telemetry.";
+  "One security layer for your code, dependencies, infrastructure, and AI agents. Egress guard, secret scanning, CVE reachability (OpenVEX), and CI, container, Kubernetes and MCP audits, in one self-contained Rust binary. Runs locally. No account, no telemetry.";
 
 export const metadata: Metadata = {
   title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
