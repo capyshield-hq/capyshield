@@ -13,6 +13,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 capyshield-policy = { path = "../crates/capyshield-policy" }
 capyshield-proxy = { path = "../crates/capyshield-proxy" }
+capyshield-reach = { path = "../crates/capyshield-reach" }
 capyshield-scanner = { path = "../crates/capyshield-scanner" }
 capyshield-vex = { path = "../crates/capyshield-vex" }
 
@@ -43,6 +44,13 @@ bench = false
 [[bin]]
 name = "secret_scan"
 path = "fuzz_targets/secret_scan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reach_manifest"
+path = "fuzz_targets/reach_manifest.rs"
 test = false
 doc = false
 bench = false

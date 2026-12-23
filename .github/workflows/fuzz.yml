@@ -10,6 +10,7 @@ on:
       - "fuzz/**"
       - "crates/capyshield-proxy/src/sni.rs"
       - "crates/capyshield-vex/src/**"
+      - "crates/capyshield-reach/src/**"
       - "crates/capyshield-policy/src/**"
       - "crates/capyshield-scanner/src/**"
 permissions:
@@ -20,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [tls_hello, scanner_report, policy, secret_scan]
+        target: [tls_hello, scanner_report, policy, secret_scan, reach_manifest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
