@@ -214,17 +214,79 @@ impl Scanner {
             .into_iter()
             .flat_map(|i| {
                 let (id, re) = &self.rules[i];
-                re.find_iter(data).map(move |m| Match {
-                    id: id.to_string(),
-                    start: m.start(),
-                    end: m.end(),
-                })
+                re.find_iter(data)
+                    .filter(move |m| !not_a_credential(id, m.as_bytes()))
+                    .map(move |m| Match {
+                        id: id.to_string(),
+                        start: m.start(),
+                        end: m.end(),
+                    })
             })
             .collect();
         out.sort_by_key(|m| (m.start, m.end));
         out
     }
+}
 
+/// File scans (`scan_matches`: secrets, Kubernetes, agent and container audits) skip matches that are plainly not a
+/// credential:
+/// - a connection URI whose password is a placeholder (`<password>`, `${DB_PASSWORD}`, `$PASS`, `***`), or whose host
+///   is this machine (`localhost`, `*.localhost`, loopback, `0.0.0.0`, `host.docker.internal`): a local dev database;
+/// - a `key = value` (`generic_password`, `generic_api_key`) whose value reads from the environment or a secret store
+///   (`env.X`, `process.env.X`, `os.getenv(...)`, `$VAR`, `${{ secrets.X }}`), so no value is in the file;
+///
+/// Payload scans (`scan`, the egress guard) keep every match: even a local password should not leave the machine.
+pub fn not_a_credential(id: &str, matched: &[u8]) -> bool {
+    let s = String::from_utf8_lossy(matched);
+    if id.ends_with("_uri") || id == "http_basic_auth_url" {
+        let Some((_, rest)) = s.split_once("://") else { return false };
+        // The rules exclude `@` from the password, so the first `@` ends the credentials.
+        let Some((cred, host)) = rest.split_once('@') else { return false };
+        let password = cred.split_once(':').map_or("", |(_, p)| p);
+        let host = host.split(['/', '?', '#']).next().unwrap_or("").to_ascii_lowercase();
+        let host = match host.strip_prefix('[') {
+            Some(v6) => v6.split(']').next().unwrap_or("").to_string(),
+            None => host.split(':').next().unwrap_or("").to_string(),
+        };
+        let local = host == "localhost"
+            || host.ends_with(".localhost")
+            || host.starts_with("127.")
+            || host == "::1"
+            || host == "0.0.0.0"
+            || host == "host.docker.internal";
+        return local || is_placeholder(password);
+    }
+    if id == "generic_password" || id == "generic_api_key" {
+        let Some(at) = s.find([':', '=']) else { return false };
+        let value = s[at + 1..].trim_start().trim_start_matches(['"', '\'']).trim_start();
+        const REFS: [&str; 11] = [
+            "$",
+            "env.",
+            "process.env.",
+            "import.meta.env.",
+            "os.environ",
+            "os.getenv",
+            "System.getenv",
+            "ENV[",
+            "ENV.fetch",
+            "secrets.",
+            "vars.",
+        ];
+        return REFS.iter().any(|r| value.starts_with(r)) || is_placeholder(value);
+    }
+    false
+}
+
+/// `<password>`, `${X}`, `$X`, `{{ x }}`, `***`, `xxxx`: a stand-in for a value, not the value.
+fn is_placeholder(v: &str) -> bool {
+    let v = v.trim_matches(['"', '\'']);
+    (v.starts_with('<') && v.ends_with('>'))
+        || v.starts_with('$')
+        || v.starts_with("{{")
+        || (!v.is_empty() && v.chars().all(|c| matches!(c, '*' | 'x' | 'X' | '.' | '…')))
+}
+
+impl Scanner {
     /// High-entropy token check for a header value or query parameter value.
     pub fn scan_entropy(&self, value: &str) -> Option<Finding> {
         let threshold = self.entropy_threshold?;

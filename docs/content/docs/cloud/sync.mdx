@@ -152,7 +152,7 @@ The scan prints and sets its exit code first. A failed sync only prints a warnin
 - `file` is `file-<8 hex>`, an unsalted hash of the relative path (a pseudonym: common names like `Dockerfile` or `.env` can be guessed from it, so it hides paths from casual readers, not from a determined one), unless you pass `--send-paths` (real relative paths; ignored when `vex.redact_paths: true`). Absolute paths are never sent: a path inside a message becomes `<path>`.
 - `message` is at most 300 characters. Secret findings carry the rule and a `sha256:` fingerprint, never the value.
 - At most 2000 findings are sent, most severe first; the CLI warns how many were dropped. `sbom` sends counts, ecosystems and package URLs (at most 3000), never paths. Over 500 KB the CLI sends nothing and tells you to scan a smaller folder, use `--exclude` (`secrets scan`) or drop `--send-paths`.
-- Only what you see is sent: `--exclude`, allowlists and baselines have already been applied. `scan` reads `.capyshield/allowlist` at the repository root on its own (CLI 0.4.2+): one entry per line, a path glob, `rule:<id>` or `fingerprint:sha256:<hex>`.
+- Only what you see is sent: `--exclude`, allowlists and baselines have already been applied. `scan` reads `.capyshield/allowlist` at the repository root on its own (CLI 0.4.2+), and the `allowlist:` list in `capyshield.yaml` (CLI 0.4.3+): one entry each, a path glob, `path:line` or `path:start-end` (CLI 0.4.3+), `rule:<id>` or `fingerprint:sha256:<hex>`. See [Allowlist or dashboard dismissal?](/commands/scan/#allowlist-or-dashboard-dismissal).
 
 ### The project page
 

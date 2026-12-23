@@ -24,7 +24,7 @@ capyshield container scan --image myimage:tag
 |---|---|---|
 | `secret-in-dockerfile` · `secret-in-compose` | critical | A credential pattern in the file (value not shown) |
 | `privileged-container` | critical | Compose `privileged: true` |
-| `runs-as-root` | high | No `USER` directive, or `USER root` |
+| `runs-as-root` | high | The final stage has no `USER` (and inherits none from an earlier stage), or ends on `USER root`. Build stages whose output is copied out are not checked: only the final stage ships |
 | `image-runs-as-root` | high | `--image`: the image's default user is root |
 | `curl-pipe-shell` | high | `curl … \| sh`, `wget … -O- \| bash` |
 | `copy-secret-file` | high | `COPY` or `ADD` of `.env*`, SSH keys, `.npmrc`, `.pypirc`, `credentials` or `service-account.json` |
@@ -45,7 +45,7 @@ $ capyshield container scan examples/container/
   high curl-pipe-shell Dockerfile:3 RUN pipes a remote download straight into a shell
   high copy-secret-file Dockerfile:4 `.env` is copied into the image; anything in a layer is recoverable from the published image
   high secret-in-env Dockerfile:5 `API_KEY` is assigned a literal value in the image configuration (value not shown)
-  high runs-as-root Dockerfile:2 stage 1 sets no USER and runs as root by default
+  high runs-as-root Dockerfile:2 the final stage sets no USER and runs as root by default
   critical secret-in-dockerfile Dockerfile:5 generic_api_key detected (value redacted, sha256:3c55a9dc4896)
   critical privileged-container docker-compose.yml:3 service `app` runs privileged
   high host-network docker-compose.yml:4 service `app` uses the host network namespace

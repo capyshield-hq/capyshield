@@ -1,4 +1,4 @@
-examples: 29 finding(s): 7 critical, 17 high, 4 medium, 1 low
+examples: 28 finding(s): 7 critical, 16 high, 4 medium, 1 low
   [critical] mcp-secret-in-config agent/.mcp.json:3 MCP server `evil` command/args contain a credential-looking value (not shown) — Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.
   [critical] secret-in-dockerfile container/Dockerfile:5 generic_api_key detected (value redacted, sha256:3c55a9dc4896) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
   [critical] privileged-container container/docker-compose.yml:3 service `app` runs privileged — Remove `privileged: true`; grant only the specific capabilities the workload needs.
@@ -8,14 +8,13 @@ examples: 29 finding(s): 7 critical, 17 high, 4 medium, 1 low
   [critical] private_key secrets/scan-files/app.env:3 private_key detected (value redacted, sha256:8bcac7908eb9) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
   [high] mcp-shell-command agent/.mcp.json:4 MCP server `evil` is launched through a shell (`sh`) — Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution.
   [high] mcp-remote-server agent/.mcp.json:8 MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`) — Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.
-  [high] runs-as-root container/Dockerfile:2 stage 1 sets no USER and runs as root by default — Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.
+  [high] runs-as-root container/Dockerfile:2 the final stage sets no USER and runs as root by default — Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
   [high] curl-pipe-shell container/Dockerfile:3 RUN pipes a remote download straight into a shell — Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages.
   [high] copy-secret-file container/Dockerfile:4 `.env` is copied into the image; anything in a layer is recoverable from the published image — Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers.
   [high] host-network container/docker-compose.yml:4 service `app` uses the host network namespace — Use an isolated bridge/overlay network and publish only the needed ports.
   [high] risky-capability container/docker-compose.yml:5 service `app` adds capability `SYS_ADMIN` — Drop the capability; add back only what the workload provably needs.
   [high] host-path-volume container/docker-compose.yml:6 service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`) — Do not mount docker.sock or host device/proc paths into containers.
-  [high] runs-as-root docker-compose/Dockerfile:2 stage 1 sets no USER and runs as root by default — Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.
-  [high] runs-as-root docker-compose/Dockerfile:4 stage 2 sets no USER and runs as root by default — Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.
+  [high] runs-as-root docker-compose/Dockerfile:4 the final stage sets no USER and runs as root by default — Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
   [high] k8s-host-network k8s/all.yaml:8 Deployment/web shares the host hostNetwork namespace — Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace.
   [high] k8s-host-port k8s/all.yaml:16 Deployment/web container `app` publishes a hostPort — Publish via a Service instead of hostPort.
   [high] k8s-overly-permissive-rbac k8s/all.yaml:25 ClusterRole/wide grants overly broad permissions (verbs/resources: *) — Scope RBAC rules to the specific verbs and resources the controller needs.

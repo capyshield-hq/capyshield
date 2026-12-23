@@ -192,7 +192,7 @@
             }
           ],
           "message": {
-            "text": "stage 1 sets no USER and runs as root by default"
+            "text": "the final stage sets no USER and runs as root by default"
           },
           "ruleId": "runs-as-root"
         },
@@ -300,32 +300,13 @@
                   "uri": "docker-compose/Dockerfile"
                 },
                 "region": {
-                  "startLine": 2
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "stage 1 sets no USER and runs as root by default"
-          },
-          "ruleId": "runs-as-root"
-        },
-        {
-          "level": "error",
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "docker-compose/Dockerfile"
-                },
-                "region": {
                   "startLine": 4
                 }
               }
             }
           ],
           "message": {
-            "text": "stage 2 sets no USER and runs as root by default"
+            "text": "the final stage sets no USER and runs as root by default"
           },
           "ruleId": "runs-as-root"
         },
@@ -898,10 +879,10 @@
                 "level": "error"
               },
               "fullDescription": {
-                "text": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root."
+                "text": "Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root."
               },
               "help": {
-                "text": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root."
+                "text": "Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root."
               },
               "id": "runs-as-root",
               "shortDescription": {
@@ -939,7 +920,7 @@
               }
             }
           ],
-          "version": "0.4.0"
+          "version": "0.4.2"
         }
       }
     }

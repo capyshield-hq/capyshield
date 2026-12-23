@@ -109,7 +109,7 @@ One command for secrets, GitHub Actions workflows, Dockerfiles and compose files
 capyshield scan . --fail-on high --format sarif -o capyshield.sarif
 ```
 
-Keep test fixtures and known false positives out with a reviewed `.capyshield/allowlist` (path globs, `rule:<id>`, `fingerprint:sha256:<hex>`).
+Keep test fixtures and known false positives out with a reviewed `.capyshield/allowlist`, or an `allowlist:` list in `capyshield.yaml` (0.4.3+): path globs, `path:line` or `path:start-end` (0.4.3+), `rule:<id>`, `fingerprint:sha256:<hex>`.
 
 ### Post-quantum TLS readiness
 

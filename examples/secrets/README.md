@@ -5,7 +5,7 @@ These files demonstrate `capyshield secrets scan`.
 ## Files
 
 - `scan-files/` — sample files with various secret patterns
-- `allowlist/allowlist.txt` — allowlist: path globs, `rule:<id>` and `fingerprint:sha256:<hex>` lines
+- `allowlist/allowlist.txt` — allowlist: path globs, `path:line` / `path:start-end` (CLI 0.4.3+), `rule:<id>` and `fingerprint:sha256:<hex>` lines
 - `baseline/` — how to record and reuse a baseline of known findings
 
 ## Quick start

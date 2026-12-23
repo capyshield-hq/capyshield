@@ -95,6 +95,9 @@ pub struct Config {
     pub egress: Egress,
     pub agents: BTreeMap<String, AgentRules>,
     pub vex: Vex,
+    /// Findings `capyshield scan` / `report` leave out, in the `.capyshield/allowlist` format (one entry each: a path
+    /// glob, `rule:<id>` or `fingerprint:sha256:<hex>`). Merged with that file when both exist.
+    pub allowlist: Vec<String>,
 }
 
 impl Default for Config {
@@ -106,6 +109,7 @@ impl Default for Config {
             egress: Egress::default(),
             agents: BTreeMap::new(),
             vex: Vex::default(),
+            allowlist: vec![],
         }
     }
 }

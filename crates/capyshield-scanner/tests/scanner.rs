@@ -87,3 +87,51 @@ fn pii_and_entropy() {
     assert!(s.scan_entropy("npm/10.8.2 node/v22.11.0 darwin arm64").is_none());
     assert!(s.scan_entropy("sha512-Zx81kQp0LmN2vB7cYt4rW9sJ3hG6fD5a+Qq==").is_none());
 }
+
+fn file_ids(s: &Scanner, data: &str) -> Vec<String> {
+    s.scan_matches(data.as_bytes()).into_iter().map(|m| m.id).collect()
+}
+
+#[test]
+fn file_scans_skip_references_placeholders_and_local_uris() {
+    let s = scanner(&[]);
+    // Not a credential in the file: the value comes from the environment or is a stand-in, or the database is local.
+    for (i, not_secret) in [
+        r#"socialProviders.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET };"#,
+        r#"body: JSON.stringify({ client_secret: env.GITHUB_APP_CLIENT_SECRET, code }),"#,
+        r#""CF-Access-Client-Secret": process.env.CF_ACCESS_CLIENT_SECRET ?? "","#,
+        r#"api_key = os.getenv("SERVICE_API_KEY_VALUE")"#,
+        r#"curl -d "password=$DB_PASSWORD" https://example.com/post"#,
+        r#"password: ${{ secrets.DB_PASSWORD }}"#,
+        "DATABASE_URL=postgres://app:devpassword@localhost:5435/app_dev",
+        "DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54329/app_test",
+        "postgres://app:devpassword@db.localhost/app",
+        "redis://:devpass@[::1]:6379/0",
+        "mysql://root:root@host.docker.internal:3306/app",
+        "postgresql://backup_ro:<password>@<host>/<database>?sslmode=require",
+        "postgres://app:${DB_PASSWORD}@db.internal:5432/app",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert!(file_ids(&s, not_secret).is_empty(), "case {i} was flagged (value not printed)");
+    }
+    // Still credentials: a literal value, or a real host.
+    for (i, (secret, id)) in [
+        ("postgres://admin:hunter22@db.internal:5432/app", "postgres_uri"),
+        ("postgres://admin:hunter22@10.0.0.5:5432/app", "postgres_uri"),
+        ("https://x-access-token:ghs_realtoken@github.com/o/r", "http_basic_auth_url"),
+        (r#"client_secret: "fakeClientSecretValueEXAMPLE""#, "generic_api_key"), // gitleaks:allow
+        ("password=Sup3rS3cretValue", "generic_password"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(file_ids(&s, secret), vec![id.to_string()], "case {i} (value not printed)");
+    }
+    // Payload scans (the egress guard) stay strict: a local password still must not leave the machine.
+    assert_eq!(
+        ids(&s, "postgres://app:devpassword@localhost:5435/app_dev"),
+        vec!["secret_leak:postgres_uri".to_string()]
+    );
+}
