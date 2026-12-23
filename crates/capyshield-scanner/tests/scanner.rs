@@ -96,7 +96,7 @@ fn file_ids(s: &Scanner, data: &str) -> Vec<String> {
 fn file_scans_skip_references_placeholders_and_local_uris() {
     let s = scanner(&[]);
     // Not a credential in the file: the value comes from the environment or is a stand-in, or the database is local.
-    for not_secret in [
+    for (i, not_secret) in [
         r#"socialProviders.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET };"#,
         r#"body: JSON.stringify({ client_secret: env.GITHUB_APP_CLIENT_SECRET, code }),"#,
         r#""CF-Access-Client-Secret": process.env.CF_ACCESS_CLIENT_SECRET ?? "","#,
@@ -110,18 +110,24 @@ fn file_scans_skip_references_placeholders_and_local_uris() {
         "mysql://root:root@host.docker.internal:3306/app",
         "postgresql://backup_ro:<password>@<host>/<database>?sslmode=require",
         "postgres://app:${DB_PASSWORD}@db.internal:5432/app",
-    ] {
-        assert!(file_ids(&s, not_secret).is_empty(), "flagged: {not_secret}");
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert!(file_ids(&s, not_secret).is_empty(), "case {i} was flagged (value not printed)");
     }
     // Still credentials: a literal value, or a real host.
-    for (secret, id) in [
+    for (i, (secret, id)) in [
         ("postgres://admin:hunter22@db.internal:5432/app", "postgres_uri"),
         ("postgres://admin:hunter22@10.0.0.5:5432/app", "postgres_uri"),
         ("https://x-access-token:ghs_realtoken@github.com/o/r", "http_basic_auth_url"),
         (r#"client_secret: "fakeClientSecretValueEXAMPLE""#, "generic_api_key"), // gitleaks:allow
         ("password=Sup3rS3cretValue", "generic_password"),
-    ] {
-        assert_eq!(file_ids(&s, secret), vec![id.to_string()], "{secret}");
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(file_ids(&s, secret), vec![id.to_string()], "case {i} (value not printed)");
     }
     // Payload scans (the egress guard) stay strict: a local password still must not leave the machine.
     assert_eq!(
