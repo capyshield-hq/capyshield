@@ -37,11 +37,14 @@ export function DocsShell({
   searchIndex,
   versions,
   children,
+  footer,
 }: {
   groups: DocGroup[];
   searchIndex: DocItem[];
   versions: string[];
   children: ReactNode;
+  /** Rendered after <main>, inside the sidebar-offset column, so it lines up with the header. */
+  footer?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
@@ -142,6 +145,7 @@ export function DocsShell({
           </div>
         </header>
         <main className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6">{children}</main>
+        {footer}
       </div>
     </div>
   );

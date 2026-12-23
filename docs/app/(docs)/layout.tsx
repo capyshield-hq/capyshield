@@ -12,13 +12,15 @@ export default async function Layout({ children }: { children: ReactNode }) {
     (v, i) => i === 0 || v in VERSION_SOURCES,
   );
   return (
-    <>
-      <DocsShell groups={DOC_GROUPS} searchIndex={ALL_DOCS} versions={versions}>
-        {children}
-      </DocsShell>
-      {/* Outside the shell's centered <main>, so its background spans the window. Build year from the server so
-          static HTML and hydration agree. */}
-      <DocsFooter year={new Date().getFullYear()} />
-    </>
+    <DocsShell
+      groups={DOC_GROUPS}
+      searchIndex={ALL_DOCS}
+      versions={versions}
+      // In the sidebar-offset column, after <main>: the footer's edges match the header's. Build year from the server
+      // so static HTML and hydration agree.
+      footer={<DocsFooter year={new Date().getFullYear()} />}
+    >
+      {children}
+    </DocsShell>
   );
 }

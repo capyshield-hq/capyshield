@@ -135,9 +135,10 @@ export function DocsFooter({ year }: { year: number }) {
     "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-card text-slate-500 hover:text-slate-900";
 
   return (
-    // Rendered after DocsShell (app/(docs)/layout.tsx), so the background spans the window like capyshield.com's.
+    // Rendered by DocsShell after <main> (its footer prop), in the sidebar-offset column: content uses the header's
+    // container (max-w-[1200px], px-4 sm:px-6), so the edges line up with it.
     <footer className="border-t border-slate-200 bg-background py-12 text-sm text-slate-600">
-      <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-4 sm:px-6 md:grid-cols-4 lg:grid-cols-5">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-4 sm:px-6 md:grid-cols-4 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
         <div className="col-span-2 md:col-span-4 lg:col-span-1">
           <span className="flex items-center gap-2.5 font-medium tracking-tight text-slate-900">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny brand mark, static export */}
@@ -199,7 +200,7 @@ export function DocsFooter({ year }: { year: number }) {
             </a>
             <a
               href="mailto:support@capyshield.com"
-              className="ml-1 text-xs hover:text-slate-900"
+              className="text-xs hover:text-slate-900"
             >
               support@capyshield.com
             </a>
