@@ -32,7 +32,7 @@ CI also runs security scanners on every PR, on `main` and weekly: zizmor (workfl
 | `capyshield-policy` | `capyshield.yaml` schema, validation, host glob matching |
 | `capyshield-scanner` | Builtin patterns (`src/patterns.rs`), ENV fingerprints, entropy, PII |
 | `capyshield-proxy` | Forward proxy, SNI parsing, MITM CA, policy decisions, event log |
-| `capyshield-reach` | Manifest/lockfile parsing and import scanning for Node.js and Python |
+| `capyshield-reach` | Manifest, lockfile, Dockerfile and import parsing for Node.js, Python, Go, Rust, PHP, Ruby, Dart, .NET, Java/Kotlin/Scala, Elixir and OS packages |
 | `capyshield-vex` | Trivy/Grype/OSV-Scanner ingestion, triage, OpenVEX output |
 | `capyshield-pq` | Post-quantum categories, the TLS probe, table/Markdown/CycloneDX CBOM output |
 | `capyshield-sync` | Optional cloud client |
@@ -62,20 +62,21 @@ brew install vhs
 cargo build --release
 vhs docs/demos/watch.tape   # writes docs/public/demos/watch.gif
 vhs docs/demos/install.tape # README hero: an install script's leak, then the same install under guard
-vhs docs/demos/agent.tape   # AI-agent before/after demo
+vhs docs/demos/agent.tape   # Claude Code without and with guard (fixtures/claude is a scripted stand-in)
 vhs docs/demos/vex.tape     # VEX demo; uses the trimmed Trivy report in docs/demos/fixtures/
 vhs docs/demos/pq.tape      # post-quantum readiness demo
-# also: container, k8s, sbom and report tapes
+# also: scan, container, k8s, sbom and report tapes
 ```
 
 - **What runs off-camera:** a hidden setup block puts `target/release` on `PATH`, uses a throwaway `HOME` (with a CA from `capyshield init`) and a fresh npm cache, and exports AWS's documented fake `EXAMPLE` key. No personal paths or real secrets appear.
 - **Network:** the recording makes real requests to `registry.npmjs.org` and `httpbin.org`.
+- **Keep a tape under ~25 seconds,** hidden setup included: VHS 0.12 with ttyd 1.7.7 drops the recording at about 30 seconds of wall-clock time (`use of closed network connection`).
 - **When to re-record:** whenever the terminal output of the recorded command changes. Check a few frames before committing, for example `ffmpeg -sseof -0.2 -i docs/public/demos/watch.gif -frames:v 1 last.png`.
 - **Size:** keep each GIF under the 512 KB `check-added-large-files` limit.
 
 ## Fuzzing
 
-`fuzz/` holds [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets for the parsers that read untrusted input: TLS handshakes (`tls_hello`), scanner reports and VEX rules (`scanner_report`), `capyshield.yaml` (`policy`) and the secret scanner (`secret_scan`). It is its own workspace, so the normal build never compiles it. CI runs each target for two minutes weekly and on PRs that touch these parsers.
+`fuzz/` holds [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets for the parsers that read untrusted input: TLS handshakes (`tls_hello`), scanner reports and VEX rules (`scanner_report`), `capyshield.yaml` (`policy`), the secret scanner (`secret_scan`) and the reachability manifest, lockfile, Dockerfile and import parsers (`reach_manifest`). It is its own workspace, so the normal build never compiles it. CI runs each target for two minutes weekly and on PRs that touch these parsers.
 
 ```bash
 rustup toolchain install nightly && cargo install cargo-fuzz --locked

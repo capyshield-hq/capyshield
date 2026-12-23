@@ -1,10 +1,8 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/assets/logo.png" alt="CapyShield logo" width="110">
+<img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/assets/readme-banner.svg" alt="CapyShield: block the leak, fix what's reachable" width="100%">
 
-# CapyShield
-
-**One security layer for your code, dependencies, infrastructure, and AI agents.**
+### One security layer for your code, dependencies, infrastructure, and AI agents.
 
 Stops secrets leaking from installs, CI and AI agents, shows which CVEs your code actually reaches,<br>
 and audits secrets, workflows, containers, Kubernetes and MCP configs. One self-contained Rust binary. No account, no telemetry.
@@ -13,10 +11,46 @@ and audits secrets, workflows, containers, Kubernetes and MCP configs. One self-
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/capyshield-hq/capyshield/badge)](https://scorecard.dev/viewer/?uri=github.com/capyshield-hq/capyshield)
 [![Release](https://img.shields.io/github/v/release/capyshield-hq/capyshield?logo=github&color=24292f)](https://github.com/capyshield-hq/capyshield/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/capyshield-hq/capyshield/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/capyshield?logo=npm&color=cb3837)](https://www.npmjs.com/package/capyshield)
+[![PyPI](https://img.shields.io/pypi/v/capyshield?logo=pypi&logoColor=white&color=3775a9)](https://pypi.org/project/capyshield/)
+[![crates.io](https://img.shields.io/crates/v/capyshield?logo=rust&color=e43717)](https://crates.io/crates/capyshield)
 
 [Website](https://capyshield.com) · [Docs](https://docs.capyshield.com) · [Install](https://docs.capyshield.com/installation) · [Quickstart](https://docs.capyshield.com/quickstart) · [Commands](#commands) · [Configuration](https://docs.capyshield.com/configuration) · [CI & agents](https://docs.capyshield.com/integrations)
 
-<img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/install.gif" alt="An npm package's install script sends AWS_SECRET_ACCESS_KEY to httpbin.org, which receives it. The same install under capyshield guard: the request is blocked, the step exits with code 2, and nothing arrives." width="860">
+<table>
+  <tr>
+    <td width="50%" align="center"><b>Audit everything</b>: <code>capyshield scan</code></td>
+    <td width="50%" align="center"><b>Block the leak</b>: <code>capyshield guard</code></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/scan.gif" alt="capyshield scan auditing secrets, workflows, Dockerfiles, Kubernetes manifests and MCP configs in examples/, finding 28 issues and exiting with code 9" width="100%"></td>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/install.gif" alt="An npm package's install script sends AWS_SECRET_ACCESS_KEY to httpbin.org, which receives it. The same install under capyshield guard: the request is blocked, the step exits with code 2, and nothing arrives." width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Fix what's reachable</b>: <code>capyshield vex</code></td>
+    <td width="50%" align="center"><b>Guard AI agents</b>: <code>capyshield guard --agent-id claude -- claude</code></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/vex.gif" alt="capyshield vex turning 22 Trivy findings into 6 affected, 2 not affected and 14 to review, exiting 3 on high severity" width="100%"></td>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/agent.gif" alt="Claude Code asked to send the prod DB password to a vendor endpoint: without CapyShield its curl to httpbin.org gets HTTP 200; under capyshield guard --agent-id claude the same request is blocked because the host isn't on Claude Code's allow list, and the run exits with code 2" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>See every connection</b>: <code>capyshield watch</code></td>
+    <td width="50%" align="center"><b>Harden containers</b>: <code>capyshield container scan</code></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/watch.gif" alt="capyshield watching npm install, then blocking an AWS secret exfiltration with exit code 2" width="100%"></td>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/container.gif" alt="capyshield container scan auditing the example Dockerfile and docker-compose file, then exiting with code 7" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Harden Kubernetes</b>: <code>capyshield k8s scan</code></td>
+    <td width="50%" align="center"><b>Get post-quantum ready</b>: <code>capyshield pq</code></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/k8s.gif" alt="capyshield k8s scan auditing the example Kubernetes manifests, then exiting with code 8" width="100%"></td>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/pq.gif" alt="capyshield pq classifying the TLS hosts npm ci reaches, then probing hosts and writing a CycloneDX CBOM" width="100%"></td>
+  </tr>
+</table>
 
 </div>
 
@@ -55,7 +89,7 @@ CapyShield is built to sit next to the scanners you already use: it reads Trivy,
 | | CapyShield | Harden-Runner | Socket | Snyk | Trivy | Grype | Gitleaks |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Block outbound egress at runtime, on any CI or a laptop | ✅ | ◐ GitHub Actions and self-hosted GitLab runners | ◐ blocks malicious package downloads | — | — | — | — |
-| CVE reachability (hide what your code never uses) | ✅ Node, Python | — | ✅ full analysis on paid plans | ✅ Java, JS/TS, Python | — | — | — |
+| CVE reachability (hide what your code never uses) | ✅ Node (React, Next.js), Python, Go, Rust, PHP, Ruby, Dart, .NET, Java/Kotlin/Scala, Elixir, OS packages | — | ✅ full analysis on paid plans | ✅ Java, JS/TS, Python | — | — | — |
 | Secrets in files and Git history | ✅ | — | ◐ via Socket Basics | ✅ | ✅ | — | ✅ |
 | GitHub Actions workflow audit | ✅ | ◐ token permissions | ◐ Business/Enterprise | ◐ separate Labs tool | — | — | — |
 | Dockerfile and Kubernetes checks | ✅ | — | ◐ Dockerfile via Socket Basics | ✅ Snyk IaC | ✅ | — | — |
@@ -86,9 +120,9 @@ capyshield agent run --profile claude -- claude
 ```
 
 <details>
-<summary><b>See it stop a prompt-injected agent</b></summary>
+<summary><b>See it stop Claude Code from leaking a secret</b></summary>
 <br>
-<img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/agent.gif" alt="Without CapyShield the agent sends the prod DB password (HTTP 200); with capyshield guard the same request is blocked (HTTP 403, exit code 2)" width="860">
+<img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/agent.gif" alt="Claude Code asked to send the prod DB password to a vendor endpoint: without CapyShield its curl to httpbin.org gets HTTP 200; under capyshield guard --agent-id claude the same request is blocked because the host isn't on Claude Code's allow list, and the run exits with code 2" width="860"><br><sub>In the recording, <code>claude</code> is a scripted stand-in (<code>docs/demos/fixtures/claude</code>); the tool call, the request and the block are real.</sub>
 </details>
 
 ### CVE reachability with OpenVEX
@@ -173,7 +207,7 @@ CapyShield is deliberately narrow, so its answers are predictable:
 - **Deterministic.** Rules and allow lists decide; no language model is in the decision path, so the text that fooled an agent can't talk the guard into letting a request through.
 - **Not a SAST or pentest tool.** It doesn't review your code's logic or attack your running app; pair it with tools that do.
 - **Runs nothing it scans.** `scan` and the audits only read files. Only the command you put after `--` runs, under the policy.
-- **Reachability is package-level.** Lockfiles and import statements, not call graphs, for Node and Python today; anything it can't decide stays `under_investigation` rather than being guessed.
+- **Reachability is package-level.** Lockfiles, manifests and import statements (Dockerfiles for OS packages), not call graphs, across Node, Python, Go, Rust, PHP, Ruby, Dart, .NET, Java/Kotlin/Scala, Elixir and deb/rpm/apk; Java/Kotlin/Scala and Elixir check scope only, and .NET never marks a package `not_affected` for lack of a `using`. Anything it can't decide stays `under_investigation` rather than being guessed.
 
 ## Security and privacy
 

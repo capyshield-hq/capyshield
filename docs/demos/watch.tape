@@ -7,10 +7,10 @@ Output docs/public/demos/watch.gif
 Set Shell "bash"
 Set FontSize 14
 Set Width 1280
-Set Height 560
+Set Height 620
 Set Padding 24
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 35ms
+Set TypingSpeed 25ms
 
 # Off-camera setup: local binary on PATH, empty npm cache (so real traffic shows),
 # a throwaway HOME with a local CA (so no personal paths show up), a throwaway
@@ -33,7 +33,7 @@ Enter
 Type "capyshield watch -- npm install --no-audit --no-fund"
 Sleep 400ms
 Enter
-Sleep 4.5s
+Sleep 3.5s
 
 Enter
 
@@ -44,7 +44,8 @@ Enter
 Type `capyshield guard --tls mitm -- curl -s -d "k=$AWS_SECRET_ACCESS_KEY" https://httpbin.org/post`
 Sleep 400ms
 Enter
-Sleep 4s
+Sleep 2.5s
 Type `echo "exit code: $?"`
+Sleep 400ms
 Enter
 Sleep 3s

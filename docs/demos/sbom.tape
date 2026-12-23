@@ -26,5 +26,6 @@ Sleep 400ms
 Enter
 Sleep 1.5s
 Type `jq -r '"\(.bomFormat): \(.components | length) components"' sbom.cdx.json`
+Sleep 400ms
 Enter
 Sleep 2s

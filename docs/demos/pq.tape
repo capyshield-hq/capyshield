@@ -10,7 +10,7 @@ Set Width 1280
 Set Height 620
 Set Padding 24
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 35ms
+Set TypingSpeed 25ms
 
 # Off-camera setup: local binary on PATH, a throwaway HOME (so no personal paths show up),
 # and a throwaway project with a lockfile and an empty npm cache (so real registry traffic shows).
@@ -21,7 +21,7 @@ Type `cd "$(mktemp -d)" && echo '{"dependencies":{"left-pad":"1.3.0"}}' > packag
 Enter
 Type `npm install --package-lock-only --no-audit --no-fund >/dev/null 2>&1; export npm_config_cache="$(mktemp -d)" && clear`
 Enter
-Sleep 3s
+Sleep 2.5s
 Show
 
 # 1. Real traffic: is npm ci protected against harvest-now-decrypt-later?
@@ -31,7 +31,7 @@ Enter
 Type "capyshield pq -- npm ci --no-audit --no-fund"
 Sleep 400ms
 Enter
-Sleep 7s
+Sleep 5s
 
 Enter
 
@@ -42,7 +42,8 @@ Enter
 Type "capyshield pq --cbom cbom.json github.com example.com pypi.org"
 Sleep 400ms
 Enter
-Sleep 6s
-Type "clear && head -20 cbom.json"
-Enter
 Sleep 4s
+Type "clear && head -20 cbom.json"
+Sleep 400ms
+Enter
+Sleep 3s

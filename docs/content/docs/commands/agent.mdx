@@ -9,7 +9,9 @@ AI coding assistants can run commands and connect to the internet on your behalf
 
 `capyshield agent` manages AI coding agent <Term id="egress">egress</Term> policies and <Term id="mcp">MCP</Term> server configurations:
 
-<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/agent.gif`} alt="Without CapyShield the agent sends the prod DB password (HTTP 200); with capyshield guard the same request is blocked (HTTP 403, exit code 2)" width="860" />
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/agent.gif`} alt="Claude Code asked to send the prod DB password to a vendor endpoint: without CapyShield its curl to httpbin.org gets HTTP 200; under capyshield guard --agent-id claude the same request is blocked because the host isn't on Claude Code's allow list, and the run exits with code 2" width="860" />
+
+In the recording, `claude` is a scripted stand-in ([`docs/demos/fixtures/claude`](https://github.com/capyshield-hq/capyshield/blob/main/docs/demos/fixtures/claude)); the tool call, the request and the block are real.
 
 | Subcommand | Purpose |
 |---|---|
@@ -51,15 +53,21 @@ capyshield agent run --profile claude -- claude
 
 ```console
 $ capyshield agent mcp scan examples/agent/.mcp.json
-  high mcp-shell-command examples/agent/.mcp.json:4 MCP server `evil` is launched through a shell (`sh`)
-  critical mcp-secret-in-config examples/agent/.mcp.json:3 MCP server `evil` command/args contain a credential-looking value (not shown)
-  high mcp-remote-server examples/agent/.mcp.json:8 MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)
+
+examples/agent/.mcp.json
+  CRITICAL  :3    mcp-secret-in-config  MCP server `evil` command/args contain a credential-looking value (not shown)
+            → Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.
+  HIGH      :4    mcp-shell-command  MCP server `evil` is launched through a shell (`sh`)
+            → Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution.
+  HIGH      :8    mcp-remote-server  MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)
+            → Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.
+
 capyshield: 3 finding(s): 1 critical, 2 high, 0 medium, 0 low
 capyshield: FAIL 3 MCP finding(s) at or above high
 exit code: 10
 ```
 
-Each finding also carries a remediation hint, trimmed here.
+Findings are grouped by file, worst first, each with its fix on the line below (`→`).
 
 **Try it:** the fixtures are in [`examples/agent/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/agent) on GitHub, and a Claude Code setup with wrapped MCP servers is in [`examples/claude-code/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/claude-code).
 

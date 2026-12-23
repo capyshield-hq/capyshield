@@ -26,5 +26,6 @@ Sleep 400ms
 Enter
 Sleep 3.5s
 Type `echo "exit code: $?"`
+Sleep 400ms
 Enter
 Sleep 2s
