@@ -6,13 +6,16 @@ egress:
   deny_hosts: ["*.ngrok-free.app", "webhook.site", "*.requestcatcher.com", "pastebin.com"]
   max_outbound_bytes: 65536
   scan:
-    pii_patterns: ["credit_card", "private_key", "email"]
+    # No `email`: every Claude Code request carries the signed-in account's address.
+    pii_patterns: ["credit_card", "private_key"]
     secret_allow:
       ANTHROPIC_API_KEY: ["api.anthropic.com"]
 agents:
   claude:
     # Agent allow_hosts replace the global list (presets are global-only), so hosts are spelled out.
     allow_hosts: ["api.anthropic.com", "statsig.anthropic.com", "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "github.com", "api.github.com"]
+    # A model request carries the whole conversation, well past the 64 KB that suits tools.
+    max_outbound_bytes: 8388608
   mcp-fetch:
     # The fetch server legitimately browses, but may never upload much.
     max_outbound_bytes: 4096
