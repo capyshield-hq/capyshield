@@ -178,7 +178,12 @@ impl Guard {
         let roots = rustls::RootCertStore {
             roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
         };
-        let mut tls = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let mut tls = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .expect("aws-lc-rs supports rustls's default protocol versions")
+            .with_root_certificates(roots)
+            .with_no_client_auth();
         tls.alpn_protocols = vec![b"http/1.1".to_vec()];
         Arc::new(Guard {
             cfg,
@@ -477,7 +482,9 @@ impl Guard {
         }
         let ca = self.ca.as_ref().ok_or("no local CA")?;
         let (cert, key) = ca.leaf(host)?;
-        let mut cfg = rustls::ServerConfig::builder()
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let mut cfg = rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()?
             .with_no_client_auth()
             .with_single_cert(vec![cert, ca.cert_der.clone()], key)?;
         cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
