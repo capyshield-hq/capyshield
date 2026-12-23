@@ -1,5 +1,6 @@
 /target
 *.openvex.json
+.DS_Store
 
 PRD.md
 .env*
