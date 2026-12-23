@@ -1,6 +1,6 @@
 [package]
 name = "capyshield-reach"
-description = "Lockfile and import-graph reachability for Node.js and Python"
+description = "Lockfile, import and Dockerfile reachability for Node.js, Python, Go, Rust, PHP, Ruby, .NET, Java/Kotlin/Scala, Dart, Elixir and OS packages"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

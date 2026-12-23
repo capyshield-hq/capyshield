@@ -13,18 +13,48 @@ Vulnerability scanners often report dozens of known security bugs (<Term id="cve
 
 | Fact | How it's derived |
 |---|---|
-| `in_lockfile` | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `poetry.lock`, `uv.lock`, `requirements*.txt` |
-| `dependency_scope` | `direct` · `transitive` · `dev_only` · `not_found`, from `package.json`, `pyproject.toml` (PEP 621, Poetry, uv, dependency groups) and lockfile dev markers |
-| `imported_in_prod` | `import`, `require()`, dynamic `import()` and `from … import` in production code. Packages run through npm `scripts` also count. Test files (`test/`, `tests/`, `__tests__/`, `*.spec.*`, `*.test.*`, `test_*.py`) and `exclude_paths` are ignored. |
+| `in_lockfile` | The ecosystem's lockfile lists the package (see the table below) |
+| `dependency_scope` | `direct` · `transitive` · `dev_only` · `not_found`, from manifests and lockfile dev markers |
+| `imported_in_prod` | An import of the package in production code (for OS packages: the image runs it). Test files and folders (`test/`, `tests/`, `__tests__/`, `spec/`, `testdata/`, `*.spec.*`, `*.test.*`, `test_*.py`, `*_test.go`, `*_spec.rb`, `*.Tests/` projects), dependency and build folders (`node_modules/`, `venv/`, `site-packages/`, `target/`, dot-folders everywhere; `vendor/` for Go, PHP and Ruby; `deps/` and `_build/` for Elixir; `bin/` and `obj/` for .NET) and `exclude_paths` are ignored. |
 | `matched_files_count` | Number of production files that import the package |
+
+### Supported ecosystems
+
+Every row needs CLI 0.5.0+, except the parts of Node.js and Python that 0.4.x already read: `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `pyproject.toml` (PEP 621, dependency groups, Poetry, uv), `poetry.lock`, `uv.lock` and `requirements*.txt`, with plain imports.
+
+| Ecosystem | Scope from | Production use from |
+|---|---|---|
+| Node.js / TypeScript (React, Next.js, Vue, Svelte, Angular, Deno `npm:`) | `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock` | `import`, `require()`, dynamic `import()`, npm `scripts`; JSX/`.vue`/`.svelte` files use their framework; packages a framework loads itself (`react-dom` and `sharp` under Next.js, `vue` under Nuxt, …) count as used |
+| Python | `pyproject.toml` (PEP 621, dependency groups, Poetry, uv, Hatch, PDM, Rye, Flit), `poetry.lock`, `uv.lock`, `pdm.lock`, `pylock.toml`, `Pipfile`, `Pipfile.lock`, `requirements*.txt`, `requirements/*.in`, `setup.cfg`, `setup.py`, conda `environment.yml` | `import` and `from … import` |
+| Go | `go.mod` (`// indirect` is transitive) | import paths, including subpackages |
+| Rust | `Cargo.toml` (`dev-dependencies` is dev), `Cargo.lock` | `use`, `extern crate` and `crate::` paths; `-sys` crates always count |
+| PHP | `composer.json` (`require-dev` is dev), `composer.lock` | namespaces, mapped to packages through `composer.lock` autoload; Laravel auto-discovered packages always count |
+| Ruby | `Gemfile`/`gems.rb` (`development`/`test` groups are dev), `Gemfile.lock`/`gems.locked`, `*.gemspec` (`add_development_dependency` is dev) | `require`; with `Bundler.require` (Rails), every default-group gem counts |
+| Dart / Flutter | `pubspec.yaml` (`dev_dependencies` is dev), `pubspec.lock` | `import 'package:…'` |
+| .NET | `*.csproj`/`*.fsproj`/`*.vbproj`, `packages.config` (`developmentDependency="true"` is dev), `packages.lock.json` | `using`/`open`/`Imports` namespaces and `<Using>` items mark a package used; a missing one never makes it `not_affected` |
+| Java / Kotlin / Scala | `pom.xml` (`test` scope is dev), `build.gradle(.kts)` with version catalogs (`libs.versions.toml`) and `kotlin("…")`; test, debug and annotation-processor configurations (`kapt`, `ksp`) and Kotlin Multiplatform test source sets are dev; `gradle.lockfile`, sbt `build.sbt` (`% Test` is dev) | scope only |
+| Elixir | `mix.exs` (`only: [:dev, :test]` is dev), `mix.lock` | scope only |
+| OS packages (deb, rpm, apk) | `Dockerfile`/`Containerfile` (`apt-get install`, `apk add`, `dnf install`, … and the base image), Compose `image:` | the final stage's `CMD`/`ENTRYPOINT`, or the base image's own program |
+
+"Scope only" (and .NET, whose namespaces only sometimes match the package) means import names don't map reliably to package names there (a .NET package `AWSSDK.S3` is used as `Amazon.S3`), so a direct dependency is never `not_affected` for lack of imports; dev and test dependencies still are. OS packages work the same way: a package your Dockerfile doesn't name may still run, so it stays `under_investigation`.
+
+A Linux kernel package (`linux-image-*`, `linux-libc-dev`, `kernel-core`, …) found by a **container image** scan is `not_affected`: containers, including microVM runtimes such as Firecracker and Kata, run on a kernel the host or platform provides, not the one in the image. A VM disk image or host scan boots that kernel, so it gets no such rule.
+
+`vex.ecosystems` in [`capyshield.yaml`](/configuration/) limits which of these are analyzed (default: all). A CLI older than 0.5.0 accepts only `node` and `python` there and refuses the file otherwise, so if some of your CI still runs an older CLI, leave the key out until it's upgraded (`capyshield init` 0.5.0+ writes the full list; delete that line).
+
+Without `--input`, only the lockfiles CapyShield's OSV lookup reads, at the repository root, are covered: `package-lock.json`, `poetry.lock`, `requirements.txt`, `go.mod` and `Cargo.lock`. For the other ecosystems, and for OS packages, pass a Trivy, Grype or OSV-Scanner report with `--input`.
+
+Lockfiles that don't mark dev packages themselves (`Cargo.lock`, `Gemfile.lock`, `mix.lock`, `packages.lock.json`, `uv.lock`) are read as a dependency graph: a package counts as dev-only when only dev dependencies pull it in, and as transitive when any production dependency does, even if it is also declared for dev.
+
+A file symlink is followed when it points to a file inside the repository; folder symlinks never are. A file over 8 MB, or a manifest that doesn't parse (a template, a syntax error), is skipped with a warning such as `capyshield: warning: crates/tpl/Cargo.toml: … , skipped`, and the rest of the repository is still analyzed.
 
 Each finding is decided in this order:
 
 1. **Local rules** in `.capyshield/vex-rules.yaml`, versioned with your code.
 2. **Team rules** from CapyShield Cloud, only with `--sync`.
 3. **<Term id="reachability">Reachability</Term>:**
-   - a `dev_only` package, or a direct dependency that production code never imports, is `not_affected` (`vulnerable_code_not_in_execute_path`)
-   - a package imported in production is `affected`, with an upgrade `action_statement`
+   - a `dev_only` package, a direct dependency that production code never imports (ecosystems with an import check), or a Linux kernel package in a container image is `not_affected` (`vulnerable_code_not_in_execute_path`)
+   - a package imported in production (or run by the image) is `affected`, with an upgrade `action_statement`
    - anything else is `under_investigation`
 
 ```bash
@@ -63,13 +93,23 @@ rules:
 
 ```console
 $ capyshield vex --input trivy-report.json --output openvex.json --fail-on high,critical
-capyshield: 22 trivy finding(s), 1 source file(s) analyzed: 6 affected, 2 not_affected, 14 under_investigation, 0 fixed
-  affected CVE-2020-28500 lodash@4.17.20 (medium, imported in 1 file(s))
-  affected CVE-2021-23337 lodash@4.17.20 (high, imported in 1 file(s))
-  affected CVE-2024-29041 express@4.17.1 (medium, imported in 1 file(s))
-  affected CVE-2024-43796 express@4.17.1 (low, imported in 1 file(s))
-  affected CVE-2025-13465 lodash@4.17.20 (medium, imported in 1 file(s))
-  affected CVE-2026-4800 lodash@4.17.20 (high, imported in 1 file(s))
+capyshield: 22 trivy finding(s), 1 source file(s) analyzed
+  6 affected · 2 not_affected · 14 under_investigation · 0 fixed
+
+Affected, worst first
+  HIGH      CVE-2021-23337  lodash@4.17.20  imported in 1 file(s)
+            → Upgrade lodash to 4.17.21 or later.
+  HIGH      CVE-2026-4800   lodash@4.17.20  imported in 1 file(s)
+            → Upgrade lodash to 4.18.0 or later.
+  MEDIUM    CVE-2020-28500  lodash@4.17.20  imported in 1 file(s)
+            → Upgrade lodash to 4.17.21 or later.
+  MEDIUM    CVE-2024-29041  express@4.17.1  imported in 1 file(s)
+            → Upgrade express to 4.19.2, 5.0.0-beta.3 or later.
+  MEDIUM    CVE-2025-13465  lodash@4.17.20  imported in 1 file(s)
+            → Upgrade lodash to 4.17.23 or later.
+  LOW       CVE-2024-43796  express@4.17.1  imported in 1 file(s)
+            → Upgrade express to 4.20.0, 5.0.0 or later.
+
 capyshield: wrote openvex.json
 capyshield: FAIL 2 affected finding(s) at severity high,critical
 exit code: 3

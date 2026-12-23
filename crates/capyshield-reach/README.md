@@ -1,6 +1,7 @@
 # capyshield-reach
 
-Lockfile and import-graph reachability for Node.js and Python.
+Lockfile, import and Dockerfile reachability for Node.js, Python, Go, Rust, PHP, Ruby, Dart, .NET, Java/Kotlin/Scala,
+Elixir and OS packages (deb, rpm, apk).
 
 This is an internal crate of [CapyShield](https://github.com/capyshield-hq/capyshield), a deterministic,
 zero-trust egress guard and local VEX/reachability engine. Its API is not stable and may change in any

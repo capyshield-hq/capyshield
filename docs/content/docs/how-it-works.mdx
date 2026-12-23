@@ -77,9 +77,9 @@ The findings come from a scanner report (`--input`), or, without one (CLI 0.4.2+
 
 The first matching source wins:
 
-<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/triage-decision.svg`} alt="Triage decision tree: a matching local rule wins, then a cloud rule (with --sync); otherwise node and python packages are classified by dependency scope and production imports as not_affected or affected, and everything else stays under_investigation" style={{ width: '100%', height: 'auto' }} />
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/triage-decision.svg`} alt="Triage decision tree: a matching local rule wins, then a cloud rule (with --sync); otherwise a Linux kernel package in a container image is not_affected, and packages in a supported ecosystem are classified by dependency scope and production use as not_affected or affected; everything else stays under_investigation" style={{ width: '100%', height: 'auto' }} />
 
-<Term id="reachability">Reachability</Term> is static and package-level: it works from <Term id="lockfile">lockfiles</Term> and import statements, not call graphs. Transitive packages that production code doesn't import directly stay `under_investigation` rather than being guessed. Record your own decisions as local rules.
+<Term id="reachability">Reachability</Term> is static and package-level: it works from <Term id="lockfile">lockfiles</Term>, manifests and import statements (for OS packages, the Dockerfile), not call graphs, across Node.js, Python, Go, Rust, PHP, Ruby, Dart, .NET, Java/Kotlin/Scala, Elixir and deb/rpm/apk packages ([supported ecosystems](/commands/vex/#supported-ecosystems)). Transitive packages that production code doesn't import directly stay `under_investigation` rather than being guessed. Record your own decisions as local rules.
 
 ### Cloud sync (optional)
 

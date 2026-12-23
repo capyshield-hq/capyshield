@@ -34,7 +34,7 @@ agents:                                          # selected by X-Agent-ID or --a
     max_outbound_bytes: 65536
 
 vex:
-  ecosystems: ["node", "python"]
+  ecosystems: ["node", "python", "go", "rust", "php", "ruby", "dotnet", "java", "dart", "elixir", "os"]  # all but node and python: CLI 0.5.0+
   exclude_paths: ["tests/**", "**/__tests__/**", "docs/**"]
   redact_paths: true
   local_rules_file: ".capyshield/vex-rules.yaml"

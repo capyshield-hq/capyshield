@@ -1,16 +1,7 @@
-use capyshield_reach::*;
-use std::path::PathBuf;
+mod common;
 
-fn fixture(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("capyshield-reach-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    for (path, body) in files {
-        let p = dir.join(path);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, body).unwrap();
-    }
-    dir
-}
+use capyshield_reach::*;
+use common::*;
 
 #[test]
 fn node_facts() {
@@ -51,33 +42,6 @@ fn node_facts() {
 }
 
 #[test]
-fn python_facts() {
-    let dir = fixture(
-        "python",
-        &[
-            (
-                "pyproject.toml",
-                "[project]\nname='app'\ndependencies=['PyYAML>=6', 'requests[socks]~=2.31', 'Pillow']\n[dependency-groups]\ndev=['pytest>=8']\n",
-            ),
-            (
-                "uv.lock",
-                "version = 1\n[[package]]\nname = \"pyyaml\"\n[[package]]\nname = \"urllib3\"\n[[package]]\nname = \"pytest\"\n",
-            ),
-            ("app/main.py", "import os, yaml\nfrom PIL import Image\nfrom . import util\n"),
-            ("tests/test_main.py", "import requests\nimport pytest\n"),
-        ],
-    );
-    let repo = analyze(&dir, &[], &["python".into()]).unwrap();
-    let y = repo.facts(Ecosystem::Python, "PyYAML");
-    assert_eq!((y.dependency_scope, y.in_lockfile, y.imported_in_prod), (Scope::Direct, true, true));
-    assert!(repo.facts(Ecosystem::Python, "pillow").imported_in_prod);
-    let r = repo.facts(Ecosystem::Python, "requests");
-    assert_eq!((r.dependency_scope, r.imported_in_prod), (Scope::Direct, false));
-    assert_eq!(repo.facts(Ecosystem::Python, "pytest").dependency_scope, Scope::DevOnly);
-    assert_eq!(repo.facts(Ecosystem::Python, "urllib3").dependency_scope, Scope::Transitive);
-}
-
-#[test]
 fn lockfile_name_parsing() {
     let node = ["node".to_string()];
     let dir = fixture(
@@ -104,4 +68,67 @@ fn lockfile_name_parsing() {
         assert_eq!(repo.facts(Ecosystem::Node, p).dependency_scope, Scope::Transitive, "{p}");
     }
     assert!(!repo.facts(Ecosystem::Node, "__metadata").in_lockfile);
+}
+
+#[test]
+fn bun_lock() {
+    let dir = fixture(
+        "bun",
+        &[
+            ("package.json", r#"{"dependencies":{"hono":"^4"}}"#),
+            (
+                "bun.lock",
+                "{\n  \"lockfileVersion\": 1,\n  \"workspaces\": { \"\": { \"dependencies\": { \"hono\": \"^4\" } } },\n  \"packages\": {\n    \"hono\": [\"hono@4.6.0\", \"\", {}, \"sha512-x\"],\n    \"@types/node\": [\"@types/node@22.0.0\", \"\", {}, \"sha512-y\"],\n  }\n}\n",
+            ),
+        ],
+    );
+    let repo = analyze(&dir, &[], &all()).unwrap();
+    assert_eq!(repo.facts(Ecosystem::Node, "hono").dependency_scope, Scope::Direct);
+    assert_eq!(repo.facts(Ecosystem::Node, "@types/node").dependency_scope, Scope::Transitive);
+}
+
+#[test]
+fn frameworks_load_packages_without_imports() {
+    let dir = fixture(
+        "next",
+        &[
+            (
+                "package.json",
+                r#"{"dependencies":{"next":"15","react":"19","react-dom":"19","sharp":"0.33","left-pad":"1"},"scripts":{"build":"next build"}}"#,
+            ),
+            ("app/page.tsx", "export default function Page() { return <main>hi</main>; }\n"),
+        ],
+    );
+    let repo = analyze(&dir, &[], &all()).unwrap();
+    for p in ["next", "react", "react-dom", "sharp"] {
+        let f = repo.facts(Ecosystem::Node, p);
+        assert!(f.imported_in_prod, "{p}");
+    }
+    assert!(!repo.facts(Ecosystem::Node, "left-pad").imported_in_prod);
+
+    // JSX alone uses React, with no framework and no `import React`.
+    let dir = fixture(
+        "vite-react",
+        &[
+            ("package.json", r#"{"dependencies":{"react":"19"}}"#),
+            ("src/App.jsx", "export const App = () => <div />;\n"),
+        ],
+    );
+    let repo = analyze(&dir, &[], &all()).unwrap();
+    assert!(repo.facts(Ecosystem::Node, "react").imported_in_prod);
+}
+
+#[test]
+fn deno_npm_specifiers() {
+    let dir = fixture(
+        "deno",
+        &[(
+            "main.ts",
+            "import _ from \"npm:lodash@4.17.21/fp\";\nimport { z } from \"npm:@scope/zod@3\";\nimport x from \"jsr:@std/path\";\n",
+        )],
+    );
+    let repo = analyze(&dir, &[], &all()).unwrap();
+    assert!(repo.facts(Ecosystem::Node, "lodash").imported_in_prod);
+    assert!(repo.facts(Ecosystem::Node, "@scope/zod").imported_in_prod);
+    assert!(!repo.facts(Ecosystem::Node, "@std/path").imported_in_prod, "jsr isn't npm");
 }
