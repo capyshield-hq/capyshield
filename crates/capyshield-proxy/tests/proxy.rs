@@ -141,7 +141,11 @@ async fn tls_via_proxy(proxy: SocketAddr, target: SocketAddr, ca: &Ca) -> String
     roots
         .add(rustls::pki_types::CertificateDer::from_pem_slice(ca.cert_pem.as_bytes()).unwrap())
         .unwrap();
-    let client = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+    let client = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     let mut s = TcpStream::connect(proxy).await.unwrap();
     s.write_all(format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n").as_bytes())
         .await
@@ -203,7 +207,13 @@ fn parses_real_client_hello() {
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
-    let cfg = Arc::new(rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth());
+    let cfg = Arc::new(
+        rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth(),
+    );
     let mut conn = rustls::ClientConnection::new(cfg, "example.com".try_into().unwrap()).unwrap();
     let mut hello = vec![];
     conn.write_tls(&mut hello).unwrap();
@@ -220,7 +230,9 @@ fn tls_negotiates_post_quantum_key_exchange() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let ca = Ca::generate().unwrap();
     let (cert, key) = ca.leaf("example.com").unwrap();
-    let server = rustls::ServerConfig::builder()
+    let server = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(vec![cert], key)
         .unwrap();
@@ -229,7 +241,11 @@ fn tls_negotiates_post_quantum_key_exchange() {
     roots
         .add(rustls::pki_types::CertificateDer::from_pem_slice(ca.cert_pem.as_bytes()).unwrap())
         .unwrap();
-    let client = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+    let client = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     let mut c = rustls::ClientConnection::new(Arc::new(client), "example.com".try_into().unwrap()).unwrap();
     let mut s = rustls::ServerConnection::new(Arc::new(server)).unwrap();
     let mut server_flight = vec![];
@@ -316,7 +332,11 @@ async fn mitm_records_client_offered_groups() {
     roots
         .add(rustls::pki_types::CertificateDer::from_pem_slice(client_ca.cert_pem.as_bytes()).unwrap())
         .unwrap();
-    let client = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+    let client = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     let target = format!("localhost:{}", closed.port());
     let mut s = TcpStream::connect(proxy).await.unwrap();
     s.write_all(format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n").as_bytes())
