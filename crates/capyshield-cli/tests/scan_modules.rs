@@ -623,6 +623,45 @@ fn report_honours_the_repository_allowlist() {
 }
 
 #[test]
+fn report_honours_the_allowlist_in_capyshield_yaml() {
+    let s = scanner();
+    let dir: PathBuf = std::env::temp_dir().join(format!("capyshield-yaml-allow-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("tests/fixtures")).unwrap();
+    std::fs::write(dir.join("tests/fixtures/login.env"), format!("STRIPE_KEY={}\n", fake_stripe_key())).unwrap();
+    std::fs::write(dir.join("app.env"), format!("STRIPE_KEY={}\n", fake_stripe_key())).unwrap();
+    std::fs::write(dir.join("Dockerfile"), "FROM nginx\n").unwrap();
+
+    // The list in capyshield.yaml alone: a path glob drops the fixture; the real file's secret stays.
+    std::fs::write(dir.join("capyshield.yaml"), "allowlist:\n  - tests/fixtures/**\n").unwrap();
+    let yaml_only = report::aggregate(&dir, &s).unwrap();
+    assert!(!yaml_only.findings.iter().any(|f| f.file.starts_with("tests/fixtures/")));
+    assert!(yaml_only.findings.iter().any(|f| f.file == "app.env"));
+    assert!(rules(&yaml_only.findings).contains(&"base-image-latest"));
+
+    // With .capyshield/allowlist too, both lists apply.
+    std::fs::create_dir_all(dir.join(".capyshield")).unwrap();
+    std::fs::write(dir.join(".capyshield/allowlist"), "rule:base-image-latest\n").unwrap();
+    let both = report::aggregate(&dir, &s).unwrap();
+    assert!(!both.findings.iter().any(|f| f.file.starts_with("tests/fixtures/")));
+    assert!(!rules(&both.findings).contains(&"base-image-latest"));
+    assert!(both.findings.iter().any(|f| f.file == "app.env"));
+
+    // A plain path is one file: app.env drops out, the fixture (other path) is still left out by the glob above.
+    std::fs::write(dir.join("capyshield.yaml"), "allowlist:\n  - tests/fixtures/**\n  - app.env\n").unwrap();
+    let one_file = report::aggregate(&dir, &s).unwrap();
+    assert!(!one_file.findings.iter().any(|f| f.file == "app.env"), "{:?}", one_file.findings);
+    assert!(!one_file.findings.iter().any(|f| f.module == "secrets"), "{:?}", one_file.findings);
+
+    // A capyshield.yaml that doesn't parse stops the run instead of silently counting everything.
+    std::fs::write(dir.join("capyshield.yaml"), "allowlist: not-a-list\n").unwrap();
+    let Err(err) = report::aggregate(&dir, &s) else {
+        panic!("an invalid capyshield.yaml is an error");
+    };
+    assert!(err.contains("capyshield.yaml"), "{err}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn pq_install_commands_follow_the_lockfiles() {
     let dir: PathBuf = std::env::temp_dir().join(format!("capyshield-pq-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -682,4 +721,35 @@ fn dismissed_issues_match_like_the_api() {
         &f("container", "runs-as-root", "stage 2 sets no USER", "Dockerfile"),
         &keys
     ));
+}
+
+#[test]
+fn allowlist_lines_and_ranges() {
+    let f = |file: &str, line: usize| scan::Finding {
+        module: "container",
+        rule: "runs-as-root".into(),
+        severity: "high",
+        file: file.into(),
+        line,
+        message: "the final stage sets no USER and runs as root by default".into(),
+        remediation: "",
+    };
+    let a = secrets::Allowlist::parse("Dockerfile:3\nlegacy/app.yaml:10-20\napps/*/Dockerfile:1\n").unwrap();
+    assert!(a.allows(&f("Dockerfile", 3)), "one line");
+    assert!(!a.allows(&f("Dockerfile", 4)), "the next line still counts");
+    assert!(
+        a.allows(&f("legacy/app.yaml", 10)) && a.allows(&f("legacy/app.yaml", 20)),
+        "range ends are included"
+    );
+    assert!(!a.allows(&f("legacy/app.yaml", 21)) && !a.allows(&f("legacy/app.yaml", 9)));
+    assert!(a.allows(&f("apps/web/Dockerfile", 1)), "a glob with a line");
+    // Like .gitignore: a bare name matches it in any folder, a path with a folder is that file only.
+    assert!(a.allows(&f("other/Dockerfile", 3)), "bare name, any folder");
+    let scoped = secrets::Allowlist::parse("deploy/Dockerfile:3\n").unwrap();
+    assert!(scoped.allows(&f("deploy/Dockerfile", 3)) && !scoped.allows(&f("other/Dockerfile", 3)));
+    // Not a line entry: a plain path that happens to contain a colon stays a path glob.
+    assert!(secrets::Allowlist::parse("notes:draft.txt\n").unwrap().lines.is_empty());
+    for bad in ["file.txt:0", "file.txt:5-2", "file.txt:3-0"] {
+        assert!(secrets::Allowlist::parse(bad).is_err(), "{bad}");
+    }
 }

@@ -65,16 +65,32 @@ pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
             }
         }
     }
-    // The repository's own decisions: `.capyshield/allowlist` (path globs, `rule:<id>`, `fingerprint:sha256:<hex>`,
-    // the `secrets scan --allowlist` format) keeps test fixtures and false positives out of the report and the sync.
+    // The repository's own decisions keep test fixtures and false positives out of the report and the sync: the
+    // `allowlist:` list in `capyshield.yaml` and the `.capyshield/allowlist` file, one entry each (path globs,
+    // `rule:<id>`, `fingerprint:sha256:<hex>`, the `secrets scan --allowlist` format), merged when both exist.
+    let mut entries = String::new();
+    let mut sources = vec![];
+    let cfg_path = root.join("capyshield.yaml");
+    if cfg_path.is_file() {
+        let cfg = capyshield_policy::Config::load(&cfg_path).map_err(|e| format!("{}: {e}", cfg_path.display()))?;
+        if !cfg.allowlist.is_empty() {
+            entries.push_str(&cfg.allowlist.join("\n"));
+            entries.push('\n');
+            sources.push("capyshield.yaml");
+        }
+    }
     let allow_path = root.join(".capyshield").join("allowlist");
     if let Ok(text) = std::fs::read_to_string(&allow_path) {
-        let allow = crate::secrets::Allowlist::parse(&text).map_err(|e| format!("{}: {e}", allow_path.display()))?;
+        entries.push_str(&text);
+        sources.push(".capyshield/allowlist");
+    }
+    if !sources.is_empty() {
+        let allow = crate::secrets::Allowlist::parse(&entries).map_err(|e| format!("{}: {e}", sources.join(" + ")))?;
         let before = findings.len();
         findings.retain(|f| !allow.allows(f));
         let gone = before - findings.len();
         if gone > 0 {
-            eprintln!("capyshield: {gone} finding(s) left out by .capyshield/allowlist");
+            eprintln!("capyshield: {gone} finding(s) left out by {}", sources.join(" and "));
         }
     }
     findings.sort_by(|a, b| {

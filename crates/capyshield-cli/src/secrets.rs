@@ -220,6 +220,8 @@ pub struct Allowlist {
     pub rules: BTreeSet<String>,
     /// `sha256:<hex>` fingerprints (`fingerprint:<fp>` lines).
     pub fingerprints: BTreeSet<String>,
+    /// A path glob with a line or an inclusive line range (`file.txt:12`, `file.txt:1-5`).
+    pub lines: Vec<(String, usize, usize)>,
 }
 
 impl Allowlist {
@@ -237,6 +239,8 @@ impl Allowlist {
                 // or without the `sha256:` prefix.
                 let hex: String = f.trim().trim_start_matches("sha256:").chars().take(12).collect();
                 a.fingerprints.insert(format!("sha256:{hex}"));
+            } else if let Some((path, start, end)) = line_entry(line)? {
+                a.lines.push((path, start, end));
             } else {
                 a.paths.push(line.to_string());
             }
@@ -247,6 +251,27 @@ impl Allowlist {
         self.rules.contains(&f.rule)
             || self.paths.iter().any(|g| crate::scan::glob_match(g, &f.file))
             || f.message.contains("sha256:") && self.fingerprints.contains(&finding_fingerprint(f))
+            || self
+                .lines
+                .iter()
+                .any(|(g, start, end)| (*start..=*end).contains(&f.line) && crate::scan::glob_match(g, &f.file))
+    }
+}
+
+/// `path:12` or `path:1-5` → `(path, start, end)`; anything else is a plain path glob (`None`). A line number shifts
+/// when lines are added above it, so a fingerprint is the steadier way to pin one secret.
+fn line_entry(entry: &str) -> Result<Option<(String, usize, usize)>, String> {
+    let Some((path, lines)) = entry.rsplit_once(':') else {
+        return Ok(None);
+    };
+    if path.is_empty() || lines.is_empty() || !lines.chars().all(|c| c.is_ascii_digit() || c == '-') {
+        return Ok(None);
+    }
+    let (start, end) = lines.split_once('-').unwrap_or((lines, lines));
+    let num = |n: &str| n.parse::<usize>().ok().filter(|&n| n >= 1);
+    match (num(start), num(end)) {
+        (Some(a), Some(b)) if a <= b => Ok(Some((path.to_string(), a, b))),
+        _ => Err(format!("`{entry}`: lines are 1 or more, a range is start-end with start <= end")),
     }
 }
 
