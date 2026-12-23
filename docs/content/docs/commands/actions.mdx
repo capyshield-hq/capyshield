@@ -31,12 +31,20 @@ A workflow that checks out pull request code under `pull_request_target`:
 ```console
 $ capyshield actions --fail-on high
 capyshield: 6 finding(s) in 1 workflow(s): 1 critical, 3 high, 2 medium
-  medium missing-permissions .github/workflows/pr-triage.yml:3 no `permissions:` for job(s) triage; the token gets the repository default, which can be write-all
-  high unpinned-uses .github/workflows/pr-triage.yml:7 `actions/checkout` is pinned to `v7`, not a commit SHA; a moved tag changes what runs
-  medium persist-credentials .github/workflows/pr-triage.yml:7 job `triage`: checkout leaves the token in .git/config; set `persist-credentials: false`
-  critical untrusted-checkout .github/workflows/pr-triage.yml:9 job `triage` checks out pull request code in a privileged `pull_request_target`/`workflow_run` workflow
-  high template-injection .github/workflows/pr-triage.yml:10 job `triage` interpolates `github.event.pull_request.title` into a script; pass it through `env:` instead
-  high unpinned-uses .github/workflows/pr-triage.yml:11 `actions/labeler` is pinned to `v6`, not a commit SHA; a moved tag changes what runs
+
+.github/workflows/pr-triage.yml
+  CRITICAL  :9    untrusted-checkout  job `triage` checks out pull request code in a privileged `pull_request_target`/`workflow_run` workflow
+            → Do not check out untrusted PR code under pull_request_target/workflow_run with secrets available.
+  HIGH      :7    unpinned-uses  `actions/checkout` is pinned to `v7`, not a commit SHA; a moved tag changes what runs
+            → Pin actions to full commit SHAs.
+  HIGH      :10   template-injection  job `triage` interpolates `github.event.pull_request.title` into a script; pass it through `env:` instead
+            → Never interpolate untrusted `${{ }}` data into run scripts; pass it through env vars.
+  HIGH      :11   unpinned-uses  `actions/labeler` is pinned to `v6`, not a commit SHA; a moved tag changes what runs
+            → Pin actions to full commit SHAs.
+  MEDIUM    :3    missing-permissions  no `permissions:` for job(s) triage; the token gets the repository default, which can be write-all
+            → Set least-privilege top-level `permissions:` (contents: read).
+  MEDIUM    :7    persist-credentials  job `triage`: checkout leaves the token in .git/config; set `persist-credentials: false`
+            → Set `persist-credentials: false` on checkout.
 capyshield: FAIL 4 finding(s) at or above high
 exit code: 4
 ```

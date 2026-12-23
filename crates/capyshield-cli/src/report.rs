@@ -5,6 +5,7 @@
 
 use crate::scan::{Finding, SEVERITIES, html_escape};
 use capyshield_scanner::Scanner;
+use colored::Colorize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -24,6 +25,26 @@ pub struct Report {
     pub sbom: Option<SbomSummary>,
 }
 
+/// Workflow findings in the common shape, each with its remediation (`report` and `capyshield actions`).
+pub fn actions_findings(found: Vec<crate::actions::Finding>) -> Vec<Finding> {
+    found
+        .into_iter()
+        .map(|f| Finding {
+            module: "actions",
+            severity: match f.severity {
+                "critical" => "critical",
+                "high" => "high",
+                _ => "medium",
+            },
+            remediation: actions_remediation(f.rule),
+            rule: f.rule.to_string(),
+            file: f.file,
+            line: f.line,
+            message: f.message,
+        })
+        .collect()
+}
+
 fn actions_remediation(rule: &str) -> &'static str {
     match rule {
         "unpinned-uses" => "Pin actions to full commit SHAs.",
@@ -39,21 +60,7 @@ pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
     let mut findings: Vec<Finding> = vec![];
     findings.extend(crate::secrets::scan_path(root, scanner, &[], &[])?);
     let (_, actions) = crate::actions::audit_repo(root)?;
-    for f in actions {
-        findings.push(Finding {
-            module: "actions",
-            severity: match f.severity {
-                "critical" => "critical",
-                "high" => "high",
-                _ => "medium",
-            },
-            remediation: actions_remediation(f.rule),
-            rule: f.rule.to_string(),
-            file: f.file,
-            line: f.line,
-            message: f.message,
-        });
-    }
+    findings.extend(actions_findings(actions));
     findings.extend(crate::container::scan_path(root, scanner)?);
     findings.extend(crate::k8s::scan_path(root, scanner)?);
     for path in crate::agent::discover_mcp_configs(root) {
@@ -503,32 +510,92 @@ pub fn to_html(report: &Report, project: &str, target: &str, timestamp: &str) ->
         .collect()
 }
 
-/// `project` is the scanned folder's name (see `to_json`), never a bare `.`.
-pub fn to_terminal(report: &Report, project: &str) -> String {
+/// `project` is the scanned folder's name (see `to_json`), never a bare `.`. `color` adds ANSI styling (only for a
+/// real terminal: never when writing `-o file`).
+pub fn to_terminal(report: &Report, project: &str, color: bool) -> String {
     let counts = summary_counts(&report.findings);
-    let t = crate::scan::term_safe;
-    let project = t(project);
+    let c = |sev: &str| counts.get(sev).copied().unwrap_or(0);
+    let project = crate::scan::term_safe(project);
     let mut out = format!(
-        "{project}: {} finding(s): {} critical, {} high, {} medium, {} low\n",
-        report.findings.len(),
-        counts.get("critical").unwrap_or(&0),
-        counts.get("high").unwrap_or(&0),
-        counts.get("medium").unwrap_or(&0),
-        counts.get("low").unwrap_or(&0),
+        "{} {}\n",
+        paint(color, &format!("{project}:"), |s| s.bold()),
+        tally(color, report.findings.len(), [c("critical"), c("high"), c("medium"), c("low")])
     );
     if let Some(s) = &report.sbom {
         out.push_str(&format!("SBOM: {} components ({})\n", s.components, s.ecosystems.join(", ")));
     }
-    for f in &report.findings {
-        out.push_str(&format!(
-            "  [{}] {} {}:{} {} — {}\n",
-            f.severity,
-            t(&f.rule),
-            t(&f.file),
-            f.line,
-            t(&f.message),
-            f.remediation
-        ));
+    out.push_str(&terminal_findings(&report.findings, color));
+    out
+}
+
+/// `28 findings: 7 critical, 16 high, 4 medium, 1 low`, each count in its severity's color.
+pub fn tally(color: bool, total: usize, [critical, high, medium, low]: [usize; 4]) -> String {
+    format!(
+        "{} finding(s): {}, {}, {}, {}",
+        total,
+        paint(color, &format!("{critical} critical"), |s| s.red().bold()),
+        paint(color, &format!("{high} high"), |s| s.red()),
+        paint(color, &format!("{medium} medium"), |s| s.yellow()),
+        paint(color, &format!("{low} low"), |s| s.blue()),
+    )
+}
+
+/// Findings for a terminal, grouped by file (worst file first), each as
+/// `  HIGH      :3    curl-pipe-shell  RUN pipes a remote download straight into a shell`
+/// with its fix on the next line. Scanned text goes through `term_safe`, so a file can't inject escape sequences.
+pub fn terminal_findings(findings: &[Finding], color: bool) -> String {
+    let t = crate::scan::term_safe;
+    let mut files: Vec<&str> = vec![];
+    for f in findings {
+        if !files.contains(&f.file.as_str()) {
+            files.push(&f.file);
+        }
+    }
+    // `sev_rank`: 0 is critical, so the lowest rank is the worst.
+    let worst = |file: &str| findings.iter().filter(|f| f.file == file).map(|f| sev_rank(f.severity)).min();
+    files.sort_by_key(|file| worst(file));
+    let mut out = String::new();
+    for file in files {
+        out.push_str(&format!("\n{}\n", paint(color, &t(file), |s| s.bold().underline())));
+        let mut in_file: Vec<&Finding> = findings.iter().filter(|f| f.file == file).collect();
+        in_file.sort_by_key(|f| (sev_rank(f.severity), f.line));
+        for f in in_file {
+            let label = severity_label(f.severity, color);
+            out.push_str(&format!(
+                "  {label}  {} {}  {}\n",
+                // Pad before painting: escape codes would count toward the width.
+                paint(color, &format!("{:<5}", format!(":{}", f.line)), |s| s.dimmed()),
+                paint(color, &t(&f.rule), |s| s.cyan()),
+                t(&f.message)
+            ));
+            if !f.remediation.is_empty() {
+                out.push_str(&format!(
+                    "            {}\n",
+                    paint(color, &format!("→ {}", f.remediation), |s| s.dimmed())
+                ));
+            }
+        }
     }
     out
+}
+
+/// `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` (others as given), padded to 8 columns and colored by severity.
+pub fn severity_label(severity: &str, color: bool) -> String {
+    let label = format!("{:<8}", crate::scan::term_safe(&severity.to_ascii_uppercase()));
+    match severity {
+        "critical" => paint(color, &label, |s| s.red().bold()),
+        "high" => paint(color, &label, |s| s.red()),
+        "medium" => paint(color, &label, |s| s.yellow()),
+        "low" => paint(color, &label, |s| s.blue()),
+        _ => paint(color, &label, |s| s.dimmed()),
+    }
+}
+
+/// `text` styled by `style` when `color` is on (and `colored` agrees: a terminal, no NO_COLOR), plain otherwise.
+pub fn paint(color: bool, text: &str, style: fn(colored::ColoredString) -> colored::ColoredString) -> String {
+    if color {
+        style(colored::ColoredString::from(text)).to_string()
+    } else {
+        text.to_string()
+    }
 }

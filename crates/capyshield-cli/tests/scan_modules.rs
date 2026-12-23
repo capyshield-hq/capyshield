@@ -347,7 +347,7 @@ fn report_aggregates_and_formats() {
     assert_eq!(embedded["findings"].as_array().unwrap().len(), rep.findings.len());
     assert!(embedded["target"].is_string());
     assert!(!html.contains("ghp_1234"));
-    assert!(report::to_terminal(&rep, "demo").contains("github_pat"));
+    assert!(report::to_terminal(&rep, "demo", false).contains("github_pat"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -532,7 +532,7 @@ fn security_audit_regressions() {
         findings: k8s::scan_texts(&[("pod.yaml".into(), evil.into())], &s).unwrap(),
         sbom: None,
     };
-    let out = report::to_terminal(&rep, "p");
+    let out = report::to_terminal(&rep, "p", false);
     assert!(
         !out.contains('\u{1b}') && !out.contains('\u{7}') && !out.contains("\n::error"),
         "{out:?}"

@@ -41,22 +41,30 @@ capyshield container scan --image myimage:tag
 
 ```console
 $ capyshield container scan examples/container/
-  medium base-image-latest Dockerfile:2 base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base
-  high curl-pipe-shell Dockerfile:3 RUN pipes a remote download straight into a shell
-  high copy-secret-file Dockerfile:4 `.env` is copied into the image; anything in a layer is recoverable from the published image
-  high secret-in-env Dockerfile:5 `API_KEY` is assigned a literal value in the image configuration (value not shown)
-  high runs-as-root Dockerfile:2 the final stage sets no USER and runs as root by default
-  critical secret-in-dockerfile Dockerfile:5 generic_api_key detected (value redacted, sha256:3c55a9dc4896)
-  critical privileged-container docker-compose.yml:3 service `app` runs privileged
-  high host-network docker-compose.yml:4 service `app` uses the host network namespace
-  high risky-capability docker-compose.yml:5 service `app` adds capability `SYS_ADMIN`
-  high host-path-volume docker-compose.yml:6 service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`)
+
+Dockerfile
+  CRITICAL  :5    secret-in-dockerfile  generic_api_key detected (value redacted, sha256:3c55a9dc4896)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+  HIGH      :2    runs-as-root  the final stage sets no USER and runs as root by default
+            → Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
+  HIGH      :3    curl-pipe-shell  RUN pipes a remote download straight into a shell
+            → Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages.
+  HIGH      :4    copy-secret-file  `.env` is copied into the image; anything in a layer is recoverable from the published image
+            → Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers.
+  HIGH      :5    secret-in-env  `API_KEY` is assigned a literal value in the image configuration (value not shown)
+            → Inject secrets at runtime (secret store / orchestrator secret), never as baked-in ENV/ARG defaults.
+  MEDIUM    :2    base-image-latest  base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base
+            → Pin the base image by digest, e.g. `FROM nginx@sha256:<digest>`.
+
+docker-compose.yml
+  …
+
 capyshield: 10 finding(s): 2 critical, 7 high, 1 medium, 0 low
 capyshield: FAIL 9 container finding(s) at or above high
 exit code: 7
 ```
 
-Each finding also carries a remediation hint, trimmed here.
+Findings are grouped by file, worst first, each with its fix on the line below (`→`); the listing is trimmed here.
 
 **Try it:** the fixtures are in [`examples/container/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/container) on GitHub.
 
