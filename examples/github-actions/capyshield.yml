@@ -32,7 +32,8 @@ jobs:
       # add it as a repository secret named CAPYSHIELD_TOKEN (Settings > Secrets and variables > Actions),
       # then uncomment. The project is identified by your git remote, so CI and laptop runs share it
       # (add --project <name> only for unusual setups); the run is labelled with the branch and commit. A failed sync only warns; it never fails the build.
-      # Issues your team dismissed in the dashboard don't fail it (CLI 0.4.2+); .capyshield/allowlist is read too.
+      # Issues your team dismissed in the dashboard don't fail it (CLI 0.4.2+); .capyshield/allowlist and the
+      # allowlist: list in capyshield.yaml (CLI 0.4.3+) are read too.
       # - run: capyshield scan . --sync
       #   env:
       #     CAPYSHIELD_TOKEN: ${{ secrets.CAPYSHIELD_TOKEN }}

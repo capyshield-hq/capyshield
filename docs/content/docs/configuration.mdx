@@ -38,7 +38,19 @@ vex:
   exclude_paths: ["tests/**", "**/__tests__/**", "docs/**"]
   redact_paths: true
   local_rules_file: ".capyshield/vex-rules.yaml"
+
+allowlist:                                       # findings `capyshield scan` leaves out (CLI 0.4.3+)
+  - tests/fixtures/**                            # same entries as .capyshield/allowlist
+  - apps/api/test/cron.test.js                   # one file, every finding in it
+  - deploy/Dockerfile:3                          # one line
+  - legacy/settings.py:10-20                     # a range of lines
+  - fingerprint:sha256:d3a5fd0133b7              # one secret value, wherever it moves
+  - rule:base-image-latest
 ```
+
+`allowlist:` takes the same entries as [`.capyshield/allowlist`](/commands/scan/#test-data-and-false-positives) (a path
+glob, `<path>:<line>`, `<path>:<start>-<end>`, `rule:<id>` or `fingerprint:sha256:<hex>`); both apply when both exist. The GitHub App ignores both, so dismiss in
+the dashboard what should clear its check.
 
 Host patterns are `exact.host`, `*.domain` (subdomains only) or `*`.
 

@@ -92,16 +92,54 @@ tests/fixtures/**
 fingerprint:sha256:d3a5fd0133b7
 # Not relevant to this project
 rule:base-image-latest
+# One line, and a range of lines (CLI 0.4.3+)
+deploy/Dockerfile:3
+legacy/settings.py:10-20
 ```
 
-- A path glob leaves out everything found under it.
+- A path glob leaves out everything found under it. Like `.gitignore`, a path with a folder
+  (`src/legacy/old-config.js`) is that one file, and a bare name (`Dockerfile`) matches that name in any folder.
+- `<path>:<line>` or `<path>:<start>-<end>` (CLI 0.4.3+) leaves out findings on that line or range of lines (both
+  ends included). A line number shifts when lines are added above it, so the entry can stop matching, or match a
+  different finding later; prefer a fingerprint for a secret, and keep line entries for findings that have none
+  (containers, Kubernetes, workflows).
 - `fingerprint:sha256:<hex>` leaves out one secret value wherever it appears: the fingerprint is the one in the
   finding's message (12 hex characters, or the full sha256).
 - `rule:<id>` leaves out a rule everywhere: use it sparingly.
 
+The same entries can live in [`capyshield.yaml`](/configuration/) instead, under `allowlist:` (CLI 0.4.3+). When both
+exist, both apply:
+
+```yaml
+# capyshield.yaml
+allowlist:
+  - tests/fixtures/**
+  - src/legacy/old-config.js
+  - deploy/Dockerfile:3
+  - fingerprint:sha256:d3a5fd0133b7
+```
+
+`capyshield.yaml` rejects unknown keys, so a CLI older than 0.4.3 refuses a file that has `allowlist:`. If some of your
+machines or CI jobs run an older CLI, keep the entries in `.capyshield/allowlist`.
+
 The file is part of the repository, so each entry goes through code review. The scan prints how many findings it left
-out. A real secret must be rotated, not allowlisted. In CapyShield Cloud you can also dismiss an issue from the
-project page (false positive, used in tests or accepted risk) without changing the repository.
+out. A real secret must be rotated, not allowlisted.
+
+### Allowlist or dashboard dismissal?
+
+In CapyShield Cloud you can also dismiss an issue from the project page (false positive, used in tests or accepted
+risk) without changing the repository. The two don't merge into one list; they work at different points:
+
+| | Repository allowlist (`.capyshield/allowlist`, `capyshield.yaml`) | Dismissal in CapyShield Cloud |
+| --- | --- | --- |
+| Set by | anyone who can commit to the repository | a team member with permission, in the dashboard |
+| The finding | is left out before the report and `--sync`: the dashboard never sees it | is still synced and listed under *Dismissed*, with the reason, note and who dismissed it |
+| `capyshield scan` / `report` | left out of the output and the exit code | doesn't fail the run (with `--sync`, which pulls the dismissals) |
+| The [GitHub App](/cloud/github-app/) check | **not applied**: a pull request can't silence its own findings | applied |
+
+So a finding in either list doesn't fail a CLI run, but only a dismissal clears the GitHub App check and leaves a
+record. Use the allowlist for test data that should never show up anywhere, and dismissals for decisions the team
+should be able to see.
 
 ## Sync to CapyShield Cloud
 
