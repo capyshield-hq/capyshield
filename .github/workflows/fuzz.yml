@@ -15,6 +15,10 @@ on:
       - "crates/capyshield-scanner/src/**"
 permissions:
   contents: read
+# A new commit on a pull request cancels that PR's older run; pushes to main and scheduled runs always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   fuzz:
     runs-on: ubuntu-latest
