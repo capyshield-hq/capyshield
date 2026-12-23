@@ -136,8 +136,8 @@ export function DocsFooter({ year }: { year: number }) {
 
   return (
     // Rendered after DocsShell (app/(docs)/layout.tsx), so the background spans the window like capyshield.com's.
-    <footer className="border-t border-slate-200 bg-slate-50 py-12 text-sm text-slate-600">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 sm:px-6 md:grid-cols-4 lg:grid-cols-5">
+    <footer className="border-t border-slate-200 bg-background py-12 text-sm text-slate-600">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-4 sm:px-6 md:grid-cols-4 lg:grid-cols-5">
         <div className="col-span-2 md:col-span-4 lg:col-span-1">
           <span className="flex items-center gap-2.5 font-medium tracking-tight text-slate-900">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny brand mark, static export */}
@@ -161,7 +161,7 @@ export function DocsFooter({ year }: { year: number }) {
             Scans your domains, blocks secret leaks from installs, CI/CD and AI
             agents, and shows which vulnerabilities actually reach your code.
           </p>
-          <div className="mt-5 flex items-center gap-2">
+          <div className="mt-5 flex flex-wrap items-center gap-2">
             <a
               href={REPO}
               target="_blank"
@@ -220,7 +220,7 @@ export function DocsFooter({ year }: { year: number }) {
           </div>
         ))}
       </div>
-      <div className="mx-auto mt-10 flex max-w-6xl flex-col justify-between gap-2 border-t border-slate-200 px-4 pt-6 text-xs text-slate-500 sm:flex-row sm:px-6">
+      <div className="mx-auto mt-10 flex max-w-[1200px] flex-col justify-between gap-2 border-t border-slate-200 px-4 pt-6 text-xs text-slate-500 sm:flex-row sm:px-6">
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>© {year} CapyShield. All rights reserved.</span>
           <span className="flex gap-3">
