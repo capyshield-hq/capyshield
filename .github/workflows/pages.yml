@@ -1,4 +1,4 @@
-name: pages
+name: Docs site
 # Builds docs.capyshield.com on every PR that touches it (catches broken MDX/links
 # before merge) and deploys it to GitHub Pages from main. No secrets: the deploy
 # uses the workflow's own OIDC token (pages: write, id-token: write on deploy only).
@@ -26,6 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
+    name: Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -56,6 +57,7 @@ jobs:
         with:
           path: docs/out
   deploy:
+    name: Deploy
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest

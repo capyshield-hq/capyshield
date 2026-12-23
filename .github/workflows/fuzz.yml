@@ -1,6 +1,6 @@
 # Fuzz the parsers that read untrusted input (fuzz/, cargo-fuzz): weekly, on demand, and on PRs that touch them.
 # A crash fails the job and uploads the input that caused it (reproduce: cargo +nightly fuzz run <target> <file>).
-name: fuzz
+name: Fuzz
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -21,6 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   fuzz:
+    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

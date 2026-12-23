@@ -1,6 +1,6 @@
 # Supply-chain and config scanners. Weekly too, so new advisories surface without a code change.
 # Secrets are scanned by the gitleaks job in ci.yml.
-name: security
+name: Security
 on:
   push:
     branches: [main]
@@ -17,6 +17,7 @@ concurrency:
 jobs:
   # GitHub Actions: template injection, unpinned actions, broad permissions, cache poisoning.
   zizmor:
+    name: Workflow audit (zizmor)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -28,6 +29,7 @@ jobs:
 
   # RustSec advisories, licenses and crate sources (deny.toml).
   cargo-deny:
+    name: Dependency policy (cargo-deny)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -37,6 +39,7 @@ jobs:
 
   # OSV database (RustSec + GHSA) against Cargo.lock; ignores in osv-scanner.toml.
   osv:
+    name: Vulnerabilities (OSV-Scanner)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -47,6 +50,7 @@ jobs:
   # Dockerfile and IaC misconfigurations; ignores in .trivyignore. examples/container and examples/k8s
   # are deliberately insecure fixtures for capyshield's own scanners, so they are skipped.
   trivy:
+    name: Vulnerabilities (Trivy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
