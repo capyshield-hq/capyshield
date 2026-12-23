@@ -26,7 +26,7 @@ capyshield scan . --fail-on critical
 
 ## Generated example reports
 
-Generated against the whole `examples/` tree (29 findings: 7 critical, 17 high, 4 medium, 1 low — secrets/container/k8s/agent; exit 9 expected). Regenerate from the repo root:
+Generated against the whole `examples/` tree (28 findings: 7 critical, 16 high, 4 medium, 1 low — secrets/container/k8s/agent; exit 9 expected). Regenerate from the repo root:
 
 ```bash
 capyshield report generate --format json --output examples/report/report.json examples/

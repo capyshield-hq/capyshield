@@ -84,9 +84,9 @@
     {
       "file": "container/Dockerfile",
       "line": 2,
-      "message": "stage 1 sets no USER and runs as root by default",
+      "message": "the final stage sets no USER and runs as root by default",
       "module": "container",
-      "remediation": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.",
+      "remediation": "Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.",
       "rule": "runs-as-root",
       "severity": "high"
     },
@@ -137,19 +137,10 @@
     },
     {
       "file": "docker-compose/Dockerfile",
-      "line": 2,
-      "message": "stage 1 sets no USER and runs as root by default",
-      "module": "container",
-      "remediation": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.",
-      "rule": "runs-as-root",
-      "severity": "high"
-    },
-    {
-      "file": "docker-compose/Dockerfile",
       "line": 4,
-      "message": "stage 2 sets no USER and runs as root by default",
+      "message": "the final stage sets no USER and runs as root by default",
       "module": "container",
-      "remediation": "Add `USER <non-root>` (and create the user first) to every stage; never run the final image as root.",
+      "remediation": "Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.",
       "rule": "runs-as-root",
       "severity": "high"
     },
@@ -262,27 +253,27 @@
       "severity": "low"
     }
   ],
-  "generated_at": "2026-12-14T06:32:06.80555Z",
+  "generated_at": "2026-12-23T03:16:24.867545Z",
   "project": "examples",
   "schemaVersion": 1,
   "summary": {
     "by_module": {
       "agent": 3,
-      "container": 11,
+      "container": 10,
       "k8s": 9,
       "secrets": 6
     },
     "by_severity": {
       "critical": 7,
-      "high": 17,
+      "high": 16,
       "low": 1,
       "medium": 4
     },
     "sbom": null,
-    "total": 29
+    "total": 28
   },
   "tool": {
     "name": "capyshield",
-    "version": "0.4.0"
+    "version": "0.4.2"
   }
 }
