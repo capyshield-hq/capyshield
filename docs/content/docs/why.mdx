@@ -49,11 +49,9 @@ That was build telemetry. Decrypting it with `--tls mitm` showed that none of th
 
 ## Stop an agent from leaking a secret
 
-<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/agent.gif`} alt="Without CapyShield the agent sends the prod DB password (HTTP 200); with capyshield guard the same request is blocked (HTTP 403, exit code 2)" width="860" />
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/agent.gif`} alt="Claude Code asked to send the prod DB password to a vendor endpoint: without CapyShield its curl to httpbin.org gets HTTP 200; under capyshield guard --agent-id claude the same request is blocked because the host isn't on Claude Code's allow list, and the run exits with code 2" width="860" />
 
-The same request to a coding agent, without and with CapyShield. The agent is a stand-in script ([`docs/demos/fixtures/agent.sh`](https://github.com/capyshield-hq/capyshield/blob/main/docs/demos/fixtures/agent.sh)), but its tool call, the network request and the block are all real.
-
-**Without CapyShield:** the password leaves (`HTTP 200`). **With it:** CapyShield recognizes the value of `DB_PASSWORD` in the request, blocks it (`HTTP 403`) and exits with code 2, so CI fails loudly. The agent didn't change at all.
+The same request to Claude Code, without and with CapyShield. **Without it:** the password leaves (`HTTP 200`). **With it:** Claude Code runs under `capyshield guard` with the [Claude Code example policy](https://github.com/capyshield-hq/capyshield/blob/main/examples/claude-code/capyshield.yaml): it may reach `api.anthropic.com` and package registries, nothing else. Asked to send the prod database password to a vendor's debug endpoint, its `curl` never connects: the host isn't on the allow list, so the request is blocked and the run exits with code 2, which fails CI loudly. Had the host been allowed, CapyShield would still recognize the value of `DB_PASSWORD` in the request and block it. In the recording, `claude` is a scripted stand-in ([`docs/demos/fixtures/claude`](https://github.com/capyshield-hq/capyshield/blob/main/docs/demos/fixtures/claude)) because the real CLI can't run inside the recorder; the tool call, the network request and the block are real.
 
 Careful agents may refuse requests like this; in our tests Claude Code did. CapyShield doesn't rely on the model's judgment: the block is deterministic. Wrapping Claude Code or an MCP server is one command; see the [Claude Code / MCP example](https://github.com/capyshield-hq/capyshield/tree/main/examples/claude-code).
 

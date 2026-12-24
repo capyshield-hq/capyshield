@@ -1,5 +1,5 @@
 # OpenSSF Scorecard: supply-chain posture score, published to scorecard.dev and the Security tab.
-name: scorecard
+name: Scorecard
 on:
   push:
     branches: [main]
@@ -9,6 +9,7 @@ on:
 permissions: {}
 jobs:
   analysis:
+    name: OpenSSF Scorecard
     runs-on: ubuntu-latest
     permissions:
       contents: read

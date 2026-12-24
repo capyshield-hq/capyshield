@@ -43,21 +43,30 @@ A `NetworkPolicy` anywhere in the scanned set satisfies the missing-policy check
 
 ```console
 $ capyshield k8s scan examples/k8s/
-  high k8s-host-network all.yaml:8 Deployment/web shares the host hostNetwork namespace
-  critical k8s-privileged all.yaml:13 Deployment/web container `app` runs privileged
-  medium k8s-missing-run-as-nonroot all.yaml:10 Deployment/web container `app` does not set runAsNonRoot
-  medium k8s-missing-resource-limits all.yaml:10 Deployment/web container `app` is missing resource limits (cpu, memory)
-  medium k8s-unpinned-image all.yaml:11 Deployment/web container `app` uses unpinned image `nginx`
-  high k8s-host-port all.yaml:16 Deployment/web container `app` publishes a hostPort
-  high k8s-overly-permissive-rbac all.yaml:25 ClusterRole/wide grants overly broad permissions (verbs/resources: *)
-  critical k8s-secret-value all.yaml:28 Secret/creds holds a credential-looking value (not shown)
-  low k8s-exposed-service service.yaml:6 Service/web-exposed of type NodePort exposes the workload externally
+
+all.yaml
+  CRITICAL  :13   k8s-privileged  Deployment/web container `app` runs privileged
+            → Never run privileged; drop ALL capabilities and add back only what is needed.
+  CRITICAL  :28   k8s-secret-value  Secret/creds holds a credential-looking value (not shown)
+            → Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised.
+  HIGH      :8    k8s-host-network  Deployment/web shares the host hostNetwork namespace
+            → Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace.
+  HIGH      :16   k8s-host-port  Deployment/web container `app` publishes a hostPort
+            → Publish via a Service instead of hostPort.
+  HIGH      :25   k8s-overly-permissive-rbac  ClusterRole/wide grants overly broad permissions (verbs/resources: *)
+            → Scope RBAC rules to the specific verbs and resources the controller needs.
+  MEDIUM    :10   k8s-missing-run-as-nonroot  Deployment/web container `app` does not set runAsNonRoot
+            → Set `runAsNonRoot: true` (pod or container) so the image cannot silently run as root.
+  MEDIUM    :10   k8s-missing-resource-limits  Deployment/web container `app` is missing resource limits (cpu, memory)
+            → Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node.
+  …
+
 capyshield: 9 finding(s): 2 critical, 3 high, 3 medium, 1 low
 capyshield: FAIL 5 kubernetes finding(s) at or above high
 exit code: 8
 ```
 
-Each finding also carries a remediation hint, trimmed here.
+Findings are grouped by file, worst first, each with its fix on the line below (`→`); the listing is trimmed here.
 
 **Try it:** the fixtures are in [`examples/k8s/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/k8s) on GitHub.
 

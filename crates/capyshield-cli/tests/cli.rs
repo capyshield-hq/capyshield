@@ -65,3 +65,10 @@ fn pq_targets_default_to_port_443() {
     assert!(parse_target("example.com:https").is_err());
     assert!(parse_target("").is_err());
 }
+
+/// `vex.ecosystems` accepts exactly the ecosystems reachability knows.
+#[test]
+fn vex_ecosystems_match_reachability() {
+    let reach: Vec<&str> = capyshield_reach::Ecosystem::ALL.iter().map(|e| e.name()).collect();
+    assert_eq!(capyshield_policy::ECOSYSTEMS, reach.as_slice());
+}

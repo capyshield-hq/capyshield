@@ -1,9 +1,9 @@
 flowchart TD
     report["trivy --format json<br/>grype -o json<br/>osv-scanner --format json"] --> parse["Parse report<br/>auto-detect scanner · normalize severity and purl"]
     parse --> dedupe["Dedupe on vulnerability + purl"]
-    repo[("Repository")] --> walk["Walk the tree<br/>skip node_modules, .venv, dot-dirs,<br/>tests and exclude_paths"]
-    walk --> manifests["Manifests and lockfiles<br/>package.json · package-lock · pnpm-lock · yarn.lock<br/>pyproject · poetry.lock · uv.lock · requirements*.txt"]
-    walk --> imports["Production imports<br/>import · require() · import() · from … import<br/>+ npm scripts"]
+    repo[("Repository")] --> walk["Walk the tree<br/>skip node_modules, venv, target, dot-dirs,<br/>per-ecosystem vendor/build dirs,<br/>tests and exclude_paths"]
+    walk --> manifests["Manifests and lockfiles<br/>Node · Python · Go · Rust · PHP · Ruby · Dart<br/>.NET · Java/Kotlin/Scala · Elixir · Dockerfiles"]
+    walk --> imports["Production use<br/>imports per language · npm scripts ·<br/>framework-loaded packages · Dockerfile CMD"]
     manifests --> facts["Facts per package<br/>in_lockfile · dependency_scope ·<br/>imported_in_prod · matched_files_count"]
     imports --> facts
     dedupe --> triage["Triage each finding"]

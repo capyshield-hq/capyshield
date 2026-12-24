@@ -1183,8 +1183,11 @@ async fn osv_lookup(repo: &std::path::Path) -> Result<Vec<capyshield_vex::Findin
         eprintln!("capyshield: no supported lockfile found (package-lock.json, poetry.lock, requirements.txt, go.mod, Cargo.lock)");
         return Ok(vec![]);
     }
-    let client = capyshield_sync::Client::from_env()
-        .map_err(|e| format!("{e}: looking dependencies up needs a token, or pass --input with a scanner report"))?;
+    let client = capyshield_sync::Client::from_env().map_err(|e| {
+        // The sync client's message names --sync, which this run didn't use.
+        let e = e.replace("--sync needs", "looking dependencies up needs");
+        format!("{e}, or pass --input with a scanner report")
+    })?;
     let mut found = vec![];
     for chunk in purls.chunks(500) {
         let answer = client
@@ -1240,6 +1243,9 @@ async fn vex(
         capyshield_vex::merge_findings(lists)
     };
     let analysis = capyshield_reach::analyze(&repo, &cfg.vex.exclude_paths, &cfg.vex.ecosystems)?;
+    for w in &analysis.warnings {
+        eprintln!("{} {}", "capyshield: warning:".yellow(), capyshield::scan::term_safe(w));
+    }
     let rules_path = repo.join(&cfg.vex.local_rules_file);
     let local_rules = match std::fs::read_to_string(&rules_path) {
         Ok(t) => capyshield_vex::parse_rules(&t).map_err(|e| format!("{}: {e}", rules_path.display()))?,
@@ -1335,30 +1341,62 @@ async fn vex(
 }
 
 fn print_vex_summary(kind: &str, items: &[capyshield_vex::Analyzed], files: usize, output: Option<&Path>) {
-    use capyshield_vex::{Status, status_str};
+    use capyshield::report::{paint, severity_label};
+    use capyshield_vex::Status;
+    let t = capyshield::scan::term_safe;
+    let color = std::io::IsTerminal::is_terminal(&std::io::stderr());
     let count = |s: Status| items.iter().filter(|a| a.status == s).count();
     eprintln!(
-        "{} {} {kind} finding(s), {files} source file(s) analyzed: {} affected, {} not_affected, {} under_investigation, {} fixed",
+        "{} {} {} finding(s), {files} source file(s) analyzed",
         "capyshield:".cyan().bold(),
         items.len(),
-        count(Status::Affected).to_string().red().bold(),
-        count(Status::NotAffected).to_string().green().bold(),
-        count(Status::UnderInvestigation).to_string().yellow(),
-        count(Status::Fixed),
+        t(kind)
     );
-    for a in items.iter().filter(|a| a.status == Status::Affected) {
+    eprintln!(
+        "  {} · {} · {} · {}",
+        paint(color, &format!("{} affected", count(Status::Affected)), |s| s.red().bold()),
+        paint(color, &format!("{} not_affected", count(Status::NotAffected)), |s| s.green()),
+        paint(color, &format!("{} under_investigation", count(Status::UnderInvestigation)), |s| s
+            .yellow()),
+        paint(color, &format!("{} fixed", count(Status::Fixed)), |s| s.dimmed()),
+    );
+    // Worst first; columns padded before painting (escape codes would count toward the width). Report fields are
+    // untrusted input, so they go through term_safe.
+    const RANK: [&str; 6] = ["critical", "high", "medium", "low", "negligible", "unknown"];
+    let rank = |s: &str| RANK.iter().position(|r| *r == s).unwrap_or(RANK.len());
+    let mut affected: Vec<_> = items.iter().filter(|a| a.status == Status::Affected).collect();
+    affected
+        .sort_by(|a, b| (rank(&a.finding.severity), &a.finding.vulnerability).cmp(&(rank(&b.finding.severity), &b.finding.vulnerability)));
+    let id_w = affected
+        .iter()
+        .map(|a| t(&a.finding.vulnerability).chars().count())
+        .max()
+        .unwrap_or(0);
+    let pkg = |a: &capyshield_vex::Analyzed| format!("{}@{}", t(&a.finding.package), t(&a.finding.version));
+    let pkg_w = affected.iter().map(|a| pkg(a).chars().count()).max().unwrap_or(0);
+    if !affected.is_empty() {
+        eprintln!("\n{}", paint(color, "Affected, worst first", |s| s.bold().underline()));
+    }
+    for a in affected {
         let files = a.facts.as_ref().map_or(0, |f| f.matched_files_count);
+        let used = if a.finding.ecosystem == Some(capyshield_reach::Ecosystem::Os) {
+            "run by"
+        } else {
+            "imported in"
+        };
         eprintln!(
-            "  {} {} {}@{} ({}, imported in {files} file(s))",
-            status_str(a.status).red(),
-            a.finding.vulnerability,
-            a.finding.package,
-            a.finding.version,
-            a.finding.severity
+            "  {}  {}  {:<pkg_w$}  {}",
+            severity_label(&a.finding.severity, color),
+            paint(color, &format!("{:<id_w$}", t(&a.finding.vulnerability)), |s| s.cyan()),
+            pkg(a),
+            paint(color, &format!("{used} {files} file(s)"), |s| s.dimmed()),
         );
+        if let Some(action) = &a.action_statement {
+            eprintln!("            {}", paint(color, &format!("→ {}", t(action)), |s| s.dimmed()));
+        }
     }
     if let Some(p) = output {
-        eprintln!("{} wrote {}", "capyshield:".cyan().bold(), p.display());
+        eprintln!("\n{} wrote {}", "capyshield:".cyan().bold(), p.display());
     }
 }
 
@@ -1383,17 +1421,14 @@ fn actions(repo: PathBuf, fail_on: Vec<String>, json: bool) -> Result<u8, String
         count("high").to_string().red(),
         count("medium").to_string().yellow(),
     );
-    if !json {
-        for f in &findings {
-            let sev = match f.severity {
-                "medium" => f.severity.yellow(),
-                _ => f.severity.red(),
-            };
-            let t = capyshield::scan::term_safe;
-            eprintln!("  {sev} {} {}:{} {}", t(f.rule), t(&f.file), f.line, t(&f.message));
-        }
-    }
     let bad = actions::violations(&findings, &fail_on);
+    if !json {
+        let color = std::io::IsTerminal::is_terminal(&std::io::stderr());
+        eprint!(
+            "{}",
+            capyshield::report::terminal_findings(&capyshield::report::actions_findings(findings), color)
+        );
+    }
     if bad > 0 {
         eprintln!(
             "{} {bad} finding(s) at or above {}",
@@ -1420,17 +1455,7 @@ fn fail_on_or_default(fail_on: Vec<String>) -> Result<Vec<String>, String> {
 
 fn emit_findings(findings: &[capyshield::scan::Finding], format: &str) -> Result<(), String> {
     match format {
-        "terminal" => {
-            for f in findings {
-                let sev = match f.severity {
-                    "critical" | "high" => f.severity.red(),
-                    "medium" => f.severity.yellow(),
-                    _ => f.severity.normal(),
-                };
-                let t = capyshield::scan::term_safe;
-                println!("  {sev} {} {}:{} {}", t(&f.rule), t(&f.file), f.line, t(&f.message));
-            }
-        }
+        "terminal" => print!("{}", capyshield::report::terminal_findings(findings, true)),
         "json" => println!("{}", serde_json::to_string_pretty(findings).unwrap()),
         "sarif" => println!("{}", serde_json::to_string_pretty(&capyshield::scan::sarif(findings)).unwrap()),
         other => return Err(format!("--format {other:?}: expected terminal, json or sarif")),
@@ -1440,14 +1465,13 @@ fn emit_findings(findings: &[capyshield::scan::Finding], format: &str) -> Result
 
 fn report_findings(findings: &[capyshield::scan::Finding], fail_on: &[String], exit: u8, label: &str) -> u8 {
     let counts = capyshield::report::summary_counts(findings);
+    let c = |sev: &str| counts.get(sev).copied().unwrap_or(0);
+    // stderr: `colored` decides by stdout, so check stderr is a terminal too.
+    let color = std::io::IsTerminal::is_terminal(&std::io::stderr());
     eprintln!(
-        "{} {} finding(s): {} critical, {} high, {} medium, {} low",
+        "\n{} {}",
         "capyshield:".cyan().bold(),
-        findings.len(),
-        counts.get("critical").copied().unwrap_or(0),
-        counts.get("high").copied().unwrap_or(0),
-        counts.get("medium").copied().unwrap_or(0),
-        counts.get("low").copied().unwrap_or(0),
+        capyshield::report::tally(color, findings.len(), [c("critical"), c("high"), c("medium"), c("low")])
     );
     let bad = capyshield::scan::violations(findings, fail_on);
     if bad > 0 {
@@ -1690,7 +1714,7 @@ async fn report_cmd(
     // Resolved folder name (e.g. `my-app`), never a bare `.`.
     let project = project_slug(&path);
     let body = match format {
-        "terminal" => capyshield::report::to_terminal(&report, &project),
+        "terminal" => capyshield::report::to_terminal(&report, &project, output.is_none()),
         "json" => format!(
             "{}\n",
             serde_json::to_string_pretty(&capyshield::report::to_json(&report, &project, &now_rfc3339())).unwrap()

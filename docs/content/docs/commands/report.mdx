@@ -9,7 +9,7 @@ Instead of reading six separate outputs, you get every finding in one place: one
 
 `capyshield report generate` aggregates findings from `secrets`, `actions`, `container`, `k8s`, `agent` (<Term id="mcp">MCP</Term>) and `sbom` into one terminal, JSON, HTML or <Term id="sarif">SARIF</Term> report: one table, one <Term id="exit-code">exit code</Term> (`9` when a finding is at or above `--fail-on`, default `high`), one place to review. For a quick terminal or CI check of the same findings, [`capyshield scan`](/commands/scan/) is the shorter form.
 
-<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/report.gif`} alt="capyshield report generate printing a unified table of container findings with remediation advice, then exiting with code 9" width="860" />
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/report.gif`} alt="capyshield report generate listing container findings grouped by file, worst first, each with its fix, then exiting with code 9" width="860" />
 
 <div className="not-prose my-6"><a href={`${process.env.NEXT_BASE_PATH ?? ''}/examples/report.html`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700">Open the sample HTML report <span aria-hidden="true">↗</span><span className="sr-only">(opens in a new tab)</span></a></div>
 
@@ -30,21 +30,28 @@ Against the repository's own `examples/` folder:
 
 ```console
 $ capyshield report generate examples/
-examples: 29 finding(s): 7 critical, 17 high, 4 medium, 1 low
-  [critical] mcp-secret-in-config agent/.mcp.json:3 MCP server `evil` command/args contain a credential-looking value (not shown)
-  [critical] secret-in-dockerfile container/Dockerfile:5 generic_api_key detected (value redacted, sha256:3c55a9dc4896)
-  [critical] privileged-container container/docker-compose.yml:3 service `app` runs privileged
-  [critical] k8s-privileged k8s/all.yaml:13 Deployment/web container `app` runs privileged
-  [critical] k8s-secret-value k8s/all.yaml:28 Secret/creds holds a credential-looking value (not shown)
-  [critical] postgres_uri container/.env:1 postgres_uri detected (value redacted, sha256:baba5f5be35f)
+examples: 28 finding(s): 7 critical, 16 high, 4 medium, 1 low
+
+agent/.mcp.json
+  CRITICAL  :3    mcp-secret-in-config  MCP server `evil` command/args contain a credential-looking value (not shown)
+            → Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.
+  HIGH      :4    mcp-shell-command  MCP server `evil` is launched through a shell (`sh`)
+            → Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution.
+  HIGH      :5    github_pat  github_pat detected (value redacted, sha256:f23831a9dae8)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+  HIGH      :8    mcp-remote-server  MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)
+            → Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.
+
+container/Dockerfile
+  CRITICAL  :5    secret-in-dockerfile  generic_api_key detected (value redacted, sha256:3c55a9dc4896)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
   …
-  [medium] k8s-missing-resource-limits k8s/all.yaml:10 Deployment/web container `app` is missing resource limits (cpu, memory)
-  [medium] k8s-missing-run-as-nonroot k8s/all.yaml:10 Deployment/web container `app` does not set runAsNonRoot
-  [medium] k8s-unpinned-image k8s/all.yaml:11 Deployment/web container `app` uses unpinned image `nginx`
-  [low] k8s-exposed-service k8s/service.yaml:6 Service/web-exposed of type NodePort exposes the workload externally
+
+capyshield: 28 finding(s): 7 critical, 16 high, 4 medium, 1 low
+capyshield: FAIL 23 report finding(s) at or above high
 ```
 
-Each finding also carries a remediation hint, trimmed here.
+Findings are grouped by file, worst first, each with its fix on the line below (`→`); the listing is trimmed here.
 
 The JSON report lists every finding (with its module and remediation) plus a summary:
 
@@ -65,12 +72,12 @@ The JSON report lists every finding (with its module and remediation) plus a sum
   "project": "examples",
   "schemaVersion": 1,
   "summary": {
-    "by_module": { "agent": 3, "container": 11, "k8s": 9, "secrets": 6 },
-    "by_severity": { "critical": 7, "high": 17, "medium": 4, "low": 1 },
+    "by_module": { "agent": 3, "container": 10, "k8s": 9, "secrets": 6 },
+    "by_severity": { "critical": 7, "high": 16, "medium": 4, "low": 1 },
     "sbom": null,
-    "total": 29
+    "total": 28
   },
-  "tool": { "name": "capyshield", "version": "0.4.0" }
+  "tool": { "name": "capyshield", "version": "0.5.0" }
 }
 ```
 

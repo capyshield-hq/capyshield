@@ -1,6 +1,6 @@
 # Fuzz the parsers that read untrusted input (fuzz/, cargo-fuzz): weekly, on demand, and on PRs that touch them.
 # A crash fails the job and uploads the input that caused it (reproduce: cargo +nightly fuzz run <target> <file>).
-name: fuzz
+name: Fuzz
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -10,17 +10,23 @@ on:
       - "fuzz/**"
       - "crates/capyshield-proxy/src/sni.rs"
       - "crates/capyshield-vex/src/**"
+      - "crates/capyshield-reach/src/**"
       - "crates/capyshield-policy/src/**"
       - "crates/capyshield-scanner/src/**"
 permissions:
   contents: read
+# A new commit on a pull request cancels that PR's older run; pushes to main and scheduled runs always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   fuzz:
+    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        target: [tls_hello, scanner_report, policy, secret_scan]
+        target: [tls_hello, scanner_report, policy, secret_scan, reach_manifest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

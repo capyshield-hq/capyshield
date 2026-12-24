@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 const SITE = "https://capyshield.com";
 const REPO = "https://github.com/capyshield-hq/capyshield";
 
-// Keep in step with capyshield.com's footer (capyshield-cloud apps/web site-chrome.tsx; Product = its products.ts).
+// Keep in step with capyshield.com's footer (same columns; Product lists the same products).
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
     title: "Product",

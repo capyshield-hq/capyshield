@@ -226,12 +226,15 @@ pub fn modules(findings: &[Finding]) -> BTreeSet<&'static str> {
 /// a new line that a CI runner parses as a workflow command (`::error ...`). JSON/SARIF/HTML have their
 /// own escaping and must not use this.
 pub fn term_safe(s: &str) -> String {
-    if !s.chars().any(char::is_control) {
+    // Bidi overrides and isolates (U+202A–202E, U+2066–2069) aren't control characters, but they reorder what a
+    // terminal shows ("Trojan Source"), so they are escaped too.
+    let unsafe_char = |c: char| c.is_control() || ('\u{202a}'..='\u{202e}').contains(&c) || ('\u{2066}'..='\u{2069}').contains(&c);
+    if !s.chars().any(unsafe_char) {
         return s.to_string();
     }
     s.chars()
         .flat_map(|c| -> Box<dyn Iterator<Item = char>> {
-            if c.is_control() {
+            if unsafe_char(c) {
                 Box::new(c.escape_default())
             } else {
                 Box::new(std::iter::once(c))

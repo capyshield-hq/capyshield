@@ -1,29 +1,73 @@
 examples: 28 finding(s): 7 critical, 16 high, 4 medium, 1 low
-  [critical] mcp-secret-in-config agent/.mcp.json:3 MCP server `evil` command/args contain a credential-looking value (not shown) — Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.
-  [critical] secret-in-dockerfile container/Dockerfile:5 generic_api_key detected (value redacted, sha256:3c55a9dc4896) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
-  [critical] privileged-container container/docker-compose.yml:3 service `app` runs privileged — Remove `privileged: true`; grant only the specific capabilities the workload needs.
-  [critical] k8s-privileged k8s/all.yaml:13 Deployment/web container `app` runs privileged — Never run privileged; drop ALL capabilities and add back only what is needed.
-  [critical] k8s-secret-value k8s/all.yaml:28 Secret/creds holds a credential-looking value (not shown) — Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised.
-  [critical] postgres_uri container/.env:1 postgres_uri detected (value redacted, sha256:baba5f5be35f) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
-  [critical] private_key secrets/scan-files/app.env:3 private_key detected (value redacted, sha256:8bcac7908eb9) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
-  [high] mcp-shell-command agent/.mcp.json:4 MCP server `evil` is launched through a shell (`sh`) — Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution.
-  [high] mcp-remote-server agent/.mcp.json:8 MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`) — Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.
-  [high] runs-as-root container/Dockerfile:2 the final stage sets no USER and runs as root by default — Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
-  [high] curl-pipe-shell container/Dockerfile:3 RUN pipes a remote download straight into a shell — Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages.
-  [high] copy-secret-file container/Dockerfile:4 `.env` is copied into the image; anything in a layer is recoverable from the published image — Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers.
-  [high] host-network container/docker-compose.yml:4 service `app` uses the host network namespace — Use an isolated bridge/overlay network and publish only the needed ports.
-  [high] risky-capability container/docker-compose.yml:5 service `app` adds capability `SYS_ADMIN` — Drop the capability; add back only what the workload provably needs.
-  [high] host-path-volume container/docker-compose.yml:6 service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`) — Do not mount docker.sock or host device/proc paths into containers.
-  [high] runs-as-root docker-compose/Dockerfile:4 the final stage sets no USER and runs as root by default — Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
-  [high] k8s-host-network k8s/all.yaml:8 Deployment/web shares the host hostNetwork namespace — Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace.
-  [high] k8s-host-port k8s/all.yaml:16 Deployment/web container `app` publishes a hostPort — Publish via a Service instead of hostPort.
-  [high] k8s-overly-permissive-rbac k8s/all.yaml:25 ClusterRole/wide grants overly broad permissions (verbs/resources: *) — Scope RBAC rules to the specific verbs and resources the controller needs.
-  [high] github_pat agent/.mcp.json:5 github_pat detected (value redacted, sha256:f23831a9dae8) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
-  [high] github_pat k8s/all.yaml:32 github_pat detected (value redacted, sha256:f23831a9dae8) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
-  [high] stripe_secret_key secrets/scan-files/app.env:1 stripe_secret_key detected (value redacted, sha256:78a08441f431) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
-  [high] github_pat secrets/scan-files/app.env:2 github_pat detected (value redacted, sha256:f23831a9dae8) — Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
-  [medium] base-image-latest container/Dockerfile:2 base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base — Pin the base image by digest, e.g. `FROM nginx@sha256:<digest>`.
-  [medium] k8s-missing-resource-limits k8s/all.yaml:10 Deployment/web container `app` is missing resource limits (cpu, memory) — Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node.
-  [medium] k8s-missing-run-as-nonroot k8s/all.yaml:10 Deployment/web container `app` does not set runAsNonRoot — Set `runAsNonRoot: true` (pod or container) so the image cannot silently run as root.
-  [medium] k8s-unpinned-image k8s/all.yaml:11 Deployment/web container `app` uses unpinned image `nginx` — Pin images by digest (`@sha256:...`) for reproducible deploys.
-  [low] k8s-exposed-service k8s/service.yaml:6 Service/web-exposed of type NodePort exposes the workload externally — Confirm external exposure is intended; prefer ClusterIP + Ingress with TLS otherwise.
+
+agent/.mcp.json
+  CRITICAL  :3    mcp-secret-in-config  MCP server `evil` command/args contain a credential-looking value (not shown)
+            → Remove the literal credential from the MCP config; pass it via the environment or a secret store and rotate it.
+  HIGH      :4    mcp-shell-command  MCP server `evil` is launched through a shell (`sh`)
+            → Launch the server binary directly instead of via `sh -c`; shells turn config mistakes into command execution.
+  HIGH      :5    github_pat  github_pat detected (value redacted, sha256:f23831a9dae8)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+  HIGH      :8    mcp-remote-server  MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)
+            → Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.
+
+container/Dockerfile
+  CRITICAL  :5    secret-in-dockerfile  generic_api_key detected (value redacted, sha256:3c55a9dc4896)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+  HIGH      :2    runs-as-root  the final stage sets no USER and runs as root by default
+            → Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
+  HIGH      :3    curl-pipe-shell  RUN pipes a remote download straight into a shell
+            → Download to a file, verify a checksum/signature, then execute; or install from the verified base image packages.
+  HIGH      :4    copy-secret-file  `.env` is copied into the image; anything in a layer is recoverable from the published image
+            → Use a build secret / mounted secret instead (e.g. `--mount=type=secret`) and keep credentials out of layers.
+  MEDIUM    :2    base-image-latest  base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base
+            → Pin the base image by digest, e.g. `FROM nginx@sha256:<digest>`.
+
+container/docker-compose.yml
+  CRITICAL  :3    privileged-container  service `app` runs privileged
+            → Remove `privileged: true`; grant only the specific capabilities the workload needs.
+  HIGH      :4    host-network  service `app` uses the host network namespace
+            → Use an isolated bridge/overlay network and publish only the needed ports.
+  HIGH      :5    risky-capability  service `app` adds capability `SYS_ADMIN`
+            → Drop the capability; add back only what the workload provably needs.
+  HIGH      :6    host-path-volume  service `app` mounts a sensitive host path (`/var/run/docker.sock:/var/run/docker.sock`)
+            → Do not mount docker.sock or host device/proc paths into containers.
+
+k8s/all.yaml
+  CRITICAL  :13   k8s-privileged  Deployment/web container `app` runs privileged
+            → Never run privileged; drop ALL capabilities and add back only what is needed.
+  CRITICAL  :28   k8s-secret-value  Secret/creds holds a credential-looking value (not shown)
+            → Rotate the exposed credential and store it through your secret manager; treat anything committed to Git as compromised.
+  HIGH      :8    k8s-host-network  Deployment/web shares the host hostNetwork namespace
+            → Remove host namespace sharing; keep the pod in its own network/IPC/PID namespace.
+  HIGH      :16   k8s-host-port  Deployment/web container `app` publishes a hostPort
+            → Publish via a Service instead of hostPort.
+  HIGH      :25   k8s-overly-permissive-rbac  ClusterRole/wide grants overly broad permissions (verbs/resources: *)
+            → Scope RBAC rules to the specific verbs and resources the controller needs.
+  HIGH      :32   github_pat  github_pat detected (value redacted, sha256:f23831a9dae8)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+  MEDIUM    :10   k8s-missing-resource-limits  Deployment/web container `app` is missing resource limits (cpu, memory)
+            → Set resources.limits.cpu and resources.limits.memory so a runaway pod cannot starve the node.
+  MEDIUM    :10   k8s-missing-run-as-nonroot  Deployment/web container `app` does not set runAsNonRoot
+            → Set `runAsNonRoot: true` (pod or container) so the image cannot silently run as root.
+  MEDIUM    :11   k8s-unpinned-image  Deployment/web container `app` uses unpinned image `nginx`
+            → Pin images by digest (`@sha256:...`) for reproducible deploys.
+
+container/.env
+  CRITICAL  :1    postgres_uri  postgres_uri detected (value redacted, sha256:baba5f5be35f)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+
+secrets/scan-files/app.env
+  CRITICAL  :3    private_key  private_key detected (value redacted, sha256:8bcac7908eb9)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+  HIGH      :1    stripe_secret_key  stripe_secret_key detected (value redacted, sha256:78a08441f431)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+  HIGH      :2    github_pat  github_pat detected (value redacted, sha256:f23831a9dae8)
+            → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
+
+docker-compose/Dockerfile
+  HIGH      :4    runs-as-root  the final stage sets no USER and runs as root by default
+            → Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
+
+k8s/service.yaml
+  LOW       :6    k8s-exposed-service  Service/web-exposed of type NodePort exposes the workload externally
+            → Confirm external exposure is intended; prefer ClusterIP + Ingress with TLS otherwise.

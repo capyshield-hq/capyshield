@@ -18,6 +18,9 @@ pub struct Finding {
     pub severity: String,
     pub ecosystem: Option<Ecosystem>,
     pub purl: String,
+    /// The report scanned a container image (Trivy `ArtifactType: container_image`, Grype `source.type: image`).
+    #[serde(skip)]
+    pub container_image: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -154,7 +157,6 @@ pub fn from_osv(answer: &Value) -> Vec<Finding> {
                 .map(str::to_string);
             let severity = v.get("severity").and_then(Value::as_str).unwrap_or("").to_string();
             let ty = match ty {
-                "npm" => "npm",
                 "pypi" => "python",
                 other => other,
             };
@@ -190,7 +192,11 @@ pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, 
     let mut out = vec![];
     if kind == "trivy" {
         for result in v.get("Results").and_then(Value::as_array).into_iter().flatten() {
-            let ty = s(result, "Type");
+            let ty = if s(result, "Class") == "os-pkgs" {
+                "os".into()
+            } else {
+                s(result, "Type")
+            };
             for vuln in result.get("Vulnerabilities").and_then(Value::as_array).into_iter().flatten() {
                 let purl = vuln.pointer("/PkgIdentifier/PURL").and_then(Value::as_str).map(str::to_string);
                 out.push(finding(
@@ -241,9 +247,20 @@ pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, 
                         })
                         .unwrap_or_default()
                     });
-                    let ty = match s(pkg, "ecosystem").as_str() {
+                    let ecosystem = s(pkg, "ecosystem");
+                    let ty = match ecosystem.as_str() {
                         "npm" => "npm",
                         "PyPI" => "pip",
+                        "Go" => "golang",
+                        "crates.io" => "cargo",
+                        "Packagist" => "composer",
+                        "RubyGems" => "gem",
+                        "NuGet" => "nuget",
+                        "Maven" => "maven",
+                        "Pub" => "pub",
+                        "Hex" => "hex",
+                        // Distro ecosystems carry a release: `Debian:12`, `Alpine:v3.20`, `Ubuntu:24.04:LTS`.
+                        e if OS_ECOSYSTEMS.iter().any(|d| e.starts_with(d)) => "os",
                         _ => "",
                     };
                     // OSV-Scanner v2 reports a purl with qualifiers (`?source=PUBLIC_REGISTRY`); v1 has none.
@@ -280,6 +297,12 @@ pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, 
         }
     }
     out.retain(|f| !f.vulnerability.is_empty() && !f.package.is_empty());
+    // A VM disk image (Trivy `vm`) boots its own kernel, so only a container image counts here.
+    let container = v.get("ArtifactType").and_then(Value::as_str) == Some("container_image")
+        || v.pointer("/source/type").and_then(Value::as_str) == Some("image");
+    for f in &mut out {
+        f.container_image = container;
+    }
     Ok((kind, out))
 }
 
@@ -325,19 +348,62 @@ fn finding(
     purl: Option<String>,
 ) -> Finding {
     let purl = purl.filter(|p| !p.is_empty());
+    // Scanner package types (Trivy `Type`, Grype `artifact.type`) and purl types, by ecosystem.
     let ecosystem = match ty {
         "npm" | "yarn" | "pnpm" | "bun" | "node-pkg" => Some(Ecosystem::Node),
         "pip" | "pipenv" | "poetry" | "uv" | "python" | "python-pkg" | "conda-pkg" => Some(Ecosystem::Python),
-        _ => match purl.as_deref() {
-            Some(p) if p.starts_with("pkg:npm/") => Some(Ecosystem::Node),
-            Some(p) if p.starts_with("pkg:pypi/") => Some(Ecosystem::Python),
-            _ => None,
-        },
+        "gomod" | "gobinary" | "go-module" | "golang" => Some(Ecosystem::Go),
+        "cargo" | "rust-binary" | "rust-crate" => Some(Ecosystem::Rust),
+        "composer" | "composer-vendor" | "php-composer" => Some(Ecosystem::Php),
+        "bundler" | "gemspec" | "gem" => Some(Ecosystem::Ruby),
+        "nuget" | "dotnet-core" | "dotnet-deps" | "packages-props" | "dotnet" => Some(Ecosystem::Dotnet),
+        "jar" | "pom" | "gradle" | "sbt" | "java-archive" | "maven" => Some(Ecosystem::Java),
+        "pub" | "dart-pub" => Some(Ecosystem::Dart),
+        "hex" | "mix" => Some(Ecosystem::Elixir),
+        "os" | "deb" | "rpm" | "apk" => Some(Ecosystem::Os),
+        _ => purl.as_deref().and_then(|p| {
+            let t = p.strip_prefix("pkg:")?.split('/').next()?;
+            Some(match t {
+                "npm" => Ecosystem::Node,
+                "pypi" => Ecosystem::Python,
+                "golang" => Ecosystem::Go,
+                "cargo" => Ecosystem::Rust,
+                "composer" => Ecosystem::Php,
+                "gem" => Ecosystem::Ruby,
+                "nuget" => Ecosystem::Dotnet,
+                "maven" => Ecosystem::Java,
+                "pub" => Ecosystem::Dart,
+                "hex" => Ecosystem::Elixir,
+                "deb" | "rpm" | "apk" => Ecosystem::Os,
+                _ => return None,
+            })
+        }),
     };
     let purl = purl.unwrap_or_else(|| match ecosystem {
         Some(Ecosystem::Node) => format!("pkg:npm/{}@{version}", package.replace('@', "%40")),
         Some(Ecosystem::Python) => format!("pkg:pypi/{}@{version}", capyshield_reach::pep503(&package)),
-        None => format!("pkg:generic/{package}@{version}"),
+        Some(Ecosystem::Java) => format!("pkg:maven/{}@{version}", package.replacen(':', "/", 1)),
+        Some(
+            e @ (Ecosystem::Go
+            | Ecosystem::Rust
+            | Ecosystem::Php
+            | Ecosystem::Ruby
+            | Ecosystem::Dotnet
+            | Ecosystem::Dart
+            | Ecosystem::Elixir),
+        ) => {
+            let ty = match e {
+                Ecosystem::Go => "golang",
+                Ecosystem::Rust => "cargo",
+                Ecosystem::Php => "composer",
+                Ecosystem::Ruby => "gem",
+                Ecosystem::Dotnet => "nuget",
+                Ecosystem::Dart => "pub",
+                _ => "hex",
+            };
+            format!("pkg:{ty}/{package}@{version}")
+        }
+        Some(Ecosystem::Os) | None => format!("pkg:generic/{package}@{version}"),
     });
     let severity = if severity.is_empty() {
         "unknown".into()
@@ -352,7 +418,68 @@ fn finding(
         severity,
         ecosystem,
         purl,
+        container_image: false,
     }
+}
+
+/// OSV ecosystem names of Linux distributions (before the `:release` suffix).
+const OS_ECOSYSTEMS: &[&str] = &[
+    "Debian",
+    "Ubuntu",
+    "Alpine",
+    "Red Hat",
+    "Rocky Linux",
+    "AlmaLinux",
+    "SUSE",
+    "openSUSE",
+    "Wolfi",
+    "Chainguard",
+    "Photon OS",
+    "Azure Linux",
+    "Mageia",
+    "openEuler",
+];
+
+/// Packages that hold the Linux kernel (or its headers/modules) in deb, rpm and apk distributions.
+fn is_kernel(package: &str) -> bool {
+    let p = package.to_ascii_lowercase();
+    matches!(
+        p.as_str(),
+        "kernel" | "linux-libc-dev" | "linux-lts" | "linux-virt" | "linux-firmware"
+    ) || [
+        "kernel-core",
+        "kernel-modules",
+        "kernel-headers",
+        "kernel-devel",
+        "kernel-default",
+        "kernel-azure",
+    ]
+    .iter()
+    .any(|k| p.starts_with(k))
+        || [
+            "linux-image-",
+            "linux-headers-",
+            "linux-modules-",
+            "linux-kbuild-",
+            "linux-firmware-",
+        ]
+        .iter()
+        .any(|k| p.starts_with(k))
+}
+
+/// The name reachability keys a package by: Maven is `group:artifact`, which Grype only gives in the purl.
+fn reach_name(f: &Finding) -> String {
+    if f.ecosystem == Some(Ecosystem::Java)
+        && let Some((group, artifact)) = f
+            .purl
+            .strip_prefix("pkg:maven/")
+            // `pkg:maven/g/a@v?type=jar#sub`: drop version, qualifiers and subpath.
+            .and_then(|p| p.split(['@', '?', '#']).next())
+            .and_then(|p| p.split_once('/'))
+    {
+        return format!("{group}:{artifact}");
+    }
+    f.package.clone()
 }
 
 /// Triage every finding: rules first (local before cloud), then reachability facts.
@@ -363,7 +490,7 @@ pub fn evaluate(findings: Vec<Finding>, repo: &Repo, local: &[Rule], cloud: &[Ru
     }
     seen.into_values()
         .map(|f| {
-            let facts = f.ecosystem.map(|eco| repo.facts(eco, &f.package));
+            let facts = f.ecosystem.map(|eco| repo.facts(eco, &reach_name(&f)));
             let rule = [(local, "local_rule"), (cloud, "cloud_rule")]
                 .into_iter()
                 .find_map(|(rules, src)| rules.iter().find(|r| rule_matches(r, &f)).map(|r| (r, src)));
@@ -382,7 +509,13 @@ pub fn evaluate(findings: Vec<Finding>, repo: &Repo, local: &[Rule], cloud: &[Ru
                     finding: f,
                 };
             }
+            let kernel_in_container = f.ecosystem == Some(Ecosystem::Os) && f.container_image && is_kernel(&f.package);
             let (status, justification, impact) = match facts.as_ref() {
+                _ if kernel_in_container => (
+                    Status::NotAffected,
+                    Some(Justification::VulnerableCodeNotInExecutePath),
+                    Some("Linux kernel package in a container image; containers run on the host's kernel, not the image's.".to_string()),
+                ),
                 None => (Status::UnderInvestigation, None, None),
                 Some(x) => match (x.dependency_scope, x.imported_in_prod) {
                     (Scope::DevOnly, _) => (
@@ -390,14 +523,14 @@ pub fn evaluate(findings: Vec<Finding>, repo: &Repo, local: &[Rule], cloud: &[Ru
                         Some(Justification::VulnerableCodeNotInExecutePath),
                         Some("Development-only dependency; not part of the production dependency graph.".to_string()),
                     ),
-                    (Scope::Direct, false) => (
+                    (Scope::Direct, false) if x.import_check => (
                         Status::NotAffected,
                         Some(Justification::VulnerableCodeNotInExecutePath),
                         Some("Declared dependency that no production source file imports (static import analysis).".to_string()),
                     ),
-                    (Scope::Direct | Scope::Transitive, true) => (Status::Affected, None, None),
-                    (Scope::Transitive | Scope::NotFound, false) => (Status::UnderInvestigation, None, None),
-                    (Scope::NotFound, true) => (Status::Affected, None, None),
+                    (_, true) => (Status::Affected, None, None),
+                    // Scope-only ecosystems, OS packages and transitive dependencies: no evidence either way.
+                    (_, false) => (Status::UnderInvestigation, None, None),
                 },
             };
             let action = (status == Status::Affected).then(|| default_action(&f));

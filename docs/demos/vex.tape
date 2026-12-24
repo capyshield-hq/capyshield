@@ -7,13 +7,13 @@ Output docs/public/demos/vex.gif
 Set Shell "bash"
 Set FontSize 14
 Set Width 1280
-Set Height 340
+Set Height 620
 Set Padding 24
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 35ms
+Set TypingSpeed 25ms
 
 Hide
-Type `export PATH="$PWD/target/release:$PATH" NO_COLOR= PS1='$ ' R="$PWD/docs/demos/fixtures/trivy-report.json"`
+Type `export PATH="$PWD/target/release:$PATH" PS1='$ ' R="$PWD/docs/demos/fixtures/trivy-report.json"`
 Enter
 Type `cd "$(mktemp -d)" && mkdir src test && cp "$R" trivy-report.json`
 Enter
@@ -27,6 +27,7 @@ Type "# Trivy reports 22 CVEs. Which ones does this code actually reach?"
 Sleep 600ms
 Enter
 Type `jq '[.Results[].Vulnerabilities[]] | length' trivy-report.json`
+Sleep 400ms
 Enter
 Sleep 1.2s
 Type "capyshield vex --input trivy-report.json --repo . --output release.openvex.json --fail-on high,critical"
@@ -34,5 +35,6 @@ Sleep 400ms
 Enter
 Sleep 3s
 Type `echo "exit code: $?"`
+Sleep 400ms
 Enter
-Sleep 3s
+Sleep 4.5s

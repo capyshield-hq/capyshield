@@ -8,10 +8,10 @@ Output docs/public/demos/install.gif
 Set Shell "bash"
 Set FontSize 17
 Set Width 1280
-Set Height 540
+Set Height 620
 Set Padding 28
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 22ms
+Set TypingSpeed 16ms
 
 Hide
 Type `export DEMO_FIXTURES="$PWD/docs/demos/fixtures" PATH="$PWD/docs/demos/fixtures/npm-shim:$PWD/target/release:$PWD/docs/demos/fixtures:$PATH" HOME="$(mktemp -d)" PS1='$ ' NO_UPDATE_NOTIFIER=1`
@@ -21,13 +21,16 @@ Enter
 Show
 
 Type "# Any dependency's install script can read your keys."
+Sleep 600ms
 Enter
 Type "npm install left-pad-pro"
+Sleep 400ms
+Enter
+Sleep 1.5s
+Type "attacker-log"
+Sleep 400ms
 Enter
 Sleep 2s
-Type "attacker-log"
-Enter
-Sleep 3s
 
 # No capyshield.yaml: guard applies its starter policy (CLI 0.4.2+) and says so.
 Hide
@@ -36,19 +39,23 @@ Enter
 Show
 
 Type "# The same install, behind CapyShield."
+Sleep 600ms
 Enter
 Type "capyshield guard -- npm install left-pad-pro"
+Sleep 400ms
 Enter
-Sleep 2.5s
+Sleep 2s
 Type `echo "exit code $?: the CI step fails"`
+Sleep 400ms
 Enter
 Sleep 500ms
 Type "attacker-log"
+Sleep 400ms
 Enter
-Sleep 3s
+Sleep 2.5s
 
 Hide
 Type "clear && endcard && sleep 60"
 Enter
 Show
-Sleep 6s
+Sleep 4s

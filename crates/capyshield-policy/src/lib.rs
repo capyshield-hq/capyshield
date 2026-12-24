@@ -46,11 +46,16 @@ agents: {}
 #    max_outbound_bytes: 65536
 
 vex:
-  ecosystems: ["node", "python"]
+  ecosystems: ["node", "python", "go", "rust", "php", "ruby", "dotnet", "java", "dart", "elixir", "os"]
   exclude_paths: ["tests/**", "**/__tests__/**", "docs/**"]
   redact_paths: true
   local_rules_file: ".capyshield/vex-rules.yaml"
 "#;
+
+/// `vex.ecosystems` values (capyshield-reach `Ecosystem::name`).
+pub const ECOSYSTEMS: &[&str] = &[
+    "node", "python", "go", "rust", "php", "ruby", "dotnet", "java", "dart", "elixir", "os",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -178,7 +183,7 @@ pub struct Vex {
 impl Default for Vex {
     fn default() -> Self {
         Vex {
-            ecosystems: vec!["node".into(), "python".into()],
+            ecosystems: ECOSYSTEMS.iter().map(|e| e.to_string()).collect(),
             exclude_paths: vec![],
             redact_paths: false,
             local_rules_file: ".capyshield/vex-rules.yaml".into(),
@@ -265,8 +270,8 @@ impl Config {
         if !(0.0..=8.0).contains(&e.scan.entropy_threshold) {
             return Err("entropy_threshold must be between 0 and 8".into());
         }
-        if let Some(eco) = self.vex.ecosystems.iter().find(|x| !matches!(x.as_str(), "node" | "python")) {
-            return Err(format!("unsupported vex ecosystem {eco:?} (node, python)"));
+        if let Some(eco) = self.vex.ecosystems.iter().find(|x| !ECOSYSTEMS.contains(&x.as_str())) {
+            return Err(format!("unsupported vex ecosystem {eco:?} ({})", ECOSYSTEMS.join(", ")));
         }
         Ok(())
     }
