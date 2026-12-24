@@ -1,0 +1,20 @@
+# CapyShield scanning its own repository (ci.yml "Scan this repository"). Every entry says why it is not a finding.
+
+# Deliberately vulnerable samples: the smoke test expects each scanner to fail on them.
+examples/**
+
+# Test data: fake credentials and fixtures for the scanners' own tests, and the fuzz corpus.
+crates/*/tests/**
+fuzz/corpus/**
+# cloud.rs unit tests (the #[cfg(test)] module from line 522 to the end of the file).
+crates/capyshield-cli/src/cloud.rs:522-1164
+
+# The detection rules themselves: patterns that look like what they find.
+crates/capyshield-scanner/src/patterns.rs
+# Doc comments that show an example URL with user:password, not a credential.
+crates/capyshield-scanner/src/lib.rs:245
+crates/capyshield-cli/src/agent.rs:213
+
+# Docs: AWS's published example key in the demo recordings, and the fake-key hint in CONTRIBUTING.
+docs/demos/*.tape
+CONTRIBUTING.md:107

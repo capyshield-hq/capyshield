@@ -16,7 +16,7 @@ There is no Windows build: the prebuilt binaries (npm, pip wheels, release archi
 | **npm** (install) | `npm install -g capyshield` or `npm install -D capyshield` |
 | **Cargo** | `cargo install capyshield --locked` |
 | **Homebrew** (coming soon) | `brew install capyshield-hq/tap/capyshield` |
-| **Docker** | `docker run --rm -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest --help` |
+| **Docker** | `docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest --help` |
 | **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), with a SHA-256 checksum and SLSA build provenance for every archive |
 | **GitHub Actions** | `uses: capyshield-hq/capyshield/action@a3600d0094014980eccd7b94982bb9ec6fe81232 # v0.5.0` (pin the commit; the `version` input picks the binary, default `latest`) |
 

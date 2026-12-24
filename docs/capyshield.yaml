@@ -1,0 +1,8 @@
+# Egress policy for the docs site's dependency install in CI (pages.yml): `capyshield guard -- pnpm install`.
+# A fresh install only reaches the npm registry; anything else is blocked and fails the build.
+version: 1
+mode: enforce
+fail_mode: fail_closed
+egress:
+  tls_inspection: sni
+  allow_presets: ["npm"]

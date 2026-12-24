@@ -43,7 +43,9 @@ jobs:
           node-version: '22'
           cache: pnpm
           cache-dependency-path: docs/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      # The released CLI guards the docs install: docs/capyshield.yaml allows only the npm registry.
+      - uses: ./action
+      - run: capyshield guard -- pnpm install --frozen-lockfile
         working-directory: docs
       - run: pnpm build
         working-directory: docs

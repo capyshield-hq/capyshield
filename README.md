@@ -162,7 +162,7 @@ One self-contained binary for **Linux** (x86_64, arm64; glibc and musl) and **ma
 | **npm** | `npm install -g capyshield` · without installing: `npx capyshield` |
 | **pip / pipx / uv** | `pip install capyshield` · `pipx install capyshield` · without installing: `uvx capyshield` |
 | **Cargo** | `cargo install capyshield --locked` |
-| **Docker** | `docker run --rm -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest scan .` |
+| **Docker** | `docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest scan .` |
 | **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), each archive with a SHA-256 checksum and SLSA build provenance |
 
 Updating and verifying a release: [installation guide](https://docs.capyshield.com/installation).

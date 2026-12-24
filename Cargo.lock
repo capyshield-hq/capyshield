@@ -178,7 +178,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "capyshield"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "base64",
  "capyshield-policy",
@@ -204,7 +204,7 @@ dependencies = [
 
 [[package]]
 name = "capyshield-policy"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "serde_yaml",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "capyshield-pq"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "capyshield-proxy",
  "hex",
@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "capyshield-proxy"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bytes",
  "capyshield-policy",
@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "capyshield-reach"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "globset",
  "regex",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "capyshield-scanner"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "aho-corasick",
  "base64",
@@ -270,7 +270,7 @@ dependencies = [
 
 [[package]]
 name = "capyshield-sync"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bytes",
  "http-body-util",
@@ -285,7 +285,7 @@ dependencies = [
 
 [[package]]
 name = "capyshield-vex"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "capyshield-reach",
  "hex",
