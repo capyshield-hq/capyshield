@@ -226,106 +226,151 @@ const groupAnchor = (heading: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-function Landing({ versions }: { versions: string[] }) {
+/**
+ * The docs home, for latest and for every snapshot (with `snapshot`). The
+ * layout is the same; a snapshot's cards link into that version, show its own
+ * page titles and descriptions, and skip pages it did not have yet.
+ */
+function Landing({
+  latest,
+  version,
+  snapshot,
+}: {
+  latest: string;
+  version?: string;
+  snapshot?: ReturnType<typeof getVersionSource>;
+}) {
   const base = process.env.NEXT_BASE_PATH ?? "";
-  const latest = versions[0] ?? "";
-  const ver = latest;
+  const ver = version ?? latest;
+  const groups = DOC_GROUPS.map((group) => ({
+    heading: group.heading,
+    items: group.items.flatMap((item) => {
+      if (!snapshot) return [item];
+      const page = snapshot.getPage(item.slug.split("/"));
+      if (!page) return [];
+      return [
+        {
+          ...item,
+          title: page.data.title ?? item.title,
+          description: page.data.description ?? item.description,
+        },
+      ];
+    }),
+  })).filter((group) => group.items.length > 0);
+  const scanHref =
+    !snapshot || snapshot.getPage(["commands", "scan"])
+      ? versionHref(ver, "commands/scan", base, latest)
+      : null;
   return (
-    <div className="xl:grid xl:grid-cols-12 xl:gap-8">
-      <div className="xl:col-span-8">
-        <p className="font-mono text-xs tracking-widest text-emerald-700 uppercase">
-          Documentation
-        </p>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-          One security layer for your code, dependencies, infrastructure, and AI
-          agents.
-        </h1>
-        <p className="mt-3 max-w-2xl text-lg text-slate-600">
-          Egress guard, secret scanning, CVE reachability (OpenVEX), and CI,
-          container, Kubernetes and MCP audits, in one self-contained Rust binary. Runs
-          locally. No account, no telemetry. New here? Run{" "}
-          <a
-            href={`${base}/commands/scan/`}
-            className="font-mono text-base text-emerald-700 underline underline-offset-4"
-          >
-            capyshield scan my-app/
-          </a>{" "}
-          to check a whole project in one command.
-        </p>
-        {DOC_GROUPS.map((group) => (
-          <section
-            key={group.heading}
-            id={groupAnchor(group.heading)}
-            className="mt-12 scroll-mt-24"
-          >
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">
-              {group.heading}
-            </h2>
-            <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {group.items.map((item) => (
+    <>
+      {version && (
+        <VersionBanner
+          version={version}
+          latestHref={versionHref(latest, "", base, latest)}
+        />
+      )}
+      <div className="xl:grid xl:grid-cols-12 xl:gap-8">
+        <div className="xl:col-span-8">
+          <p className="font-mono text-xs tracking-widest text-emerald-700 uppercase">
+            Documentation
+          </p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            One security layer for your code, dependencies, infrastructure, and
+            AI agents.
+          </h1>
+          <p className="mt-3 max-w-2xl text-lg text-slate-600">
+            Egress guard, secret scanning, CVE reachability (OpenVEX), and CI,
+            container, Kubernetes and MCP audits, in one self-contained Rust
+            binary. Runs locally. No account, no telemetry.
+            {scanHref && (
+              <>
+                {" "}
+                New here? Run{" "}
                 <a
-                  key={item.slug}
-                  href={versionHref(ver, item.slug, base, latest)}
-                  className="group relative overflow-hidden rounded-lg border border-slate-200 bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+                  href={scanHref}
+                  className="font-mono text-base text-emerald-700 underline underline-offset-4"
                 >
-                  <div
-                    className="pointer-events-none absolute -top-3 -right-3 h-20 w-20 text-slate-100 transition-colors group-hover:text-emerald-100 dark:text-white/5"
-                    aria-hidden="true"
+                  capyshield scan my-app/
+                </a>{" "}
+                to check a whole project in one command.
+              </>
+            )}
+          </p>
+          {groups.map((group) => (
+            <section
+              key={group.heading}
+              id={groupAnchor(group.heading)}
+              className="mt-12 scroll-mt-24"
+            >
+              <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                {group.heading}
+              </h2>
+              <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {group.items.map((item) => (
+                  <a
+                    key={item.slug}
+                    href={versionHref(ver, item.slug, base, latest)}
+                    className="group relative overflow-hidden rounded-lg border border-slate-200 bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
                   >
-                    {iconFor(item.slug)}
-                  </div>
-                  <h3 className="relative text-sm font-semibold text-slate-900">
-                    {item.title}
-                  </h3>
-                  <p className="relative mt-1 text-sm text-slate-500">
-                    {item.description}
-                  </p>
-                  <span className="relative mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-600">
-                    Read more
-                    <svg
-                      className="h-4 w-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                    <div
+                      className="pointer-events-none absolute -top-3 -right-3 h-20 w-20 text-slate-100 transition-colors group-hover:text-emerald-100 dark:text-white/5"
                       aria-hidden="true"
                     >
-                      <path d="M5 12h14" />
-                      <path d="m12 5 7 7-7 7" />
-                    </svg>
-                  </span>
-                </a>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-      {/* Same right rail as article pages: jump links to the sections above, then the CTA. */}
-      <aside className="hidden xl:col-span-4 xl:block">
-        <div className="space-y-6 xl:sticky xl:top-24">
-          <nav aria-label="On this page">
-            <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              On this page
-            </p>
-            <ul className="space-y-0.5 text-sm">
-              {DOC_GROUPS.map((group) => (
-                <li key={group.heading}>
-                  <a
-                    href={`#${groupAnchor(group.heading)}`}
-                    className="block rounded px-2 py-1 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  >
-                    {group.heading}
+                      {iconFor(item.slug)}
+                    </div>
+                    <h3 className="relative text-sm font-semibold text-slate-900">
+                      {item.title}
+                    </h3>
+                    <p className="relative mt-1 text-sm text-slate-500">
+                      {item.description}
+                    </p>
+                    <span className="relative mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-600">
+                      Read more
+                      <svg
+                        className="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M5 12h14" />
+                        <path d="m12 5 7 7-7 7" />
+                      </svg>
+                    </span>
                   </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <DocsCta className="xl:max-w-64" />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
-      </aside>
-    </div>
+        {/* Same right rail as article pages: jump links to the sections above, then the CTA. */}
+        <aside className="hidden xl:col-span-4 xl:block">
+          <div className="space-y-6 xl:sticky xl:top-24">
+            <nav aria-label="On this page">
+              <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                On this page
+              </p>
+              <ul className="space-y-0.5 text-sm">
+                {groups.map((group) => (
+                  <li key={group.heading}>
+                    <a
+                      href={`#${groupAnchor(group.heading)}`}
+                      className="block rounded px-2 py-1 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      {group.heading}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <DocsCta className="xl:max-w-64" />
+          </div>
+        </aside>
+      </div>
+    </>
   );
 }
 
@@ -341,12 +386,18 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
   const slugPath = (rest ?? []).join("/");
   const base = process.env.NEXT_BASE_PATH ?? "";
 
-  if (!version && (slugPath === "" || slugPath === "index"))
-    return <Landing versions={versions} />;
+  const versionSource = version ? getVersionSource(version) : source;
+  // Every docs home (latest and each snapshot) gets the landing layout.
+  if (slugPath === "" || slugPath === "index") {
+    if (!version) return <Landing latest={latest} />;
+    if (versionSource)
+      return (
+        <Landing latest={latest} version={version} snapshot={versionSource} />
+      );
+  }
 
   const pageTitle =
     ALL_DOCS.find((d) => d.slug === slugPath)?.title ?? slugPath;
-  const versionSource = version ? getVersionSource(version) : source;
   if (version && !versionSource) {
     return (
       <SnapshotNotice
