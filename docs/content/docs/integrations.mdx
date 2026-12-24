@@ -8,7 +8,7 @@ description: 'Use CapyShield in GitHub Actions, in Docker images, and around AI 
 For `capyshield scan` (secrets, dependency vulnerabilities, workflows, containers, Kubernetes, MCP configs) on every push and pull request without editing a workflow, install the [GitHub App](/cloud/github-app/) instead. Use the Action below to run the full CLI in CI.
 
 ```yaml
-- uses: capyshield-hq/capyshield/action@5d38fed2f75dbf7eac5c4b0f84044b1fffdeb54f # v0.4.3
+- uses: capyshield-hq/capyshield/action@a3600d0094014980eccd7b94982bb9ec6fe81232 # v0.5.0
 - run: capyshield guard --config capyshield.yaml --report egress.json -- npm ci
 - run: |
     trivy fs --format json -o trivy.json .
