@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from "react";
+import { usePathname } from "next/navigation";
 import { GLOSSARY, isExternal, type TermId } from "@/lib/glossary";
+import { keepVersion } from "@/lib/versions";
 
 const base = process.env.NEXT_BASE_PATH ?? "";
 
@@ -12,6 +14,8 @@ const base = process.env.NEXT_BASE_PATH ?? "";
 export function Term({ id, children }: { id: TermId; children?: ReactNode }) {
   const entry = GLOSSARY[id];
   const tipId = useId();
+  // On a /v<ver>/ page the tip links stay in that version.
+  const pathname = usePathname() ?? "";
   // open: pinned by tap/click. dismissed: Escape hides hover/focus until leave.
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -88,7 +92,7 @@ export function Term({ id, children }: { id: TermId; children?: ReactNode }) {
           <span className="mt-1 block text-slate-600">{entry.definition}</span>
           <span className="mt-2 flex gap-3 text-xs font-medium">
             <a
-              href={external ? entry.href : `${base}${entry.href}`}
+              href={external ? entry.href : `${base}${keepVersion(entry.href, pathname)}`}
               {...(external && { target: "_blank", rel: "noopener noreferrer" })}
               className="inline-flex items-center gap-1 text-emerald-700 underline underline-offset-2"
             >
@@ -96,7 +100,7 @@ export function Term({ id, children }: { id: TermId; children?: ReactNode }) {
               {/* global.css appends ↗ to target=_blank links */}
               {external && <span className="sr-only">(opens in new tab)</span>}
             </a>
-            <a href={`${base}/glossary/`} className="text-slate-500 underline underline-offset-2">
+            <a href={`${base}${keepVersion("/glossary/", pathname)}`} className="text-slate-500 underline underline-offset-2">
               See all terms
             </a>
           </span>
