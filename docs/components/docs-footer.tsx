@@ -51,6 +51,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
     links: [
       { label: "About", href: `${SITE}/about` },
       { label: "FAQs", href: `${SITE}/faq` },
+      { label: "Contact", href: `${SITE}/contact` },
       { label: "Security", href: `${SITE}/security` },
       { label: "Instagram", href: "https://www.instagram.com/capyshield" },
       { label: "Threads", href: "https://www.threads.com/@capyshield" },
