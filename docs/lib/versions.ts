@@ -26,3 +26,13 @@ export function versionFromPath(pathname: string, latest = ""): string {
   const m = pathname.match(/^\/v(\d+\.\d+\.\d+)(?:\/|$)/);
   return m ? m[1] : latest;
 }
+
+/**
+ * Keep a root-relative href (latest slug, e.g. a glossary or in-content link) inside the
+ * version of `pathname`; latest pages, external links and already-versioned hrefs are unchanged.
+ */
+export function keepVersion(href: string, pathname: string): string {
+  const m = pathname.match(/^\/(v\d+\.\d+\.\d+)(?:\/|$)/);
+  if (!m || !href.startsWith("/") || href.startsWith("//")) return href;
+  return VERSION_SEG.test(href.split("/")[1] ?? "") ? href : `/${m[1]}${href}`;
+}

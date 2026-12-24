@@ -1,11 +1,11 @@
 import { getVersionSource, source } from "@/lib/source";
 import { DocsBody } from "fumadocs-ui/layouts/docs/page";
 import { notFound } from "next/navigation";
-import { getMDXComponents } from "@/components/mdx";
+import { getMDXComponents, Glossary } from "@/components/mdx";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { createRelativeLink } from "fumadocs-ui/mdx";
-import { versionHref } from "@/lib/versions";
+import { keepVersion, versionHref } from "@/lib/versions";
 import { getVersions } from "@/lib/releases";
 import { ALL_DOCS, DOC_GROUPS, groupOf } from "@/lib/docs";
 import { DocsCta } from "@/components/docs-cta";
@@ -427,6 +427,7 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
   }
 
   const { body: MDX, toc } = await page.data.load();
+  const RelativeLink = createRelativeLink(activeSource, page);
   const latestHref = versionHref(latest, slugPath, base, latest);
   const idx = ALL_DOCS.findIndex((d) => d.slug === slugPath);
   const prev = idx > 0 ? ALL_DOCS[idx - 1] : undefined;
@@ -488,7 +489,7 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
         <nav aria-label="Breadcrumb">
           <ol className="flex items-center gap-1.5 text-xs text-slate-500">
             <li>
-              <a href={`${base}/`} className="hover:text-slate-900">
+              <a href={versionHref(ver, "", base, latest)} className="hover:text-slate-900">
                 Docs
               </a>
             </li>
@@ -517,7 +518,11 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
           <DocsBody>
             <MDX
               components={getMDXComponents({
-                a: createRelativeLink(activeSource, page),
+                a: (props) => (
+                  // Snapshot content links to latest slugs ("/cloud/sync/"); keep them in its version.
+                  <RelativeLink {...props} href={version && props.href ? keepVersion(props.href, `/v${version}/`) : props.href} />
+                ),
+                Glossary: () => <Glossary version={version ?? undefined} />,
               })}
             />
           </DocsBody>

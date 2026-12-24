@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { keepVersion } from "@/lib/versions";
 
 // Same footer as capyshield.com (layout, columns, links), with the site's relative links made absolute.
 const SITE = "https://capyshield.com";
@@ -96,9 +97,10 @@ function FooterLink({
   children: ReactNode;
   className?: string;
 }) {
+  const pathname = usePathname() ?? "";
   if (href.startsWith("/")) {
     return (
-      <Link href={href} className={`hover:text-slate-900 ${className}`}>
+      <Link href={keepVersion(href, pathname)} className={`hover:text-slate-900 ${className}`}>
         {children}
       </Link>
     );

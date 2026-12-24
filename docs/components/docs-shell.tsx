@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { keepVersion } from "@/lib/versions";
 import type { DocGroup, DocItem } from "@/lib/docs";
 import { PanelLeft, Sidebar } from "./sidebar";
 import { Logo } from "./logo";
@@ -46,6 +48,7 @@ export function DocsShell({
   /** Rendered after <main>, inside the sidebar-offset column, so it lines up with the header. */
   footer?: ReactNode;
 }) {
+  const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
 
@@ -89,7 +92,7 @@ export function DocsShell({
                   <path d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               </button>
-              <Link href="/" className="lg:hidden" aria-label="CapyShield Docs home">
+              <Link href={keepVersion("/", pathname)} className="lg:hidden" aria-label="CapyShield Docs home">
                 <Logo />
               </Link>
               <div className="flex items-center gap-2">

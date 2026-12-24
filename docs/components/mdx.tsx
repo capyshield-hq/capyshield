@@ -3,11 +3,12 @@ import type { MDXComponents } from 'mdx/types';
 import { Term } from './term';
 import { Callout } from './callout';
 import { GLOSSARY, isExternal } from '@/lib/glossary';
+import { keepVersion } from '@/lib/versions';
 
 const base = process.env.NEXT_BASE_PATH ?? '';
 
-/** /glossary page body, generated from lib/glossary.ts. */
-function Glossary() {
+/** /glossary page body, generated from lib/glossary.ts; on a snapshot its links stay in `version`. */
+export function Glossary({ version }: { version?: string }) {
   const entries = Object.entries(GLOSSARY).sort(([, a], [, b]) => a.term.localeCompare(b.term));
   return (
     <dl>
@@ -22,7 +23,7 @@ function Glossary() {
                 <span className="sr-only"> (opens in new tab)</span>
               </a>
             ) : (
-              <a href={`${base}${e.href}`}>Learn more about {e.term}</a>
+              <a href={`${base}${version ? keepVersion(e.href, `/v${version}/`) : e.href}`}>Learn more about {e.term}</a>
             )}
           </dd>
         </div>
