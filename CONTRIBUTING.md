@@ -103,6 +103,7 @@ The same native binary is distributed through several channels. All of them are 
 - Keep changes focused and covered by a test when they change behavior.
 - Tests live in each crate's `tests/` folder (no inline `#[cfg(test)]` modules). They test the public API; the binary's pure helpers live in `crates/capyshield-cli/src/lib.rs` for that reason.
 - `cargo test` and `pre-commit run --all-files` must pass.
+- CI also scans this repository with the CLI it just built (`capyshield scan . --fail-on high`). New test data with fake secrets or risky config goes under a `tests/` folder or into `.capyshield/allowlist` with a comment saying why.
 - Never commit real credentials, not even revoked ones; use obviously fake values like `AKIAIOSFODNN7EXAMPLE`.
 - By contributing you agree that your work is licensed under the Apache License 2.0.
 
