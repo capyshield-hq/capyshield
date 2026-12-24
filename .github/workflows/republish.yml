@@ -19,8 +19,30 @@ on:
 permissions:
   contents: read
 jobs:
+  # Publishing can't be undone (crates.io keeps a version forever), so only a real release tag on main gets through:
+  # vMAJOR.MINOR.PATCH, an existing tag (not a branch with that name), reachable from main, with a GitHub release.
+  check:
+    name: Check the tag is a release on main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "run this workflow from main, not $GITHUB_REF"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must look like v1.2.3, got: $TAG"; exit 1; }
+          git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "no tag $TAG"; exit 1; }
+          git merge-base --is-ancestor "refs/tags/$TAG" origin/main || { echo "$TAG is not on main"; exit 1; }
+          draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) || { echo "no GitHub release for $TAG"; exit 1; }
+          [[ "$draft" == false ]] || { echo "the release for $TAG is a draft"; exit 1; }
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+
   npm:
     name: Republish to npm
+    needs: check
     if: inputs.registry == 'npm'
     runs-on: ubuntu-latest
     permissions:
@@ -48,6 +70,7 @@ jobs:
 
   crates-io:
     name: Republish to crates.io
+    needs: check
     if: inputs.registry == 'crates-io'
     runs-on: ubuntu-latest
     steps:
@@ -56,11 +79,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }} # the tag itself, never a branch of the same name
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           path: _main
+          ref: main # the publish script from main, whatever ref the run was dispatched on
           sparse-checkout: .github/scripts
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: bash _main/.github/scripts/publish-crates.sh
@@ -69,6 +93,7 @@ jobs:
 
   pypi:
     name: Republish to PyPI
+    needs: check
     if: inputs.registry == 'pypi'
     runs-on: ubuntu-latest
     # Trusted publishing: add republish.yml + environment "pypi" as a publisher on pypi.org.
@@ -87,6 +112,7 @@ jobs:
 
   docker:
     name: Republish Docker image
+    needs: check
     if: inputs.registry == 'docker'
     runs-on: ubuntu-latest
     permissions:
