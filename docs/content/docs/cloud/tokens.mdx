@@ -17,8 +17,8 @@ capyshield vex --input trivy.json --sync
 ## Manage
 
 - List and revoke tokens any time; the dashboard shows when and from which project each was last used. Owners and admins can revoke any token; members revoke only their own.
-- Tokens expire. Pick 30 days, 90 days, 1 year (the default) or never when you create one; the list shows when each expires, in amber during its last 14 days. The person who created it gets an email 14 days before. An expired token gets `401 token_expired`: create a new one, update `CAPYSHIELD_TOKEN`, and revoke the old one (it counts toward your active tokens until you do). Tokens created before 13 Dec 2026 never expire.
-- Free includes 2 active tokens.
+- Tokens expire. Pick 7, 30, 60, 90 or 180 days, 1 year (the default) or never when you create one; the list shows when each expires, in amber during its last 14 days. The person who created it gets an email 14 days before. A token made to last 14 days or less gets neither the amber nor the email. An expired token gets `401 token_expired`: create a new one, update `CAPYSHIELD_TOKEN`, and revoke the old one (it counts toward your active tokens until you do). Tokens created before 13 Dec 2026 never expire.
+- Free includes 2 active tokens, Team 10 and Business 50. The page shows how many you use; near the limit it points out unused tokens (none used for 90 days, counted from creation if never used) so you can revoke them first. At the limit the owner can upgrade (a Business trial, which has Team's limits: start the subscription; Business: contact us); others ask the owner.
 - A token can create at most 5 new projects per UTC day.
 
 <Callout type="warning">

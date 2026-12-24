@@ -622,6 +622,10 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
   );
 }
 
+// Only the paths generateStaticParams lists exist (static export). In `next dev`, any other path (an old
+// /docs/... link, a typo) is then a plain 404 instead of a "missing param" 500.
+export const dynamicParams = false;
+
 export async function generateStaticParams() {
   const base = source.generateParams();
   const versions = await getVersions();
