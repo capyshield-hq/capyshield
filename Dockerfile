@@ -12,4 +12,6 @@ LABEL org.opencontainers.image.title="capyshield" \
       org.opencontainers.image.licenses="Apache-2.0"
 RUN apk add --no-cache ca-certificates
 COPY --from=build /src/target/release/capyshield /usr/local/bin/capyshield
+RUN addgroup -g 10001 capyshield && adduser -D -u 10001 -G capyshield capyshield
+USER 10001:10001
 ENTRYPOINT ["capyshield"]
