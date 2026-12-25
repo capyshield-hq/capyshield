@@ -42,7 +42,7 @@ jobs:
           expect 0 $B sbom generate --format cyclonedx --output "$RUNNER_TEMP/sbom.cdx.json" examples/sbom/
           expect 0 $B report generate --fail-on critical examples/report/
 
-      # CapyShield on its own repository, with the binary this run just built. .capyshield/allowlist leaves out the
+      # CapyShield on its own repository, with the binary this run just built. allowlist: in capyshield.yaml leaves out the
       # deliberately vulnerable examples and test data (each entry says why); anything at high or above fails.
       - name: Scan this repository
         if: matrix.os == 'ubuntu-latest'
