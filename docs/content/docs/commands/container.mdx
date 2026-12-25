@@ -76,6 +76,7 @@ Findings are grouped by file, worst first, each with its fix on the line below (
 | `--image <IMAGE>` | | Inspect a local Docker image instead of scanning files |
 | `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
 | `--fail-on <SEVERITY>` | `high` | Exit `7` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |
+| `--include-ignored` | off | Also scan files Git ignores; inside a Git repository `.gitignore` is followed by default (CLI 0.5.2+) |
 | `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (CLI 0.4.1+; needs `CAPYSHIELD_TOKEN`) |
 | `--dry-run` | off | Print the exact payload on stderr instead of sending it (needs no token) |
 | `--send-paths` | off | Send real relative file paths instead of `file-<hash>` names |

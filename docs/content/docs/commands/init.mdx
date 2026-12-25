@@ -9,8 +9,7 @@ description: 'capyshield init writes a starter capyshield.yaml, VEX rules file, 
 
 | Writes | Purpose |
 |---|---|
-| `capyshield.yaml` | A documented policy template (see [Configuration](/configuration/)) |
-| `.capyshield/vex-rules.yaml` | A commented starter file for your own [VEX triage rules](/commands/vex/) |
+| `capyshield.yaml` | A documented policy template (see [Configuration](/configuration/)), with a commented `vex.rules` example for your own [VEX triage rules](/commands/vex/) |
 | `~/.capyshield/ca.pem`, `~/.capyshield/ca.key` | A local root CA for `tls_inspection: mitm`; on Unix the key is written with mode `0600` |
 | Git `pre-commit` hook | Only with `--git-hook`: runs `capyshield secrets scan --staged` before every commit |
 
@@ -26,7 +25,6 @@ Example output, in a fresh Git repository:
 ```console
 $ capyshield init --no-ca --git-hook
   created capyshield.yaml
-  created .capyshield/vex-rules.yaml
   created ./.git/hooks/pre-commit
 ```
 

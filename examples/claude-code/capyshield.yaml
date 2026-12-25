@@ -23,3 +23,7 @@ agents:
     # A local-only server never needs the network. deny_hosts ["*"] blocks everything.
     # (An empty allow_hosts list means "no allowlist", not "nothing allowed".)
     deny_hosts: ["*"]
+
+# Findings `capyshield scan` and `report` leave out (path glob, path:line, rule:<id>, fingerprint:sha256:<hex>).
+# allowlist:
+#   - tests/fixtures/**   # test data with fake credentials

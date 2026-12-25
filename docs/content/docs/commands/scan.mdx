@@ -27,6 +27,12 @@ The output names the project after the resolved folder name, so `capyshield scan
 
 It runs the same checks as [`report generate`](/commands/report/). Nothing is sent over the network and nothing is executed.
 
+Inside a Git repository the scan follows `.gitignore` (CLI 0.5.2+): it reads the files Git tracks plus new files Git
+doesn't ignore, so a local `.env` or a build output folder isn't reported, and a run on your machine matches CI on a
+clean checkout. Add `--include-ignored` to scan ignored files too, for example to check what goes into a Docker build
+context. Outside a Git repository, or without `git` installed, every file is scanned. Either way `.git`, `target`,
+`node_modules`, `venv`, `.venv`, `dist`, `build` and `__pycache__` folders are skipped.
+
 ## Example output
 
 Against the repository's own `examples/` folder, failing only on critical findings:
@@ -67,6 +73,7 @@ Findings are grouped by file, worst first, each with its fix on the line below (
 | `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
 | `-o, --output <FILE>` | stdout | Write the report to a file |
 | `--fail-on <SEVERITY>` | `high` | Exit `9` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |
+| `--include-ignored` | off | Also scan files Git ignores (CLI 0.5.2+) |
 | `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (CLI 0.4.1+; needs `CAPYSHIELD_TOKEN`) |
 | `--dry-run` | off | Print the exact payload on stderr instead of sending it (needs no token) |
 | `--send-paths` | off | Send real relative file paths instead of `file-<hash>` names |
@@ -88,19 +95,21 @@ For an interactive HTML report of the same findings, use [`report generate --for
 
 ## Test data and false positives
 
-Keep findings you have decided about out of the report (and out of `--sync`) with a `.capyshield/allowlist` file in
-the folder you scan (CLI 0.4.2+). One entry per line, `#` for comments:
+Keep findings you have decided about out of the report (and out of `--sync`) with an `allowlist:` list in
+[`capyshield.yaml`](/configuration/) in the folder you scan (CLI 0.4.3+). One entry each, with a comment saying why:
 
-```text
-# Fixtures for the login tests
-tests/fixtures/**
-# This value is a documented example, not a key
-fingerprint:sha256:d3a5fd0133b7
-# Not relevant to this project
-rule:base-image-latest
-# One line, and a range of lines (CLI 0.4.3+)
-deploy/Dockerfile:3
-legacy/settings.py:10-20
+```yaml
+# capyshield.yaml
+allowlist:
+  # Fixtures for the login tests
+  - tests/fixtures/**
+  # This value is a documented example, not a key
+  - fingerprint:sha256:d3a5fd0133b7
+  # Not relevant to this project
+  - rule:base-image-latest
+  # One line, and a range of lines
+  - deploy/Dockerfile:3
+  - legacy/settings.py:10-20
 ```
 
 - A path glob leaves out everything found under it. Like `.gitignore`, a path with a folder
@@ -113,20 +122,10 @@ legacy/settings.py:10-20
   finding's message (12 hex characters, or the full sha256).
 - `rule:<id>` leaves out a rule everywhere: use it sparingly.
 
-The same entries can live in [`capyshield.yaml`](/configuration/) instead, under `allowlist:` (CLI 0.4.3+). When both
-exist, both apply:
-
-```yaml
-# capyshield.yaml
-allowlist:
-  - tests/fixtures/**
-  - src/legacy/old-config.js
-  - deploy/Dockerfile:3
-  - fingerprint:sha256:d3a5fd0133b7
-```
-
-`capyshield.yaml` rejects unknown keys, so a CLI older than 0.4.3 refuses a file that has `allowlist:`. If some of your
-machines or CI jobs run an older CLI, keep the entries in `.capyshield/allowlist`.
+The older `.capyshield/allowlist` file (CLI 0.4.2+, the same entries one per line, `#` for comments) is still read for
+older setups, merged with `allowlist:`, and the scan prints a reminder on stderr: move its entries to `capyshield.yaml`.
+`capyshield.yaml` rejects unknown keys, so a CLI older than 0.4.3 refuses a file that has `allowlist:`; keep the file
+only until every machine and CI job runs 0.4.3 or later.
 
 The file is part of the repository, so each entry goes through code review. The scan prints how many findings it left
 out. A real secret must be rotated, not allowlisted.
@@ -136,16 +135,16 @@ out. A real secret must be rotated, not allowlisted.
 In CapyShield Cloud you can also dismiss an issue from the project page (false positive, used in tests or accepted
 risk) without changing the repository. The two don't merge into one list; they work at different points:
 
-| | Repository allowlist (`.capyshield/allowlist`, `capyshield.yaml`) | Dismissal in CapyShield Cloud |
+| | Repository allowlist (`allowlist:` in `capyshield.yaml`) | Dismissal in CapyShield Cloud |
 | --- | --- | --- |
 | Set by | anyone who can commit to the repository | a team member with permission, in the dashboard |
 | The finding | is left out before the report and `--sync`: the dashboard never sees it | is still synced and listed under *Dismissed*, with the reason, note and who dismissed it |
 | `capyshield scan` / `report` | left out of the output and the exit code | doesn't fail the run (with `--sync`, which pulls the dismissals) |
-| The [GitHub App](/cloud/github-app/) check | **not applied**: a pull request can't silence its own findings | applied |
+| The [GitHub App](/cloud/github-app/) check | taken from the default branch: pull requests and other branches use its copies, never their own, so a pull request can't silence its own findings | applied |
 
-So a finding in either list doesn't fail a CLI run, but only a dismissal clears the GitHub App check and leaves a
-record. Use the allowlist for test data that should never show up anywhere, and dismissals for decisions the team
-should be able to see.
+Either list keeps a finding from failing a CLI run, and from failing the GitHub App check once the allowlist entry is on
+the default branch. Only a dismissal leaves a record. Use the allowlist for test data that should never show up
+anywhere, and dismissals for decisions the team should be able to see.
 
 ## Sync to CapyShield Cloud
 

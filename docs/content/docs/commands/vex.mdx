@@ -50,7 +50,7 @@ A file symlink is followed when it points to a file inside the repository; folde
 
 Each finding is decided in this order:
 
-1. **Local rules** in `.capyshield/vex-rules.yaml`, versioned with your code.
+1. **Local rules** under `vex.rules:` in [`capyshield.yaml`](/configuration/), versioned with your code.
 2. **Team rules** from CapyShield Cloud, only with `--sync`.
 3. **<Term id="reachability">Reachability</Term>:**
    - a `dev_only` package, a direct dependency that production code never imports (ecosystems with an import check), or a Linux kernel package in a container image is `not_affected` (`vulnerable_code_not_in_execute_path`)
@@ -80,14 +80,27 @@ The reports are merged into one list before triage: one finding per vulnerabilit
 The output is plain [OpenVEX v0.2.0](https://github.com/openvex/spec). Trivy (`--vex`), Grype, vexctl and other OpenVEX consumers can read it. The facts are recorded in each statement's `status_notes`. Set `SOURCE_DATE_EPOCH` to make the document byte-for-byte reproducible.
 
 ```yaml
-# .capyshield/vex-rules.yaml
-rules:
-  - vulnerability: CVE-2020-14343
-    package: PyYAML               # name or purl; omit to match any package
-    status: not_affected
-    justification: vulnerable_code_cannot_be_controlled_by_adversary
-    impact_statement: "Only yaml.safe_load on trusted config files."
+# capyshield.yaml
+vex:
+  rules:
+    - vulnerability: CVE-2020-14343
+      package: PyYAML               # name or purl; omit to match any package
+      status: not_affected          # not_affected | affected | fixed | under_investigation
+      justification: vulnerable_code_cannot_be_controlled_by_adversary
+      impact_statement: "Only yaml.safe_load on trusted config files."
 ```
+
+Each rule takes `vulnerability`, `status`, and optionally `package`, `justification`, `impact_statement` and
+`action_statement`. `not_affected` needs a `justification` (`component_not_present`, `vulnerable_code_not_present`,
+`vulnerable_code_not_in_execute_path`, `vulnerable_code_cannot_be_controlled_by_adversary`,
+`inline_mitigations_already_exist`) or an `impact_statement`; an unknown status or justification stops the run. The first
+matching rule wins.
+
+The older `.capyshield/vex-rules.yaml` file (a top-level `rules:` list with the same fields, or the file named by
+`vex.local_rules_file`) is still read, after `vex.rules`, and `vex` prints one reminder on stderr:
+`capyshield: .capyshield/vex-rules.yaml still works, but move its rules to vex.rules: in capyshield.yaml`. Its list
+pastes under `vex:` as is. A CLI older than 0.5.2 rejects `vex.rules` in `capyshield.yaml`, so keep the file until every
+machine and CI job runs 0.5.2 or later.
 
 ## Example output
 

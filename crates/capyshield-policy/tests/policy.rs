@@ -58,3 +58,51 @@ fn host_globs() {
     assert!(!host_matches("pypi.org", "x.pypi.org"));
     assert!(host_matches("*", "anything"));
 }
+
+#[test]
+fn git_app_scan_on() {
+    let on = Config::parse("version: 1").unwrap().git_app.scan_on;
+    assert!(on.pull_requests && !on.skip_drafts && !on.tags && !on.releases);
+    assert_eq!(on.push, PushScope::Default);
+    let on = Config::parse(
+        "git_app:\n  scan_on:\n    skip_drafts: true\n    push: branches\n    branches: [staging, 'release/*']\n    tags: true",
+    )
+    .unwrap()
+    .git_app
+    .scan_on;
+    assert!(on.pull_requests && on.skip_drafts && on.tags && !on.releases);
+    assert_eq!((on.push, on.branches.len()), (PushScope::Branches, 2));
+    Config::parse("git_app:\n  scan_on:\n    pull_requests: false\n    push: none\n    releases: true").unwrap();
+
+    let err = |y: &str| Config::parse(y).unwrap_err();
+    assert!(err("git_app:\n  scan_on:\n    pull_requests: false\n    push: none").contains("pick at least one"));
+    assert!(err("git_app:\n  scan_on:\n    push: branches").contains("branches is empty"));
+    let many: Vec<String> = (0..21).map(|i| format!("b{i}")).collect();
+    assert!(err(&format!("git_app:\n  scan_on:\n    branches: [{}]", many.join(","))).contains("max 20"));
+    for b in ["'-x'", "'/x'", "a..b", "'a b'", "'a~1'", "''"] {
+        assert!(
+            err(&format!("git_app:\n  scan_on:\n    branches: [{b}]")).contains("invalid"),
+            "{b}"
+        );
+    }
+    assert!(Config::parse("git_app:\n  scan_on:\n    push: some").is_err());
+    assert!(Config::parse("git_app:\n  scan_on:\n    pushes: all").is_err());
+    assert!(Config::parse("git_app:\n  checks: true").is_err());
+}
+
+#[test]
+fn vex_rules_in_capyshield_yaml() {
+    let c = Config::parse(
+        "vex:\n  rules:\n    - vulnerability: CVE-2024-1\n      package: lodash\n      status: not_affected\n      justification: vulnerable_code_not_in_execute_path\n",
+    )
+    .unwrap();
+    assert_eq!(c.vex.rules.len(), 1);
+    assert_eq!(c.vex.rules[0].status, VexStatus::NotAffected);
+    assert!(Config::parse(TEMPLATE).unwrap().vex.rules.is_empty());
+    let err = Config::parse("vex:\n  rules:\n    - vulnerability: X\n      status: maybe\n").unwrap_err();
+    assert!(err.contains("unknown variant") && err.contains("not_affected"));
+    let err = Config::parse("vex:\n  rules:\n    - vulnerability: X\n      status: fixed\n      justification: trust_me\n").unwrap_err();
+    assert!(err.contains("unknown variant"));
+    let err = Config::parse("vex:\n  rules:\n    - vulnerability: X\n      status: not_affected\n").unwrap_err();
+    assert!(err.contains("vex.rules") && err.contains("justification"));
+}

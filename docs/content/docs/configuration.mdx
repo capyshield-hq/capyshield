@@ -37,22 +37,61 @@ vex:
   ecosystems: ["node", "python", "go", "rust", "php", "ruby", "dotnet", "java", "dart", "elixir", "os"]  # all but node and python: CLI 0.5.0+
   exclude_paths: ["tests/**", "**/__tests__/**", "docs/**"]
   redact_paths: true
-  local_rules_file: ".capyshield/vex-rules.yaml"
+  rules:                                         # triage decisions for `capyshield vex` (CLI 0.5.2+)
+    - vulnerability: CVE-2020-14343
+      package: PyYAML                            # name or purl; omit to match any package
+      status: not_affected                       # not_affected | affected | fixed | under_investigation
+      justification: vulnerable_code_cannot_be_controlled_by_adversary
+  # local_rules_file: ".capyshield/vex-rules.yaml"  # legacy: a file with more rules, read after these
 
 allowlist:                                       # findings `capyshield scan` leaves out (CLI 0.4.3+)
-  - tests/fixtures/**                            # same entries as .capyshield/allowlist
+  - tests/fixtures/**                            # a path glob
   - apps/api/test/cron.test.js                   # one file, every finding in it
   - deploy/Dockerfile:3                          # one line
   - legacy/settings.py:10-20                     # a range of lines
   - fingerprint:sha256:d3a5fd0133b7              # one secret value, wherever it moves
   - rule:base-image-latest
+
+git_app:                                         # when CapyShield's git host app scans (CLI 0.5.2+)
+  scan_on:
+    pull_requests: true
+    skip_drafts: false
+    push: default                                # none | default | branches | all
+    branches: []                                 # with push: branches
+    tags: false
+    releases: false
 ```
 
-`allowlist:` takes the same entries as [`.capyshield/allowlist`](/commands/scan/#test-data-and-false-positives) (a path
-glob, `<path>:<line>`, `<path>:<start>-<end>`, `rule:<id>` or `fingerprint:sha256:<hex>`); both apply when both exist. The GitHub App ignores both, so dismiss in
-the dashboard what should clear its check.
+`allowlist:` is where the repository keeps the findings it has decided about: a path glob, `<path>:<line>`,
+`<path>:<start>-<end>`, `rule:<id>` or `fingerprint:sha256:<hex>` (see [Test data and false
+positives](/commands/scan/#test-data-and-false-positives)). The older `.capyshield/allowlist` file (one entry per line)
+is still read for older setups, and the scan prints a reminder; move its entries here. The [GitHub
+App](/cloud/github-app/) applies the allowlist from the default branch, wherever it lives: pull requests and other
+branches get the default branch's copy, not their own, so a new entry takes effect there once it's merged.
+
+`vex.rules` holds the repository's [VEX triage decisions](/commands/vex/), one per CVE (and package): `vulnerability`,
+`status`, and optionally `package`, `justification`, `impact_statement` and `action_statement`. `not_affected` needs a
+`justification` or an `impact_statement`, and an unknown status or justification is rejected. They come before team
+rules from CapyShield Cloud and before reachability. `vex.local_rules_file` (default `.capyshield/vex-rules.yaml`) is
+legacy: when that file exists its `rules:` are still read after `vex.rules`, and `vex` prints a reminder to move them
+here. A CLI older than 0.5.2 rejects a file that has `vex.rules`.
 
 Host patterns are `exact.host`, `*.domain` (subdomains only) or `*`.
+
+## Git host app
+
+`git_app.scan_on` sets when CapyShield's git host app scans this repository (today: the [GitHub App](/cloud/github-app/#when-it-scans)). The CLI checks it and otherwise ignores it. The app reads it from the default branch only, and a setting saved in the dashboard wins over it.
+
+| Key | Default | Scans |
+|---|---|---|
+| `pull_requests` | `true` | Every pull request (merge request on GitLab) opened, updated or reopened |
+| `skip_drafts` | `false` | `true`: draft pull requests wait until they're marked ready for review |
+| `push` | `default` | Pushes: `none`, `default` (the default branch), `branches` (the default branch plus `branches`) or `all` |
+| `branches` | `[]` | Branches for `push: branches`, up to 20. `*` matches any characters, as in `release/*` |
+| `tags` | `false` | Every pushed tag |
+| `releases` | `false` | Every published release |
+
+Branch names use letters, digits, `.`, `_`, `-`, `/` and `*`, with no `..` and no leading `-` or `/`. `push: branches` needs at least one branch, and at least one of `pull_requests`, `push`, `tags` or `releases` must be on. A CLI older than 0.5.2 rejects a file that has `git_app:`.
 
 ## Host presets
 

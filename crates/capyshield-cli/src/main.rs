@@ -20,15 +20,6 @@ const EXIT_K8S: u8 = 8;
 const EXIT_REPORT: u8 = 9;
 const EXIT_AGENT: u8 = 10;
 
-const VEX_RULES_TEMPLATE: &str = r#"# Local VEX triage decisions, committed with your repo. They take precedence over reachability analysis.
-rules: []
-#  - vulnerability: CVE-2024-12345
-#    package: lodash            # name or purl; omit to match any package
-#    status: not_affected       # not_affected | affected | fixed | under_investigation
-#    justification: vulnerable_code_not_in_execute_path
-#    impact_statement: "We never call _.template with user-controlled input."
-"#;
-
 #[derive(Parser)]
 #[command(
     name = "capyshield",
@@ -221,6 +212,9 @@ enum Cmd {
         /// Exit 9 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        /// Also scan files Git ignores, e.g. a Docker build context (inside a Git repository, .gitignore is followed by default)
+        #[arg(long)]
+        include_ignored: bool,
         #[command(flatten)]
         sync: SyncOpts,
     },
@@ -254,7 +248,7 @@ enum Cmd {
         #[command(subcommand)]
         report: ReportCmd,
     },
-    /// Write a capyshield.yaml template, .capyshield/vex-rules.yaml and a local root CA (~/.capyshield)
+    /// Write a capyshield.yaml template and a local root CA (~/.capyshield)
     Init {
         /// Overwrite an existing capyshield.yaml
         #[arg(long)]
@@ -302,6 +296,9 @@ enum SecretsCmd {
         /// Record current findings (before allowlist/baseline filtering) as a baseline JSON file
         #[arg(long)]
         write_baseline: Option<PathBuf>,
+        /// Also scan files Git ignores, e.g. a Docker build context (inside a Git repository, .gitignore is followed by default)
+        #[arg(long)]
+        include_ignored: bool,
         #[command(flatten)]
         sync: SyncOpts,
     },
@@ -341,6 +338,9 @@ enum ContainerCmd {
         /// Exit 7 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        /// Also scan files Git ignores, e.g. a Docker build context (inside a Git repository, .gitignore is followed by default)
+        #[arg(long)]
+        include_ignored: bool,
         #[command(flatten)]
         sync: SyncOpts,
     },
@@ -359,6 +359,9 @@ enum K8sCmd {
         /// Exit 8 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        /// Also scan files Git ignores, e.g. a Docker build context (inside a Git repository, .gitignore is followed by default)
+        #[arg(long)]
+        include_ignored: bool,
         #[command(flatten)]
         sync: SyncOpts,
     },
@@ -461,6 +464,9 @@ enum ReportCmd {
         /// Exit 9 if any finding is at or above this severity: critical | high | medium | low [default: high]
         #[arg(long, value_delimiter = ',')]
         fail_on: Vec<String>,
+        /// Also scan files Git ignores, e.g. a Docker build context (inside a Git repository, .gitignore is followed by default)
+        #[arg(long)]
+        include_ignored: bool,
         #[command(flatten)]
         sync: SyncOpts,
     },
@@ -548,8 +554,12 @@ async fn main() -> ExitCode {
             format,
             output,
             fail_on,
+            include_ignored,
             sync,
-        } => report_cmd("scan", path, &format, output, fail_on, sync).await,
+        } => {
+            capyshield::scan::set_include_ignored(include_ignored);
+            report_cmd("scan", path, &format, output, fail_on, sync).await
+        }
         Cmd::Secrets { secrets } => match secrets {
             SecretsCmd::Scan {
                 path,
@@ -562,8 +572,10 @@ async fn main() -> ExitCode {
                 allowlist,
                 baseline,
                 write_baseline,
+                include_ignored,
                 sync,
             } => {
+                capyshield::scan::set_include_ignored(include_ignored);
                 secrets_cmd(
                     path,
                     staged,
@@ -594,16 +606,24 @@ async fn main() -> ExitCode {
                 image,
                 format,
                 fail_on,
+                include_ignored,
                 sync,
-            } => container_cmd(path, image, &format, fail_on, sync).await,
+            } => {
+                capyshield::scan::set_include_ignored(include_ignored);
+                container_cmd(path, image, &format, fail_on, sync).await
+            }
         },
         Cmd::K8s { k8s } => match k8s {
             K8sCmd::Scan {
                 path,
                 format,
                 fail_on,
+                include_ignored,
                 sync,
-            } => k8s_cmd(path, &format, fail_on, sync).await,
+            } => {
+                capyshield::scan::set_include_ignored(include_ignored);
+                k8s_cmd(path, &format, fail_on, sync).await
+            }
         },
         Cmd::Agent { agent } => agent_cmd(agent).await,
         Cmd::Report { report } => match report {
@@ -612,8 +632,12 @@ async fn main() -> ExitCode {
                 format,
                 output,
                 fail_on,
+                include_ignored,
                 sync,
-            } => report_cmd("report", path, &format, output, fail_on, sync).await,
+            } => {
+                capyshield::scan::set_include_ignored(include_ignored);
+                report_cmd("report", path, &format, output, fail_on, sync).await
+            }
         },
         Cmd::Init { force, no_ca, git_hook } => init(force, no_ca, git_hook),
     };
@@ -1246,11 +1270,17 @@ async fn vex(
     for w in &analysis.warnings {
         eprintln!("{} {}", "capyshield: warning:".yellow(), capyshield::scan::term_safe(w));
     }
+    // `vex.rules` in capyshield.yaml first, then the legacy rules file; both are local and beat team rules.
+    let mut local_rules = cfg.vex.rules.clone();
     let rules_path = repo.join(&cfg.vex.local_rules_file);
-    let local_rules = match std::fs::read_to_string(&rules_path) {
-        Ok(t) => capyshield_vex::parse_rules(&t).map_err(|e| format!("{}: {e}", rules_path.display()))?,
-        Err(_) => vec![],
-    };
+    if let Ok(t) = std::fs::read_to_string(&rules_path) {
+        local_rules.extend(capyshield_vex::parse_rules(&t).map_err(|e| format!("{}: {e}", rules_path.display()))?);
+        // stderr keeps the OpenVEX JSON on stdout clean.
+        eprintln!(
+            "capyshield: {} still works, but move its rules to vex.rules: in capyshield.yaml",
+            cfg.vex.local_rules_file
+        );
+    }
     let redact = redact_paths || cfg.vex.redact_paths;
     let repo_id = capyshield::cloud::repo_id(&repo, project.as_deref());
     let project = project_id(&repo, redact, project.as_deref());
@@ -1763,6 +1793,8 @@ async fn report_cmd(
 }
 
 async fn agent_cmd(agent: AgentCmd) -> Result<u8, String> {
+    // Local agent setups (.mcp.json, .cursor/mcp.json) are often git-ignored on purpose; the agent commands still read them.
+    capyshield::scan::set_include_ignored(true);
     match agent {
         AgentCmd::Init { agent, dir, force } => {
             let (yaml, mcp) = capyshield::agent::templates(&agent)?;
@@ -1892,8 +1924,6 @@ fn init(force: bool, no_ca: bool, git_hook: bool) -> Result<u8, String> {
     };
     let cfg = Path::new("capyshield.yaml");
     say(write_new(cfg, capyshield_policy::TEMPLATE, force)?, cfg);
-    let rules = Path::new(".capyshield/vex-rules.yaml");
-    say(write_new(rules, VEX_RULES_TEMPLATE, false)?, rules);
     if git_hook {
         let hook = capyshield::secrets::install_git_hook(Path::new("."))?;
         say(true, &hook);

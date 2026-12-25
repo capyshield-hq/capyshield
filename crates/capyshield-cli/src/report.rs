@@ -56,6 +56,10 @@ fn actions_remediation(rule: &str) -> &'static str {
     }
 }
 
+/// Printed to stderr when the older `.capyshield/allowlist` file is found and applied.
+pub const LEGACY_ALLOWLIST_HINT: &str =
+    "capyshield: .capyshield/allowlist still works, but move its entries to allowlist: in capyshield.yaml";
+
 pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
     let mut findings: Vec<Finding> = vec![];
     findings.extend(crate::secrets::scan_path(root, scanner, &[], &[])?);
@@ -90,6 +94,8 @@ pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
     if let Ok(text) = std::fs::read_to_string(&allow_path) {
         entries.push_str(&text);
         sources.push(".capyshield/allowlist");
+        // aggregate runs once per command, so this prints once. stderr keeps `--format json`/`sarif` clean.
+        eprintln!("{LEGACY_ALLOWLIST_HINT}");
     }
     if !sources.is_empty() {
         let allow = crate::secrets::Allowlist::parse(&entries).map_err(|e| format!("{}: {e}", sources.join(" + ")))?;

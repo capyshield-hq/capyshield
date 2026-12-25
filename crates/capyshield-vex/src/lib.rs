@@ -23,41 +23,8 @@ pub struct Finding {
     pub container_image: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Status {
-    NotAffected,
-    Affected,
-    Fixed,
-    UnderInvestigation,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Justification {
-    ComponentNotPresent,
-    VulnerableCodeNotPresent,
-    VulnerableCodeNotInExecutePath,
-    VulnerableCodeCannotBeControlledByAdversary,
-    InlineMitigationsAlreadyExist,
-}
-
-/// A user-maintained triage decision (`.capyshield/vex-rules.yaml`, or pulled from the cloud).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Rule {
-    pub vulnerability: String,
-    /// Package name or purl; omitted or `*` matches any package.
-    #[serde(default)]
-    pub package: Option<String>,
-    pub status: Status,
-    #[serde(default)]
-    pub justification: Option<Justification>,
-    #[serde(default)]
-    pub impact_statement: Option<String>,
-    #[serde(default)]
-    pub action_statement: Option<String>,
-}
+/// Rule types live in capyshield-policy so `vex.rules` in capyshield.yaml and the rules files share one shape.
+pub use capyshield_policy::{VexJustification as Justification, VexRule as Rule, VexStatus as Status};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -81,12 +48,7 @@ pub struct Analyzed {
 pub fn parse_rules(text: &str) -> Result<Vec<Rule>, String> {
     let file: RulesFile = serde_yaml::from_str(text).map_err(|e| e.to_string())?;
     for r in &file.rules {
-        if r.status == Status::NotAffected && r.justification.is_none() && r.impact_statement.is_none() {
-            return Err(format!(
-                "rule for {}: not_affected needs a justification or impact_statement",
-                r.vulnerability
-            ));
-        }
+        r.check()?;
     }
     Ok(file.rules)
 }
