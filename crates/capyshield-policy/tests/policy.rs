@@ -100,9 +100,9 @@ fn vex_rules_in_capyshield_yaml() {
     assert_eq!(c.vex.rules[0].status, VexStatus::NotAffected);
     assert!(Config::parse(TEMPLATE).unwrap().vex.rules.is_empty());
     let err = Config::parse("vex:\n  rules:\n    - vulnerability: X\n      status: maybe\n").unwrap_err();
-    assert!(err.contains("unknown variant") && err.contains("not_affected"), "{err}");
+    assert!(err.contains("unknown variant") && err.contains("not_affected"));
     let err = Config::parse("vex:\n  rules:\n    - vulnerability: X\n      status: fixed\n      justification: trust_me\n").unwrap_err();
-    assert!(err.contains("unknown variant"), "{err}");
+    assert!(err.contains("unknown variant"));
     let err = Config::parse("vex:\n  rules:\n    - vulnerability: X\n      status: not_affected\n").unwrap_err();
-    assert!(err.contains("vex.rules") && err.contains("justification"), "{err}");
+    assert!(err.contains("vex.rules") && err.contains("justification"));
 }
