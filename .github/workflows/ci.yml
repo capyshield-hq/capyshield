@@ -62,8 +62,9 @@ jobs:
         with:
           python-version: "3.x"
       # pre-commit/action (latest v3.0.1) still runs actions/cache@v4 on the deprecated Node 20, so the same three steps
-      # are spelled out with the current cache action. Bump the pinned pre-commit with its releases.
-      - run: python -m pip install pre-commit==4.7.0
+      # are spelled out with the current cache action. pre-commit and its dependencies are pinned by hash in
+      # .github/requirements/pre-commit.txt (regenerate: uv pip compile --generate-hashes --universal pre-commit.in).
+      - run: python -m pip install --require-hashes --no-deps -r .github/requirements/pre-commit.txt
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
