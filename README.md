@@ -8,7 +8,7 @@ Stops secrets leaking from installs, CI and AI agents, shows which CVEs your cod
 and audits secrets, workflows, containers, Kubernetes and MCP configs. One self-contained Rust binary. No account, no telemetry.
 
 [![CI](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml/badge.svg)](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/capyshield-hq/capyshield/badge)](https://scorecard.dev/viewer/?uri=github.com/capyshield-hq/capyshield)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/capyshield-hq/capyshield/badge)](https://scorecard.dev/viewer/?uri=github.com/capyshield-hq/capyshield)
 [![Release](https://img.shields.io/github/v/release/capyshield-hq/capyshield?logo=github&color=24292f)](https://github.com/capyshield-hq/capyshield/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/capyshield-hq/capyshield/blob/main/LICENSE)
 [![npm](https://img.shields.io/npm/v/capyshield?logo=npm&color=cb3837)](https://www.npmjs.com/package/capyshield)
@@ -171,7 +171,7 @@ Updating and verifying a release: [installation guide](https://docs.capyshield.c
 
 ```yaml
 # .github/workflows/capyshield.yml
-- uses: capyshield-hq/capyshield/action@a3600d0094014980eccd7b94982bb9ec6fe81232 # v0.5.0
+- uses: capyshield-hq/capyshield/action@17dd085b2b800dd0aeefc5abfb9b05855ec1a796 # v0.5.1
 - run: capyshield scan . --fail-on high
 - run: capyshield guard -- npm ci
 ```
