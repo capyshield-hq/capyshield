@@ -18,7 +18,7 @@ There is no Windows build: the prebuilt binaries (npm, pip wheels, release archi
 | **Homebrew** (coming soon) | `brew install capyshield-hq/tap/capyshield` |
 | **Docker** | `docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src ghcr.io/capyshield-hq/capyshield:latest --help` |
 | **Prebuilt binaries** | [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), with a SHA-256 checksum and SLSA build provenance for every archive |
-| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@a3600d0094014980eccd7b94982bb9ec6fe81232 # v0.5.0` (pin the commit; the `version` input picks the binary, default `latest`) |
+| **GitHub Actions** | `uses: capyshield-hq/capyshield/action@17dd085b2b800dd0aeefc5abfb9b05855ec1a796 # v0.5.1` (pin the commit; the `version` input picks the binary, default `latest`) |
 
 The PyPI and npm packages contain only the native binary. PyPI ships it as a platform wheel. npm ships a small launcher plus a per-platform `@capyshield/<os>-<cpu>` package, and installs only the one that matches your machine. Neither has runtime dependencies.
 
