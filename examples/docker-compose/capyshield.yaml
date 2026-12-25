@@ -8,3 +8,7 @@ egress:
   scan:
     secret_allow:
       OPENAI_API_KEY: ["api.openai.com"]
+
+# Findings `capyshield scan` and `report` leave out (path glob, path:line, rule:<id>, fingerprint:sha256:<hex>).
+# allowlist:
+#   - tests/fixtures/**   # test data with fake credentials

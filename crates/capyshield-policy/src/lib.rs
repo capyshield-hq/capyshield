@@ -49,7 +49,19 @@ vex:
   ecosystems: ["node", "python", "go", "rust", "php", "ruby", "dotnet", "java", "dart", "elixir", "os"]
   exclude_paths: ["tests/**", "**/__tests__/**", "docs/**"]
   redact_paths: true
-  local_rules_file: ".capyshield/vex-rules.yaml"
+  # Triage decisions, committed with your repo. They take precedence over reachability analysis.
+  rules: []
+  #  - vulnerability: CVE-2024-12345
+  #    package: lodash            # name or purl; omit to match any package
+  #    status: not_affected       # not_affected | affected | fixed | under_investigation
+  #    justification: vulnerable_code_not_in_execute_path
+  #    impact_statement: "We never call _.template with user-controlled input."
+
+# Findings `capyshield scan` and `report` leave out: a path glob, path:line or path:start-end, rule:<id>, or
+# fingerprint:sha256:<hex> (as printed in a finding). Say why next to each one; the list goes through code review.
+allowlist: []
+#  - tests/fixtures/**   # test data with fake credentials
+#  - rule:base-image-latest
 "#;
 
 /// `vex.ecosystems` values (capyshield-reach `Ecosystem::name`).
@@ -103,6 +115,8 @@ pub struct Config {
     /// Findings `capyshield scan` / `report` leave out, in the `.capyshield/allowlist` format (one entry each: a path
     /// glob, `rule:<id>` or `fingerprint:sha256:<hex>`). Merged with that file when both exist.
     pub allowlist: Vec<String>,
+    /// Read by CapyShield Cloud's git host app, today the GitHub App (from the default branch only); the CLI only validates it.
+    pub git_app: GitApp,
 }
 
 impl Default for Config {
@@ -115,9 +129,61 @@ impl Default for Config {
             agents: BTreeMap::new(),
             vex: Vex::default(),
             allowlist: vec![],
+            git_app: GitApp::default(),
         }
     }
 }
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct GitApp {
+    pub scan_on: ScanOn,
+}
+
+/// When the git host app scans a repository.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ScanOn {
+    /// Every pull request opened, updated or reopened.
+    pub pull_requests: bool,
+    /// Draft pull requests wait until they are marked ready for review.
+    pub skip_drafts: bool,
+    pub push: PushScope,
+    /// Extra branches for `push: branches` (the default branch is always included). `*` matches any characters.
+    pub branches: Vec<String>,
+    /// Every pushed tag.
+    pub tags: bool,
+    /// Every published release.
+    pub releases: bool,
+}
+
+impl Default for ScanOn {
+    fn default() -> Self {
+        ScanOn {
+            pull_requests: true,
+            skip_drafts: false,
+            push: PushScope::default(),
+            branches: vec![],
+            tags: false,
+            releases: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PushScope {
+    None,
+    /// Pushes to the default branch.
+    #[default]
+    Default,
+    /// The default branch plus `branches`.
+    Branches,
+    All,
+}
+
+/// Most entries `git_app.scan_on.branches` may hold.
+pub const MAX_SCAN_BRANCHES: usize = 20;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, default)]
@@ -177,7 +243,60 @@ pub struct Vex {
     pub ecosystems: Vec<String>,
     pub exclude_paths: Vec<String>,
     pub redact_paths: bool,
+    /// Triage decisions for `capyshield vex`, applied before team rules from CapyShield Cloud.
+    pub rules: Vec<VexRule>,
+    /// Legacy: a file holding more `rules:`, merged after `rules` when it exists.
     pub local_rules_file: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VexStatus {
+    NotAffected,
+    Affected,
+    Fixed,
+    UnderInvestigation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VexJustification {
+    ComponentNotPresent,
+    VulnerableCodeNotPresent,
+    VulnerableCodeNotInExecutePath,
+    VulnerableCodeCannotBeControlledByAdversary,
+    InlineMitigationsAlreadyExist,
+}
+
+/// A triage decision: `vex.rules` in capyshield.yaml, the legacy `.capyshield/vex-rules.yaml`, or team rules from the
+/// cloud. Re-exported by capyshield-vex as `Rule`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VexRule {
+    pub vulnerability: String,
+    /// Package name or purl; omitted or `*` matches any package.
+    #[serde(default)]
+    pub package: Option<String>,
+    pub status: VexStatus,
+    #[serde(default)]
+    pub justification: Option<VexJustification>,
+    #[serde(default)]
+    pub impact_statement: Option<String>,
+    #[serde(default)]
+    pub action_statement: Option<String>,
+}
+
+impl VexRule {
+    /// OpenVEX requires a reason for `not_affected`.
+    pub fn check(&self) -> Result<(), String> {
+        if self.status == VexStatus::NotAffected && self.justification.is_none() && self.impact_statement.is_none() {
+            return Err(format!(
+                "rule for {}: not_affected needs a justification or impact_statement",
+                self.vulnerability
+            ));
+        }
+        Ok(())
+    }
 }
 
 impl Default for Vex {
@@ -186,6 +305,7 @@ impl Default for Vex {
             ecosystems: ECOSYSTEMS.iter().map(|e| e.to_string()).collect(),
             exclude_paths: vec![],
             redact_paths: false,
+            rules: vec![],
             local_rules_file: ".capyshield/vex-rules.yaml".into(),
         }
     }
@@ -272,6 +392,33 @@ impl Config {
         }
         if let Some(eco) = self.vex.ecosystems.iter().find(|x| !ECOSYSTEMS.contains(&x.as_str())) {
             return Err(format!("unsupported vex ecosystem {eco:?} ({})", ECOSYSTEMS.join(", ")));
+        }
+        for r in &self.vex.rules {
+            r.check().map_err(|e| format!("vex.rules: {e}"))?;
+        }
+        let on = &self.git_app.scan_on;
+        if !on.pull_requests && on.push == PushScope::None && !on.tags && !on.releases {
+            return Err("git_app.scan_on turns every trigger off (pick at least one of pull_requests, push, tags, releases)".into());
+        }
+        if on.push == PushScope::Branches && on.branches.is_empty() {
+            return Err("git_app.scan_on.push is \"branches\" but git_app.scan_on.branches is empty".into());
+        }
+        if on.branches.len() > MAX_SCAN_BRANCHES {
+            return Err(format!(
+                "git_app.scan_on.branches lists {} branches (max {MAX_SCAN_BRANCHES})",
+                on.branches.len()
+            ));
+        }
+        let bad_branch = |b: &&String| {
+            b.is_empty()
+                || b.starts_with(['-', '/'])
+                || b.contains("..")
+                || !b.chars().all(|c| c.is_ascii_alphanumeric() || "._-/*".contains(c))
+        };
+        if let Some(b) = on.branches.iter().find(bad_branch) {
+            return Err(format!(
+                "invalid git_app.scan_on.branches entry {b:?} (letters, digits, . _ - / and *; no \"..\", no leading - or /)"
+            ));
         }
         Ok(())
     }

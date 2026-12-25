@@ -92,7 +92,7 @@ impl Client {
         })
     }
 
-    /// Team VEX rules for a project, as the same YAML/JSON shape as `.capyshield/vex-rules.yaml`.
+    /// Team VEX rules for a project, in the same YAML/JSON shape as `.capyshield/vex-rules.yaml` (a top-level `rules:` list).
     pub async fn pull_vex_rules(&self, project: &str, repo_id: Option<&str>) -> Result<String, BoxError> {
         let body = self
             .request(

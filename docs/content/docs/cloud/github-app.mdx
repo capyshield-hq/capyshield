@@ -1,14 +1,14 @@
 ---
 title: 'GitHub App'
-description: 'The CapyShield GitHub App runs capyshield scan on every push and pull request (secrets, dependency vulnerabilities, workflows, containers, Kubernetes, MCP configs) and reports the result as a GitHub check, with no workflow file to edit.'
+description: 'The CapyShield GitHub App runs capyshield scan on your pull requests and pushes (secrets, dependency vulnerabilities, workflows, containers, Kubernetes, MCP configs) and reports the result as a GitHub check, with no workflow file to edit. You choose when it scans.'
 ---
 
-The CapyShield GitHub App runs `capyshield scan` on each push and pull request on the repositories you pick: leaked secrets, GitHub Actions workflows, Dockerfiles and Compose files, Kubernetes manifests and MCP configs. It also checks your dependencies for known vulnerabilities with `capyshield vex`. It reports the result as a check on the commit. You don't need to change any workflow file. It works on every plan, Free included.
+The CapyShield GitHub App runs `capyshield scan` on the repositories you pick, on pull requests and pushes ([you choose which](#when-it-scans)): leaked secrets, GitHub Actions workflows, Dockerfiles and Compose files, Kubernetes manifests and MCP configs. It also checks your dependencies for known vulnerabilities with `capyshield vex`. It reports the result as a check on the commit. You don't need to change any workflow file. It works on every plan, Free included.
 
 Product page: [GitHub App](https://capyshield.com/product/github-app).
 
 <Callout type="info" title="In plain terms">
-Install it once from the dashboard. After that, each push or pull request shows a **CapyShield** check: red when it finds a secret or a high-severity issue, green otherwise. The check names the module, rule, file and line but never shows a secret itself.
+Install it once from the dashboard. After that, each pull request, and each push to your default branch, shows a **CapyShield** check: red when it finds a secret or a high-severity issue, green otherwise. The check names the module, rule, file and line but never shows a secret itself.
 </Callout>
 
 ## Install
@@ -17,15 +17,57 @@ Only team owners and admins can install or unlink the App.
 
 1. In the [dashboard](https://app.capyshield.com/integrations/github), open **GitHub** and choose **Install**.
 2. On GitHub, pick your account or organization, then either all repositories or only the ones you choose. Approve.
-3. GitHub sends you back to the dashboard, which links the installation to your team. Your next push or pull request gets a check.
+3. GitHub sends you back to the dashboard, which links the installation to your team and asks [when to scan](#when-it-scans). The App runs a first scan of each repository, and your next pull request gets a check.
+
+## When it scans
+
+You choose when the App scans, per GitHub installation. The dashboard asks right after you install, and team owners and admins can change it at any time under **Integrations → GitHub → When to scan**.
+
+| Choice | What it scans |
+|---|---|
+| **Pull requests and main** (recommended, the default) | Every pull request, and pushes to the default branch |
+| **Pull requests, main and release branches** | The same, plus pushes to branches you name, such as `staging` or `release/*` |
+| **Every push** | Pushes to every branch, and every pull request. The most coverage, and it uses the most scans |
+| **Releases only** | Published releases and pushed tags |
+| **Custom** | Pick each trigger yourself |
+
+Installations linked before you could choose keep what they had: every push, tags included, and every pull request.
+
+The first scan after you install and **Scan now** in the dashboard always run, whatever you chose.
+
+### Per repository, in capyshield.yaml
+
+A repository can set its own triggers in `capyshield.yaml`, under `git_app:` (named for any git host CapyShield connects to; today that's the GitHub App):
+
+```yaml
+git_app:
+  scan_on:
+    pull_requests: true                # every pull request opened, updated or reopened
+    skip_drafts: false                 # true: draft pull requests wait until marked ready for review
+    push: branches                     # none | default | branches | all
+    branches: [staging, "release/*"]   # with push: branches; the default branch is always included
+    tags: false                        # every pushed tag
+    releases: true                     # every published release
+```
+
+The App reads this from the repository's default branch only, so a pull request can't change when it's scanned. Which setting applies:
+
+1. A setting saved in the dashboard wins.
+2. With no dashboard setting, or after you pick **Let each repository decide**, the repository's `capyshield.yaml` applies.
+3. With neither, the default: every pull request and pushes to the default branch.
+
+Every key and its default is in [Configuration](/configuration/#git-host-app). The CLI rejects unknown keys, so `git_app:` needs CLI 0.5.2 or later wherever `capyshield` reads that file.
 
 ## What the check shows
 
 - **Success**: no secrets and no critical or high findings in that commit. Medium and low findings are still listed as warnings.
 - **Failure**: a secret, or a critical or high finding. Each finding lists its module, rule, severity, file and line, never a secret value.
 - Dependency vulnerabilities don't change the check: they are listed on the project's page (below), with their reachability.
-- Issues your team [dismissed](/cloud/sync/#dismiss-an-issue) don't fail the check, in this commit or later ones.
-- Suppression files inside the scanned commit (`capyshield.yaml`, `.capyshield/allowlist`, `.capyshield/vex-rules.yaml`) are not applied, so a pull request, including one from a fork, can't silence its own findings. The App applies your team's rules and the issues you dismiss in CapyShield instead. Their contents are still scanned for secrets. `capyshield scan` in your own CI still reads them.
+- Pull requests and pushes to other branches fail the check only on findings in files they change compared with the default branch. Other findings are noted in the check summary but not counted. When GitHub can't tell which files changed (300 or more changed files, or no shared history with the default branch), every finding counts.
+- Scans of the default branch, tags and releases count every finding. The project's page in the dashboard always keeps every finding.
+- Issues your team [dismissed](/cloud/sync/#dismiss-an-issue) don't fail the check, on any branch, in this commit or later ones.
+- Scans of the default branch apply the repository's own allowlist: the `allowlist:` list in `capyshield.yaml` (and the older `.capyshield/allowlist` file, if it still has one). Pull requests, other branches, tags and releases apply the default branch's copy, never the scanned commit's own, so a pull request, including one from a fork, can't silence its own findings. A new allowlist entry takes effect once it's merged.
+- The App never applies the repository's own VEX rules (`vex.rules:` in `capyshield.yaml`, or the older `.capyshield/vex-rules.yaml`); it applies your team's rules from CapyShield. These files are still scanned for secrets, and `capyshield vex` in your own CI reads the rules as usual.
 - **Neutral**: the scan didn't run because your plan's [active projects](/cloud/plans/#what-counts-as-an-active-project) are all in use. The check links to the upgrade page.
 
 Results also appear on the project's page in the dashboard: dependency findings under **Dependency vulnerabilities**, the rest under **Security report**, and each scan under **Run history** with the source **GitHub App**.
@@ -41,7 +83,7 @@ The App asks for the least it needs:
 | Metadata | Read | Required by GitHub for every App |
 | Pull requests | Read & write | Receive pull request events, and post suggested changes |
 
-It subscribes to the `push`, `pull_request` and `installation` events. Each scan gets its own GitHub access that covers only that repository and expires within the hour.
+It subscribes to the `push`, `pull_request`, `release` and `installation` events, and scans only the ones you [chose](#when-it-scans). Each scan gets its own GitHub access that covers only that repository and expires within the hour.
 
 ## Suggested changes
 

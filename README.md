@@ -137,13 +137,13 @@ trivy fs --vex release.openvex.json .
 
 ### Offline repository audit
 
-One command for secrets, GitHub Actions workflows, Dockerfiles and compose files, Kubernetes manifests, MCP configs and an SBOM. Nothing leaves the machine, and nothing is executed.
+One command for secrets, GitHub Actions workflows, Dockerfiles and compose files, Kubernetes manifests, MCP configs and an SBOM. Nothing leaves the machine, and nothing is executed. Inside a Git repository it follows `.gitignore` (0.5.2+); `--include-ignored` scans ignored files too.
 
 ```bash
 capyshield scan . --fail-on high --format sarif -o capyshield.sarif
 ```
 
-Keep test fixtures and known false positives out with a reviewed `.capyshield/allowlist`, or an `allowlist:` list in `capyshield.yaml` (0.4.3+): path globs, `path:line` or `path:start-end` (0.4.3+), `rule:<id>`, `fingerprint:sha256:<hex>`.
+Keep test fixtures and known false positives out with a reviewed `allowlist:` list in `capyshield.yaml` (0.4.3+; the older `.capyshield/allowlist` file is still read): path globs, `path:line` or `path:start-end` (0.4.3+), `rule:<id>`, `fingerprint:sha256:<hex>`.
 
 ### Post-quantum TLS readiness
 

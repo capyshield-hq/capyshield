@@ -662,6 +662,38 @@ fn report_honours_the_allowlist_in_capyshield_yaml() {
 }
 
 #[test]
+fn legacy_allowlist_file_still_applies_and_hints_once_on_stderr() {
+    let dir: PathBuf = std::env::temp_dir().join(format!("capyshield-legacy-allow-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join(".capyshield")).unwrap();
+    std::fs::write(dir.join("Dockerfile"), "FROM nginx\n").unwrap();
+    let scan_json = || {
+        Command::new(env!("CARGO_BIN_EXE_capyshield"))
+            .args(["scan", ".", "--format", "json"])
+            .current_dir(&dir)
+            .env_remove("CAPYSHIELD_TOKEN")
+            .output()
+            .unwrap()
+    };
+
+    // capyshield.yaml alone: no hint.
+    std::fs::write(dir.join("capyshield.yaml"), "allowlist:\n  - rule:base-image-latest\n").unwrap();
+    let out = scan_json();
+    assert!(!String::from_utf8_lossy(&out.stderr).contains(report::LEGACY_ALLOWLIST_HINT));
+
+    // The old file: still applied, one hint line on stderr, stdout stays valid JSON.
+    std::fs::remove_file(dir.join("capyshield.yaml")).unwrap();
+    std::fs::write(dir.join(".capyshield/allowlist"), "rule:base-image-latest\n").unwrap();
+    let out = scan_json();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(stderr.matches(report::LEGACY_ALLOWLIST_HINT).count(), 1, "{stderr}");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains("allowlist still works"));
+    let json: serde_json::Value = serde_json::from_str(&stdout).expect("stdout is JSON");
+    assert!(!json.to_string().contains("base-image-latest"), "{json}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn pq_install_commands_follow_the_lockfiles() {
     let dir: PathBuf = std::env::temp_dir().join(format!("capyshield-pq-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -752,4 +784,66 @@ fn allowlist_lines_and_ranges() {
     for bad in ["file.txt:0", "file.txt:5-2", "file.txt:3-0"] {
         assert!(secrets::Allowlist::parse(bad).is_err(), "{bad}");
     }
+}
+
+#[test]
+fn scan_follows_gitignore_unless_include_ignored() {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("git not installed; skipping");
+        return;
+    }
+    let dir: PathBuf = std::env::temp_dir().join(format!("capyshield-gitignore-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("config.py"), format!("KEY = \"{}\"\n", fake_stripe_key())).unwrap();
+    std::fs::write(dir.join(".env"), format!("STRIPE_KEY={}\n", fake_stripe_key())).unwrap();
+    std::fs::write(dir.join(".gitignore"), ".env\n").unwrap();
+    let files = |extra: &[&str]| -> Vec<String> {
+        let out = Command::new(env!("CARGO_BIN_EXE_capyshield"))
+            .args(["scan", ".", "--format", "json"])
+            .args(extra)
+            .current_dir(&dir)
+            .env_remove("CAPYSHIELD_TOKEN")
+            .output()
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).expect("stdout is JSON");
+        let mut files: Vec<String> = json["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["file"].as_str().unwrap().to_string())
+            .collect();
+        files.sort();
+        files.dedup();
+        files
+    };
+
+    // Not a Git repository: every file is scanned.
+    assert_eq!(files(&[]), [".env", "config.py"]);
+
+    let git = |args: &[&str]| {
+        assert!(
+            Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        )
+    };
+    git(&["init", "-q"]);
+    git(&["add", "config.py", ".gitignore"]);
+    assert_eq!(files(&[]), ["config.py"]);
+    assert_eq!(files(&["--include-ignored"]), [".env", "config.py"]);
+    // secrets scan follows the same rule.
+    let out = Command::new(env!("CARGO_BIN_EXE_capyshield"))
+        .args(["secrets", "scan", ".", "--format", "json"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("config.py") && !stdout.contains(".env"), "{stdout}");
+    std::fs::remove_dir_all(&dir).ok();
 }

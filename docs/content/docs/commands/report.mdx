@@ -112,6 +112,7 @@ The SARIF file is SARIF 2.1.0, one result per finding, ready for `github/codeql-
 | `--format <FORMAT>` | `terminal` | `terminal`, `json`, `html` or `sarif` |
 | `-o, --output <FILE>` | stdout | Write to this file instead of stdout |
 | `--fail-on <SEVERITY>` | `high` | Exit `9` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |
+| `--include-ignored` | off | Also scan files Git ignores; inside a Git repository `.gitignore` is followed by default (CLI 0.5.2+) |
 | `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (CLI 0.4.1+; needs `CAPYSHIELD_TOKEN`) |
 | `--dry-run` | off | Print the exact payload on stderr instead of sending it (needs no token) |
 | `--send-paths` | off | Send real relative file paths instead of `file-<hash>` names |

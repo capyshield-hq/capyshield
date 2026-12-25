@@ -8,7 +8,7 @@ flowchart TD
     imports --> facts
     dedupe --> triage["Triage each finding"]
     facts --> triage
-    rules[".capyshield/vex-rules.yaml"] --> triage
+    rules["capyshield.yaml vex.rules"] --> triage
     triage --> openvex["OpenVEX v0.2.0 JSON<br/>facts in status_notes"]
     triage --> summary["Terminal summary · --summary vex.md"]
     triage --> failon{"--fail-on severity<br/>matched an affected finding?"}

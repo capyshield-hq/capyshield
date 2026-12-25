@@ -83,3 +83,80 @@ fn summary_escapes_report_fields() {
     assert!(stderr.contains("Affected, worst first"), "{stderr}");
     assert!(!stderr.contains('\u{1b}') && !stderr.contains('\u{7}'), "{stderr:?}");
 }
+
+#[test]
+fn vex_rules_from_capyshield_yaml_merge_with_the_legacy_file() {
+    const HINT: &str = "capyshield: .capyshield/vex-rules.yaml still works, but move its rules to vex.rules: in capyshield.yaml";
+    let dir = std::env::temp_dir().join(format!("capyshield-cli-{}-vex-yaml-rules", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join(".capyshield")).unwrap();
+    let write = |p: &str, body: &str| std::fs::write(dir.join(p), body).unwrap();
+    write("report.json", REPORT);
+    write("Dockerfile", "FROM nginx:1.27\nRUN apt-get install -y curl\nCMD [\"nginx\"]\n");
+    write(
+        "capyshield.yaml",
+        "vex:\n  rules:\n    - vulnerability: CVE-2024-7347\n      package: nginx\n      status: not_affected\n      justification: vulnerable_code_not_in_execute_path\n",
+    );
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_capyshield"))
+            .current_dir(&dir)
+            .env_remove("CAPYSHIELD_TOKEN")
+            .args(["vex", "--input", "report.json", "--repo", "."])
+            .output()
+            .unwrap()
+    };
+    let status = |out: &std::process::Output, id: &str| -> String {
+        let doc: Value = serde_json::from_slice(&out.stdout).expect("stdout is OpenVEX JSON");
+        let s = doc["statements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["vulnerability"]["name"] == id)
+            .unwrap();
+        s["status"].as_str().unwrap().to_string()
+    };
+
+    // capyshield.yaml alone: the rule applies, no hint.
+    let out = run();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(status(&out, "CVE-2024-7347"), "not_affected");
+    assert!(!String::from_utf8_lossy(&out.stderr).contains(HINT));
+
+    // Plus the legacy file: both apply, capyshield.yaml wins a clash, one hint on stderr, stdout stays JSON.
+    write(
+        ".capyshield/vex-rules.yaml",
+        "rules:\n  - vulnerability: CVE-2024-7347\n    status: affected\n  - vulnerability: CVE-2024-2398\n    status: fixed\n",
+    );
+    let out = run();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(stderr.matches(HINT).count(), 1, "{stderr}");
+    assert_eq!(status(&out, "CVE-2024-7347"), "not_affected");
+    assert_eq!(status(&out, "CVE-2024-2398"), "fixed");
+
+    // A rule that fails validation stops the run with the field named.
+    write(
+        "capyshield.yaml",
+        "vex:\n  rules:\n    - vulnerability: CVE-1\n      status: not_affected\n",
+    );
+    let out = run();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("vex.rules"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn init_no_longer_writes_a_vex_rules_file() {
+    let dir = std::env::temp_dir().join(format!("capyshield-cli-{}-init", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_capyshield"))
+        .current_dir(&dir)
+        .args(["init", "--no-ca"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let yaml = std::fs::read_to_string(dir.join("capyshield.yaml")).unwrap();
+    assert!(yaml.contains("rules: []"), "{yaml}");
+    assert!(!dir.join(".capyshield/vex-rules.yaml").exists());
+    std::fs::remove_dir_all(&dir).ok();
+}

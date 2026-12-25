@@ -3,24 +3,28 @@ title: 'Team rules'
 description: 'Team rules are shared VEX decisions that apply to every project in a CapyShield Cloud team, with review dates, import, export and starter templates.'
 ---
 
-A team rule is a shared <Term id="vex">VEX</Term> decision (for example "this CVE does not affect us, because…") that CapyShield Cloud sends to the CLI. Team rules apply to every project in the team. Per-project decisions stay in that project's `.capyshield/vex-rules.yaml` — local always wins.
+A team rule is a shared <Term id="vex">VEX</Term> decision (for example "this CVE does not affect us, because…") that CapyShield Cloud sends to the CLI. Team rules apply to every project in the team. Per-project decisions stay in that project's `capyshield.yaml`, under `vex.rules:` — local always wins.
 
 ## A rule
 
-```yaml title=".capyshield/vex-rules.yaml"
-rules:
-  - vulnerability: CVE-2024-39338
-    package: axios              # name or purl; omit to match any package
-    status: not_affected
-    justification: vulnerable_code_not_in_execute_path
-    impact_statement: Only fixed absolute URLs are used; the SSRF path needs user-controlled relative URLs.
+```yaml title="capyshield.yaml"
+vex:
+  rules:
+    - vulnerability: CVE-2024-39338
+      package: axios              # name or purl; omit to match any package
+      status: not_affected
+      justification: vulnerable_code_not_in_execute_path
+      impact_statement: Only fixed absolute URLs are used; the SSRF path needs user-controlled relative URLs.
 ```
+
+A team rule uses the same fields; imports and exports use the older `.capyshield/vex-rules.yaml` shape (a top-level
+`rules:` list), which pastes under `vex:` as is.
 
 Keys are strict — a typo exits with code `1`. A `not_affected` rule needs a `justification` or an `impact_statement`. Local rules always win over team rules.
 
 ## Rule lifecycle
 
-Local rules in `.capyshield/vex-rules.yaml` are versioned with your code. Team rules are pulled from `GET /v1/vex/rules` on each `vex --sync` run (not on `--dry-run`).
+Local rules in `capyshield.yaml` (`vex.rules`, or the older `.capyshield/vex-rules.yaml`) are versioned with your code. Team rules are pulled from `GET /v1/vex/rules` on each `vex --sync` run (not on `--dry-run`).
 
 - Every team rule has a review date: in 30, 90 or 180 days, or Never. Only owners and admins can pick Never; a member's rule without a date gets 90 days.
 - Expired rules aren't sent by `GET /v1/vex/rules`, so those findings fall back to <Term id="reachability">reachability</Term>.

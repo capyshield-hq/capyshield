@@ -96,11 +96,23 @@ pub fn read_text(path: &Path) -> Option<String> {
     String::from_utf8(read_capped(path)?).ok()
 }
 
+/// When false (the default), `walk` inside a Git work tree lists only the files Git doesn't ignore.
+/// Set once from the command line (`--include-ignored`) before any scanning.
+// ponytail: process-wide switch instead of a parameter on every scan_path; it's a CLI, set once in main.
+static INCLUDE_IGNORED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_include_ignored(on: bool) {
+    INCLUDE_IGNORED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+const SKIP: &[&str] = &[".git", "target", "node_modules", "venv", ".venv", "dist", "build", "__pycache__"];
+
 /// Recursively list files under `root` (a file yields itself), skipping VCS/build/vendor dirs.
+/// Inside a Git work tree, files Git ignores (`.gitignore`, `.git/info/exclude`, the global excludes file) are
+/// left out unless `set_include_ignored(true)`; without `git`, or outside a repository, every file is listed.
 /// Symlinks below `root` are never followed. Errors only when `root` itself does not exist.
 pub fn walk(root: &Path) -> Result<Vec<PathBuf>, String> {
-    const SKIP: &[&str] = &[".git", "target", "node_modules", "venv", ".venv", "dist", "build", "__pycache__"];
-    fn go(dir: &Path, skip: &[&str], out: &mut Vec<PathBuf>) {
+    fn go(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
         let mut entries: Vec<_> = entries.flatten().collect();
         entries.sort_by_key(|e| e.file_name());
@@ -111,8 +123,8 @@ pub fn walk(root: &Path) -> Result<Vec<PathBuf>, String> {
             }
             let name = e.file_name().to_string_lossy().into_owned();
             if ft.is_some_and(|f| f.is_dir()) {
-                if !skip.contains(&name.as_str()) {
-                    go(&e.path(), skip, out);
+                if !SKIP.contains(&name.as_str()) {
+                    go(&e.path(), out);
                 }
             } else if ft.is_some_and(|f| f.is_file()) {
                 out.push(e.path());
@@ -125,9 +137,57 @@ pub fn walk(root: &Path) -> Result<Vec<PathBuf>, String> {
     if root.is_file() {
         return Ok(vec![root.to_path_buf()]);
     }
+    if !INCLUDE_IGNORED.load(std::sync::atomic::Ordering::Relaxed)
+        && let Some(files) = git_files(root)
+    {
+        return Ok(files);
+    }
     let mut out = vec![];
-    go(root, SKIP, &mut out);
+    go(root, &mut out);
     Ok(out)
+}
+
+/// Tracked plus untracked-but-not-ignored files under `root`, or `None` when `root` is not in a Git work tree or
+/// `git` can't run. Same SKIP dirs and symlink rule as the plain walk.
+fn git_files(root: &Path) -> Option<Vec<PathBuf>> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let mut files: Vec<PathBuf> = out
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|raw| !raw.is_empty())
+        .map(|raw| root.join(raw_path(raw)))
+        .filter(|p| {
+            let rel = p.strip_prefix(root).unwrap_or(p);
+            let mut dirs = rel.parent().into_iter().flat_map(|d| d.components());
+            // A deleted-but-tracked file, a submodule (a directory) or a symlink fails is_file on symlink_metadata.
+            !dirs.any(|c| SKIP.iter().any(|s| c.as_os_str() == *s)) && std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file())
+        })
+        .collect();
+    files.sort();
+    files.dedup();
+    Some(files)
+}
+
+#[cfg(unix)]
+fn raw_path(raw: &[u8]) -> PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    PathBuf::from(std::ffi::OsStr::from_bytes(raw))
+}
+
+/// Git prints paths as UTF-8 on Windows.
+#[cfg(not(unix))]
+fn raw_path(raw: &[u8]) -> PathBuf {
+    PathBuf::from(String::from_utf8_lossy(raw).into_owned())
 }
 
 /// Relative display path when under `root`, else the path as-is. Scanning a single file
