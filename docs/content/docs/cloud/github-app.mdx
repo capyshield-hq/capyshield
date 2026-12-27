@@ -8,7 +8,7 @@ The CapyShield GitHub App runs `capyshield scan` on the repositories you pick, o
 Product page: [GitHub App](https://capyshield.com/product/github-app).
 
 <Callout type="info" title="In plain terms">
-Install it once from the dashboard. After that, each pull request, and each push to your default branch, shows a **CapyShield** check: red when it finds a secret or a high-severity issue, green otherwise. The check names the module, rule, file and line but never shows a secret itself.
+Install it once from the dashboard. After that, each pull request, and each push to your default branch, shows a **CapyShield** check: red when it finds a secret or a high-severity issue, green otherwise. When a push to a pull request has findings, the App also posts one [review comment](#review-comments) with a table of what to fix. Neither ever shows a secret itself.
 </Callout>
 
 ## Install
@@ -81,15 +81,35 @@ The App asks for the least it needs:
 | Checks | Read & write | Report the result on the commit |
 | Contents | Read | Read the commit being scanned |
 | Metadata | Read | Required by GitHub for every App |
-| Pull requests | Read & write | Receive pull request events, and post suggested changes |
+| Pull requests | Read & write | Receive pull request events, and post the review comment and suggested changes |
 
 It subscribes to the `push`, `pull_request`, `release` and `installation` events, and scans only the ones you [chose](#when-it-scans). Each scan gets its own GitHub access that covers only that repository and expires within the hour.
 
-## Suggested changes
+## Review comments
 
-When a workflow pins an action to a tag or branch (`uses: actions/checkout@v4`), the App posts a review on each open pull request at that commit with a GitHub suggested change that pins it to the commit SHA the tag points to now. **Commit suggestion** applies it. The App never pushes commits, writes code or opens pull requests; Pull requests write is used only for these suggestions.
+When a push to an open pull request has findings in the files it changes, the App posts one review on it with:
 
-Suggestions appear only on lines the pull request adds. An install that hasn't approved Pull requests write gets no suggestions; the check is the same.
+- **A table**, most severe first, with four columns:
+  - **Severity**: 🔴 Critical, 🔴 High, 🟡 Medium or ⚪ Low.
+  - **Location**: `path:line`, linked to that line at the scanned commit.
+  - **Issue**: the rule, linked to its docs page, and what's wrong.
+  - **How to fix**: what to change.
+- **Prompt to fix with AI**, collapsed. Paste it into a coding agent (Claude Code, Cursor, Codex…). It lists the findings as data, asks the agent to fix them, and to confirm by installing the CLI the way the repository's own tooling does and running `capyshield scan .`.
+- Links to the full report in the dashboard, where a false positive can be dismissed so it isn't reported again, and to these docs.
+
+It shows as many findings as fit in one GitHub comment, most severe first, and links to the rest in the dashboard. It's one comment per push:
+
+- A push with no findings posts nothing; the green check says it.
+- Issues your team dismissed are never listed, and the comment says how many were left out.
+- A secret's value is never shown: the comment says where it is and to rotate it.
+
+The App shows under **Reviewers** as having commented. It never approves or requests changes: the check is what can block a merge.
+
+### Suggested changes
+
+When a workflow pins an action to a tag or branch (`uses: actions/checkout@v4`), the same review carries a GitHub suggested change on that line that pins it to the commit SHA the tag points to now. **Commit suggestion** applies it. The App never pushes commits, writes code or opens pull requests; Pull requests write is used only for the review and its suggestions.
+
+Suggestions appear only on lines the pull request adds. An install that hasn't approved Pull requests write gets no review and no suggestions; the check is the same.
 
 ## The App, the CLI and the Action
 
@@ -105,4 +125,4 @@ Suggestions appear only on lines the pull request adds. An install that hasn't a
 
 ## What is stored
 
-The commit's files are read only for the scan and deleted when it ends. CapyShield keeps the repository name, branch, commit, pull request number and each finding's module, rule, severity, file and line, plus a short message for findings that aren't secrets. For dependencies it keeps the vulnerability (VEX) results: vulnerability IDs, package names and versions, and statuses. Issues your team dismisses are kept with the reason, note, who and when. It never keeps source code, secret values or GitHub access tokens. See [Data & privacy](/cloud/privacy/#what-the-cloud-receives).
+The commit's files are read only for the scan and deleted when it ends. CapyShield keeps the repository name, branch, commit, pull request number and each finding's module, rule, severity, file and line, plus a short message and fix for findings that aren't secrets. For dependencies it keeps the vulnerability (VEX) results: vulnerability IDs, package names and versions, and statuses. Issues your team dismisses are kept with the reason, note, who and when. It never keeps source code, secret values or GitHub access tokens. See [Data & privacy](/cloud/privacy/#what-the-cloud-receives).
