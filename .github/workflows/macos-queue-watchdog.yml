@@ -1,0 +1,64 @@
+name: macOS queue watchdog
+# GitHub has no queue timeout (timeout-minutes counts only once a job runs), and hosted macOS runners can wait long for
+# capacity. This follows each "CI (macOS)" run: while its job still waits for a runner after QUEUE_LIMIT_SECONDS, the run
+# is cancelled and its cancelled job re-run, up to MAX_RETRIES times. Then it gives up and leaves the job queued (it
+# still runs once a runner frees up) instead of failing it.
+# ponytail: a re-queued job joins the back of the queue, so a short limit can wait longer overall; raise
+# QUEUE_LIMIT_SECONDS if retries don't help.
+on:
+  workflow_run:
+    workflows: ["CI (macOS)"]
+    types: [requested]
+permissions: {}
+jobs:
+  watch:
+    # A re-run fires `requested` again: only the first attempt starts a watchdog, and it follows the re-runs itself.
+    if: github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: write # cancel and re-run the CI (macOS) run; this job never checks out or runs the PR's code
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      # From the event (a fork's branch name is the contributor's text): only ever passed as an API field, quoted.
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENT: ${{ github.event.workflow_run.event }}
+      QUEUE_LIMIT_SECONDS: 60
+      MAX_RETRIES: 10
+    steps:
+      - name: Cancel and re-run while the macOS job waits for a runner
+        run: |
+          set -euo pipefail
+          run_field() { gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq "$1"; }
+          retries=0
+          while :; do
+            sleep 10
+            [ "$(run_field .status)" = completed ] && { echo "The run finished."; exit 0; }
+            attempt=$(run_field .run_attempt)
+            job=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs" --jq '.jobs[0] // empty')
+            [ -z "$job" ] && continue # the attempt's job isn't listed yet
+            status=$(jq -r .status <<<"$job")
+            case "$status" in
+              queued | waiting | pending) ;;
+              *) echo "The macOS job got a runner ($status) on attempt $attempt."; exit 0 ;;
+            esac
+            waited=$(($(date -u +%s) - $(date -u -d "$(jq -r .created_at <<<"$job")" +%s)))
+            [ "$waited" -lt "$QUEUE_LIMIT_SECONDS" ] && continue
+            if [ "$retries" -ge "$MAX_RETRIES" ]; then
+              echo "::warning::Still waiting for a macOS runner after $MAX_RETRIES retries; leaving it queued."
+              exit 0
+            fi
+            # A newer push started its own run: re-running this one would cancel that (CI's concurrency group).
+            latest=$(gh api -X GET "repos/$GH_REPO/actions/workflows/ci-macos.yml/runs" \
+              -f branch="$BRANCH" -f event="$EVENT" -F per_page=1 --jq '.workflow_runs[0].id')
+            [ "$latest" = "$RUN_ID" ] || { echo "A newer run replaced this one."; exit 0; }
+            retries=$((retries + 1))
+            echo "Queued ${waited}s on attempt $attempt: cancelling and re-running ($retries/$MAX_RETRIES)."
+            gh run cancel "$RUN_ID"
+            until [ "$(run_field .status)" = completed ]; do sleep 5; done
+            gh run rerun "$RUN_ID" --failed
+            # Wait for the new attempt, so the next check reads it and not the cancelled one.
+            until [ "$(run_field .run_attempt)" -gt "$attempt" ]; do sleep 5; done
+          done

@@ -1,0 +1,32 @@
+name: CI (macOS)
+# The macOS half of ci.yml's "Test and build", in its own workflow: hosted macOS runners can queue for long (GitHub:
+# "capacity constraints"), and macos-queue-watchdog.yml cancels and re-runs this workflow when it waits too long. A
+# separate workflow means that never cancels the Linux, lint or secret-scan jobs. Keep the steps in step with ci.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+# A new commit on a pull request cancels that PR's older run; pushes to main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    # Same check name as before the split: "Test and build (macos-latest)".
+    name: Test and build
+    strategy:
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --locked --workspace
+      - run: cargo build --release --locked -p capyshield
+      - name: Smoke test
+        run: .github/scripts/ci-smoke.sh
