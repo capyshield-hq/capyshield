@@ -5,8 +5,10 @@ name: macOS queue watchdog
 # still runs once a runner frees up) instead of failing it.
 # ponytail: a re-queued job joins the back of the queue, so a short limit can wait longer overall; raise
 # QUEUE_LIMIT_SECONDS if retries don't help.
+# workflow_run runs with a write token even for a fork's PR, which is dangerous when a workflow checks out or runs that
+# code. This one does neither: it only reads run and job status and cancels or re-runs the run, by id.
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ["CI (macOS)"]
     types: [requested]
 permissions: {}
