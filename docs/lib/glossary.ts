@@ -56,6 +56,11 @@ export const GLOSSARY = {
     definition: "An open standard file format for SBOMs and other software security inventories.",
     href: "https://cyclonedx.org",
   },
+  "default-branch": {
+    term: "Default branch",
+    definition: "The branch a repository opens on and merges into by default, usually main.",
+    href: "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch",
+  },
   dockerfile: {
     term: "Dockerfile",
     definition: "A text file of step-by-step instructions that builds a container image.",
@@ -84,6 +89,11 @@ export const GLOSSARY = {
     definition:
       "The number a command returns when it finishes; 0 means success, and anything else makes a CI step fail.",
     href: `${WP}Exit_status`,
+  },
+  fork: {
+    term: "Fork",
+    definition: "A copy of someone else's repository under your own account, used to propose changes or start a separate project.",
+    href: `${WP}Fork_(software_development)`,
   },
   "github-actions": {
     term: "GitHub Actions",
@@ -130,6 +140,11 @@ export const GLOSSARY = {
       "ML-KEM (formerly Kyber) is a NIST-standardised post-quantum key exchange; X25519MLKEM768 pairs it with classic X25519 in TLS.",
     href: `${WP}Kyber`,
   },
+  monorepo: {
+    term: "Monorepo",
+    definition: "One repository that holds several projects or packages, built and versioned together.",
+    href: `${WP}Monorepo`,
+  },
   networkpolicy: {
     term: "NetworkPolicy",
     definition: "A Kubernetes rule that limits which pods may talk to each other and to the outside network.",
@@ -140,11 +155,22 @@ export const GLOSSARY = {
     definition: "An open, minimal file format for VEX statements that scanners such as Trivy and Grype can read.",
     href: "https://github.com/openvex/spec",
   },
+  "osi-license": {
+    term: "OSI-approved license",
+    definition: "An open-source license the Open Source Initiative has reviewed and listed, such as MIT, Apache-2.0 or GPL-3.0.",
+    href: "https://opensource.org/licenses",
+  },
   osv: {
     term: "OSV",
     definition:
       "Open Source Vulnerabilities: an open database of known vulnerabilities in open-source packages, gathered from GitHub, PyPI, Go, RustSec and others. CapyShield keeps its own copy.",
     href: "https://osv.dev/",
+  },
+  owasp: {
+    term: "OWASP",
+    definition:
+      "The Open Worldwide Application Security Project: a nonprofit that publishes free security standards such as the OWASP Top 10.",
+    href: `${WP}OWASP`,
   },
   pii: {
     term: "PII",
@@ -200,6 +226,18 @@ export const GLOSSARY = {
     term: "SBOM",
     definition: "A software bill of materials: a list of every component and dependency inside a piece of software.",
     href: `${WP}Software_bill_of_materials`,
+  },
+  scorecard: {
+    term: "OpenSSF Scorecard",
+    definition:
+      "An automated check that rates how an open-source project is run (code review, pinned dependencies, branch protection and more) from 0 to 10.",
+    href: "https://scorecard.dev/",
+  },
+  secret: {
+    term: "Secret",
+    definition:
+      "A password, API key, token or private key that grants access; a leaked one lets anyone who finds it act as you.",
+    href: "/commands/secrets/",
   },
   slsa: {
     term: "SLSA provenance",

@@ -117,6 +117,10 @@ Our merchant of record processes payment, adds VAT or sales tax, and issues invo
 
 Never. The CLI is free and open source; only Cloud features are limited.
 
+### Do you sponsor open-source projects?
+
+Yes. If you maintain an active open-source project (a public GitHub repository with an OSI-approved license, at least 100 stars and a commit in the last 90 days), you can get the Team plan free for 2 years, renewable, with 10 extra projects. All we ask is a line in your README or on your website. See [Sponsorship](https://capyshield.com/sponsorship).
+
 ### Is there a monthly sync limit?
 
 No. Syncs are unlimited on every plan; you pay per active project, not per run. A fair-use rate limit (Free: 30 syncs per project per hour; Team: 300; identical syncs don't count) only stops runaway CI loops. Going over it returns `429` and the CLI exits 1, so use `continue-on-error` on the sync step if that shouldn't fail the build.
