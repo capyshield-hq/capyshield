@@ -85,6 +85,23 @@ pub fn merge_findings(lists: Vec<Vec<Finding>>) -> Vec<Finding> {
 /// The scanner name a lookup in CapyShield's OSV mirror syncs as.
 pub const OSV_MIRROR: &str = "capyshield-osv";
 
+/// An OpenSSF malicious-packages report (`MAL-…` in OSV): the package itself is malware, not a flawed version of a
+/// good one. Such reports carry no severity and no fixed version; every finding named by one is critical, and
+/// reachability can't clear it, since its install scripts run whether or not any code imports it.
+pub fn is_malicious(id: &str) -> bool {
+    id.starts_with("MAL-")
+}
+
+/// The id a finding is named by: a malicious-package report first (so the finding reads as malware however the
+/// database aliased it), then the CVE (what team rules and other scanners use), else the advisory's own id.
+fn finding_id<'a>(mut ids: impl Iterator<Item = &'a str> + Clone) -> Option<&'a str> {
+    let first = ids.clone().next();
+    ids.clone()
+        .find(|i| is_malicious(i))
+        .or_else(|| ids.find(|i| i.starts_with("CVE-")))
+        .or(first)
+}
+
 /// Findings from CapyShield's OSV mirror (`POST /v1/osv/query`: `{ results: [{ purl, vulns: [{ id, aliases, severity,
 /// fixed }] }] }`), the same shape a Trivy report gives. The vulnerability is named by its CVE when it has one (what
 /// team rules and other scanners use), so a GitHub and a PyPI advisory for one CVE become one finding.
@@ -102,15 +119,8 @@ pub fn from_osv(answer: &Value) -> Vec<Finding> {
         let name = name.replace("%40", "@").replace("%2F", "/").replace("%2f", "/");
         for v in r.get("vulns").and_then(Value::as_array).into_iter().flatten() {
             let Some(id) = v.get("id").and_then(Value::as_str) else { continue };
-            let cve = std::iter::once(id)
-                .chain(
-                    v.get("aliases")
-                        .and_then(Value::as_array)
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str),
-                )
-                .find(|a| a.starts_with("CVE-"));
+            let aliases = v.get("aliases").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+            let vid = finding_id(std::iter::once(id).chain(aliases.iter().filter_map(Value::as_str))).unwrap_or(id);
             let fixed = v
                 .get("fixed")
                 .and_then(Value::as_array)
@@ -123,7 +133,7 @@ pub fn from_osv(answer: &Value) -> Vec<Finding> {
                 other => other,
             };
             out.push(finding(
-                cve.unwrap_or(id).to_string(),
+                vid.to_string(),
                 name.clone(),
                 version.to_string(),
                 fixed,
@@ -190,12 +200,7 @@ pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, 
                         .collect(),
                 };
                 for (ids, max_severity) in groups {
-                    let id = ids
-                        .iter()
-                        .find(|i| i.starts_with("CVE-"))
-                        .or(ids.first())
-                        .cloned()
-                        .unwrap_or_default();
+                    let id = finding_id(ids.iter().map(String::as_str)).unwrap_or_default().to_string();
                     let in_group: Vec<&&Value> = vulns.iter().filter(|v| ids.contains(&s(v, "id"))).collect();
                     let fixed = in_group.iter().find_map(|v| osv_fixed(v, &name));
                     let severity = osv_severity(&max_severity).map(str::to_string).unwrap_or_else(|| {
@@ -367,7 +372,9 @@ fn finding(
         }
         Some(Ecosystem::Os) | None => format!("pkg:generic/{package}@{version}"),
     });
-    let severity = if severity.is_empty() {
+    let severity = if is_malicious(&vulnerability) {
+        "critical".into()
+    } else if severity.is_empty() {
         "unknown".into()
     } else {
         severity.to_ascii_lowercase()
@@ -473,6 +480,12 @@ pub fn evaluate(findings: Vec<Finding>, repo: &Repo, local: &[Rule], cloud: &[Ru
             }
             let kernel_in_container = f.ecosystem == Some(Ecosystem::Os) && f.container_image && is_kernel(&f.package);
             let (status, justification, impact) = match facts.as_ref() {
+                // Installing it is the attack: dev-only or never imported changes nothing.
+                _ if is_malicious(&f.vulnerability) => (
+                    Status::Affected,
+                    None,
+                    Some("Malicious package: its code runs when it is installed, whether or not anything imports it.".to_string()),
+                ),
                 _ if kernel_in_container => (
                     Status::NotAffected,
                     Some(Justification::VulnerableCodeNotInExecutePath),
@@ -517,6 +530,12 @@ fn rule_matches(r: &Rule, f: &Finding) -> bool {
 }
 
 fn default_action(f: &Finding) -> String {
+    if is_malicious(&f.vulnerability) {
+        return format!(
+            "Malicious package: remove {} from your dependencies and lockfile, and rotate every credential on any machine or CI runner that installed it.",
+            f.package
+        );
+    }
     match &f.fixed_version {
         Some(v) => format!("Upgrade {} to {v} or later.", f.package),
         None => format!("No fixed version published; remove {} or mitigate its use.", f.package),
