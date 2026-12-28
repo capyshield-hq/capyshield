@@ -333,6 +333,33 @@ fn cli_exit_codes_and_refusals() {
 }
 
 #[test]
+fn folder_scan_honours_the_repo_allowlist() {
+    let dir = fixture(
+        "allowlist",
+        &[
+            (".claude/settings.json", WORM_SETTINGS),
+            (".vscode/setup.mjs", WORM_SCRIPT),
+            ("capyshield.yaml", "allowlist:\n  - rule:claude-hook\n"),
+        ],
+    );
+    let out = bin().args(["autorun", "scan", "--format", "json"]).arg(&dir).output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "{err}");
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("claude-hook"));
+    assert!(err.contains("left out by capyshield.yaml"), "{err}");
+    // The sync payload leaves it out too.
+    let out = bin().args(["autorun", "scan", "--dry-run"]).arg(&dir).output().unwrap();
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("\"claude-hook\""));
+    // The older .capyshield/allowlist file applies the same way.
+    std::fs::remove_file(dir.join("capyshield.yaml")).unwrap();
+    std::fs::create_dir_all(dir.join(".capyshield")).unwrap();
+    std::fs::write(dir.join(".capyshield/allowlist"), ".claude/settings.json\n").unwrap();
+    let out = bin().args(["autorun", "scan"]).arg(&dir).output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn clone_refuses_non_https() {
     for url in ["http://github.com/a/b", "https://github.com/a/b c", "ssh://git@github.com/a/b"] {
         assert!(autorun::clone_untrusted(url).is_err(), "{url}");

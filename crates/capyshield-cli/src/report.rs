@@ -60,6 +60,47 @@ fn actions_remediation(rule: &str) -> &'static str {
 pub const LEGACY_ALLOWLIST_HINT: &str =
     "capyshield: .capyshield/allowlist still works, but move its entries to allowlist: in capyshield.yaml";
 
+/// The repository's own decisions that keep test fixtures and false positives out of `report`, `scan`, `autorun scan`
+/// and the sync: the `allowlist:` list in `capyshield.yaml` and the `.capyshield/allowlist` file, one entry each (path
+/// globs, `rule:<id>`, `fingerprint:sha256:<hex>`, the `secrets scan --allowlist` format), merged when both exist.
+/// Returns the allowlist and the files it came from, or `None` when neither exists. Only call it on a folder the user
+/// chose to trust: a repository's own file must never decide what is hidden in a scan of that untrusted repository.
+pub fn repo_allowlist(root: &Path) -> Result<Option<(crate::secrets::Allowlist, String)>, String> {
+    let mut entries = String::new();
+    let mut sources = vec![];
+    let cfg_path = root.join("capyshield.yaml");
+    if cfg_path.is_file() {
+        let cfg = capyshield_policy::Config::load(&cfg_path).map_err(|e| format!("{}: {e}", cfg_path.display()))?;
+        if !cfg.allowlist.is_empty() {
+            entries.push_str(&cfg.allowlist.join("\n"));
+            entries.push('\n');
+            sources.push("capyshield.yaml");
+        }
+    }
+    let allow_path = root.join(".capyshield").join("allowlist");
+    if let Ok(text) = std::fs::read_to_string(&allow_path) {
+        entries.push_str(&text);
+        sources.push(".capyshield/allowlist");
+        // Called once per command, so this prints once. stderr keeps `--format json`/`sarif` clean.
+        eprintln!("{LEGACY_ALLOWLIST_HINT}");
+    }
+    if sources.is_empty() {
+        return Ok(None);
+    }
+    let allow = crate::secrets::Allowlist::parse(&entries).map_err(|e| format!("{}: {e}", sources.join(" + ")))?;
+    Ok(Some((allow, sources.join(" and "))))
+}
+
+/// Drops the findings `allow` matches and says how many on stderr.
+pub fn drop_allowed(findings: &mut Vec<Finding>, allow: &crate::secrets::Allowlist, sources: &str) {
+    let before = findings.len();
+    findings.retain(|f| !allow.allows(f));
+    let gone = before - findings.len();
+    if gone > 0 {
+        eprintln!("capyshield: {gone} finding(s) left out by {sources}");
+    }
+}
+
 pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
     let mut findings: Vec<Finding> = vec![];
     findings.extend(crate::secrets::scan_path(root, scanner, &[], &[])?);
@@ -86,35 +127,8 @@ pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
         );
     }
     findings.extend(autorun);
-    // The repository's own decisions keep test fixtures and false positives out of the report and the sync: the
-    // `allowlist:` list in `capyshield.yaml` and the `.capyshield/allowlist` file, one entry each (path globs,
-    // `rule:<id>`, `fingerprint:sha256:<hex>`, the `secrets scan --allowlist` format), merged when both exist.
-    let mut entries = String::new();
-    let mut sources = vec![];
-    let cfg_path = root.join("capyshield.yaml");
-    if cfg_path.is_file() {
-        let cfg = capyshield_policy::Config::load(&cfg_path).map_err(|e| format!("{}: {e}", cfg_path.display()))?;
-        if !cfg.allowlist.is_empty() {
-            entries.push_str(&cfg.allowlist.join("\n"));
-            entries.push('\n');
-            sources.push("capyshield.yaml");
-        }
-    }
-    let allow_path = root.join(".capyshield").join("allowlist");
-    if let Ok(text) = std::fs::read_to_string(&allow_path) {
-        entries.push_str(&text);
-        sources.push(".capyshield/allowlist");
-        // aggregate runs once per command, so this prints once. stderr keeps `--format json`/`sarif` clean.
-        eprintln!("{LEGACY_ALLOWLIST_HINT}");
-    }
-    if !sources.is_empty() {
-        let allow = crate::secrets::Allowlist::parse(&entries).map_err(|e| format!("{}: {e}", sources.join(" + ")))?;
-        let before = findings.len();
-        findings.retain(|f| !allow.allows(f));
-        let gone = before - findings.len();
-        if gone > 0 {
-            eprintln!("capyshield: {gone} finding(s) left out by {}", sources.join(" and "));
-        }
+    if let Some((allow, sources)) = repo_allowlist(root)? {
+        drop_allowed(&mut findings, &allow, &sources);
     }
     findings.sort_by(|a, b| {
         let key = |f: &Finding| {

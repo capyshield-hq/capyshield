@@ -1792,12 +1792,21 @@ async fn autorun_cmd(target: String, home: bool, format: &str, fail_on: Vec<Stri
     } else {
         let client = sync_client(&sync)?;
         let path = PathBuf::from(&target);
-        let findings = capyshield::autorun::scan_path(&path, &scanner, true)?;
+        let mut findings = capyshield::autorun::scan_path(&path, &scanner, true)?;
+        // Your own folder's allowlist applies, as in `scan` and `report`. Never for `--home` (not a project) or a
+        // cloned URL: an untrusted repository must not decide which of its own hooks are hidden.
+        let allow = capyshield::report::repo_allowlist(&path)?;
+        if let Some((allow, sources)) = &allow {
+            capyshield::report::drop_allowed(&mut findings, allow, sources);
+        }
         emit_findings(&findings, format)?;
         let code = report_findings(&findings, &fail_on, EXIT_AUTORUN, "auto-run");
         if sync.sync || sync.dry_run {
             // Files Git ignores are often personal (.claude/settings.local.json): shown here, never sent to the team.
-            let shared = capyshield::autorun::scan_path(&path, &scanner, false)?;
+            let mut shared = capyshield::autorun::scan_path(&path, &scanner, false)?;
+            if let Some((allow, _)) = &allow {
+                shared.retain(|f| !allow.allows(f));
+            }
             let kept = findings.len() - shared.len();
             if kept > 0 {
                 eprintln!("capyshield: {kept} finding(s) in files Git ignores stay on this machine (not synced)");
