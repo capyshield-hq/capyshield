@@ -192,8 +192,8 @@ Fail a pull request that adds an auto-run entry doing what a dropper does, like 
 
 `capyshield scan . --fail-on high` already includes it. To list every new auto-run entry for review, gate on
 `--fail-on medium` and keep the ones you added on purpose in the [`allowlist:`](/commands/scan/#test-data-and-false-positives)
-of `capyshield.yaml` (`rule:claude-hook`, or the `path:line` of one entry). `autorun scan` on a folder (CLI releases
-after 0.6.0) applies that allowlist, and the older `.capyshield/allowlist` file, the same way `scan` and `report` do: to
+of `capyshield.yaml` (`rule:claude-hook`, or the `path:line` of one entry). `autorun scan` on a folder (CLI
+0.6.1+) applies that allowlist, and the older `.capyshield/allowlist` file, the same way `scan` and `report` do: to
 what it prints, its exit code and `--sync`.
 
 The allowlist is only read from a folder you scan on your own machine. A URL target is untrusted, so its own

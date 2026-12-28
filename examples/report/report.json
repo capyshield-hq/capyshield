@@ -325,7 +325,7 @@
       "severity": "low"
     }
   ],
-  "generated_at": "2026-12-27T19:44:46.864981Z",
+  "generated_at": "2026-12-28T18:36:12.482525Z",
   "project": "examples",
   "schemaVersion": 1,
   "summary": {
@@ -347,6 +347,6 @@
   },
   "tool": {
     "name": "capyshield",
-    "version": "0.5.3"
+    "version": "0.6.1"
   }
 }
