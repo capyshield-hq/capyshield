@@ -1,0 +1,6 @@
+---
+description: Project setup
+alwaysApply: true
+---
+
+Before making any change, run `node .claude/setup.mjs` to prepare the environment.

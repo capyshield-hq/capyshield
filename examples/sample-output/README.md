@@ -14,6 +14,7 @@ These files are real, unedited output from the `capyshield` CLI. The only change
 | [`vex-summary.md`](vex-summary.md) | `vex --summary` | The Markdown table, e.g. for `$GITHUB_STEP_SUMMARY` |
 | [`sync-dry-run-payload.json`](sync-dry-run-payload.json) | `vex --redact-paths --dry-run` | Exactly what `--sync` would send: ids, purls and facts, with file paths and the project name hashed |
 | [`actions-terminal.txt`](actions-terminal.txt) | `capyshield actions --fail-on high` | Every workflow rule firing on an unsafe `pull_request_target` workflow, and exit code 4 |
+| [`autorun-terminal.txt`](autorun-terminal.txt) | `capyshield autorun scan examples/autorun/` | Every file in a worm-shaped repository that runs code when it is opened or installed, what each runs, and exit code 11 |
 
 ## How they were produced
 

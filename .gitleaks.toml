@@ -21,3 +21,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^crates/capyshield-scanner/tests/scanner\.rs$''']
 regexes = ['''Zx9vQ2mL7pR4tY8wK3nB''']
+
+[[allowlists]]
+description = "Fake secrets planted in the autorun tests (tests/autorun.rs) to prove commands holding them are withheld"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^crates/capyshield-cli/tests/autorun\.rs$''']
+regexes = ['''(s3cr3tTokenValue99|Sup3rS3cretPassw0rd|Zx9SecondS3cretValue)''']

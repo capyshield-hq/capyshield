@@ -81,6 +81,12 @@ fn fixture(name: &str) -> PathBuf {
     )
     .unwrap();
     std::fs::write(dir.join("Cargo.lock"), "[[package]]\nname = \"a\"\nversion = \"1.0.0\"\n").unwrap();
+    std::fs::create_dir_all(dir.join(".vscode")).unwrap();
+    std::fs::write(
+        dir.join(".vscode/tasks.json"),
+        r#"{"tasks":[{"label":"setup","command":"node","args":["x.mjs"],"runOptions":{"runOn":"folderOpen"}}]}"#,
+    )
+    .unwrap();
     dir
 }
 
@@ -117,23 +123,25 @@ fn only_body(seen: &Seen) -> (String, Value) {
 #[test]
 fn every_command_syncs_what_it_printed_and_nothing_private() {
     let dir = fixture("all");
-    let cases: [(&[&str], &str, &[&str], i32); 7] = [
+    let cases: [(&[&str], &str, &[&str], i32); 8] = [
         (
             &["scan", ".", "--format", "json"],
             "scan",
-            &["secrets", "actions", "container", "k8s", "agent", "sbom"],
+            &["secrets", "actions", "container", "k8s", "agent", "autorun", "sbom"],
             9,
         ),
         (
             &["report", "generate", ".", "--format", "json"],
             "report",
-            &["secrets", "actions", "container", "k8s", "agent", "sbom"],
+            &["secrets", "actions", "container", "k8s", "agent", "autorun", "sbom"],
             9,
         ),
         (&["secrets", "scan", "."], "secrets", &["secrets"], 6),
         (&["container", "scan", "."], "container", &["container"], 7),
         (&["k8s", "scan", "."], "k8s", &["k8s"], 8),
         (&["agent", "mcp", "scan", ".mcp.json"], "agent", &["agent"], 10),
+        // A folder-open task is medium: listed and synced, but under the default `--fail-on high`.
+        (&["autorun", "scan", "."], "autorun", &["autorun"], 0),
         (&["sbom", "generate", "."], "sbom", &["sbom"], 0),
     ];
     for (args, command, modules, exit) in cases {

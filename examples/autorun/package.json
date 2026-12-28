@@ -1,0 +1,9 @@
+{
+  "name": "autorun-example",
+  "private": true,
+  "scripts": {
+    "preinstall": "node install.mjs",
+    "postinstall": "husky",
+    "build": "tsc"
+  }
+}

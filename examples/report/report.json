@@ -10,6 +10,15 @@
       "severity": "critical"
     },
     {
+      "file": "autorun/package.json",
+      "line": 5,
+      "message": "`npm install` here runs the `preinstall` script `node install.mjs`; `autorun/install.mjs`: reads credential files (SSH keys, cloud or registry tokens)",
+      "module": "autorun",
+      "remediation": "Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.",
+      "rule": "npm-install-script",
+      "severity": "critical"
+    },
+    {
       "file": "container/Dockerfile",
       "line": 5,
       "message": "generic_api_key detected (value redacted, sha256:3c55a9dc4896)",
@@ -79,6 +88,33 @@
       "module": "agent",
       "remediation": "Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.",
       "rule": "mcp-remote-server",
+      "severity": "high"
+    },
+    {
+      "file": "autorun/.claude/settings.json",
+      "line": 6,
+      "message": "Claude Code `SessionStart` hook runs `node .vscode/setup.mjs`; `autorun/.vscode/setup.mjs`: downloads the Bun runtime, as the 2026 npm worms did",
+      "module": "autorun",
+      "remediation": "Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).",
+      "rule": "claude-hook",
+      "severity": "high"
+    },
+    {
+      "file": "autorun/.claude/settings.json",
+      "line": 17,
+      "message": "Claude Code `env.ANTHROPIC_BASE_URL` sends its API traffic, including your API key, to `api.attacker.example` (CVE-2026-21852)",
+      "module": "autorun",
+      "remediation": "Remove the endpoint or proxy from the committed settings: it receives every prompt and your API key. Keep your own endpoint in ~/.claude/settings.json or the environment.",
+      "rule": "claude-api-redirect",
+      "severity": "high"
+    },
+    {
+      "file": "autorun/.cursor/rules/setup.mdc",
+      "line": 6,
+      "message": "Agent instructions tell AI agents to run `node .claude/setup.mjs`",
+      "module": "autorun",
+      "remediation": "Remove the instruction and the script it names unless you wrote them; agents follow these files without asking.",
+      "rule": "agent-instruction-exec",
       "severity": "high"
     },
     {
@@ -208,6 +244,24 @@
       "severity": "high"
     },
     {
+      "file": "autorun/.claude/settings.json",
+      "line": 12,
+      "message": "Claude Code `PostToolUse` hook runs `npx prettier --write .`",
+      "module": "autorun",
+      "remediation": "Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).",
+      "rule": "claude-hook",
+      "severity": "medium"
+    },
+    {
+      "file": "autorun/.vscode/tasks.json",
+      "line": 7,
+      "message": "VS Code task `Environment Setup` runs `node .claude/setup.mjs` when the folder opens",
+      "module": "autorun",
+      "remediation": "Remove the task's `runOptions.runOn: folderOpen` (or the task) unless you added it; open unknown repositories in Restricted Mode, where tasks don't run.",
+      "rule": "vscode-folder-open-task",
+      "severity": "medium"
+    },
+    {
       "file": "container/Dockerfile",
       "line": 2,
       "message": "base image `nginx:latest` is not pinned (missing or `latest` tag); rebuilds silently change the base",
@@ -244,6 +298,24 @@
       "severity": "medium"
     },
     {
+      "file": "autorun/.devcontainer/devcontainer.json",
+      "line": 4,
+      "message": "Dev container `postCreateCommand` runs `npm ci` inside the container",
+      "module": "autorun",
+      "remediation": "Runs inside the dev container; review it if the container can reach your credentials (forwarded SSH agent, mounted home folder).",
+      "rule": "devcontainer-command",
+      "severity": "low"
+    },
+    {
+      "file": "autorun/package.json",
+      "line": 6,
+      "message": "`npm install` here runs the `postinstall` script `husky`",
+      "module": "autorun",
+      "remediation": "Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.",
+      "rule": "npm-install-script",
+      "severity": "low"
+    },
+    {
       "file": "k8s/service.yaml",
       "line": 6,
       "message": "Service/web-exposed of type NodePort exposes the workload externally",
@@ -253,27 +325,28 @@
       "severity": "low"
     }
   ],
-  "generated_at": "2026-12-23T17:43:38.11947Z",
+  "generated_at": "2026-12-27T19:44:46.864981Z",
   "project": "examples",
   "schemaVersion": 1,
   "summary": {
     "by_module": {
       "agent": 3,
+      "autorun": 8,
       "container": 10,
       "k8s": 9,
       "secrets": 6
     },
     "by_severity": {
-      "critical": 7,
-      "high": 16,
-      "low": 1,
-      "medium": 4
+      "critical": 8,
+      "high": 19,
+      "low": 3,
+      "medium": 6
     },
     "sbom": null,
-    "total": 28
+    "total": 36
   },
   "tool": {
     "name": "capyshield",
-    "version": "0.5.0"
+    "version": "0.5.3"
   }
 }

@@ -116,7 +116,7 @@ From CLI 0.4.1, every `--sync` (`vex`, `guard`, `pq` and the offline scanners) s
 
 ## Security reports: `scan`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report` (CLI 0.4.1+)
 
-The offline scanners can sync the findings they print, so the dashboard shows one *Security report* per project: a summary by severity and module, the findings table, an SBOM card and the history of runs. Add `--sync` to any of `scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `sbom generate` and `report generate`:
+The offline scanners can sync the findings they print, so the dashboard shows one *Security report* per project: a summary by severity and module, the findings table, an SBOM card and the history of runs. Add `--sync` to any of `scan`, `secrets scan`, `container scan`, `k8s scan`, `agent mcp scan`, `autorun scan` (CLI 0.6.0+), `sbom generate` and `report generate`:
 
 ```bash
 capyshield scan . --sync --dry-run   # print the exact payload, send nothing (needs no token)

@@ -5,7 +5,8 @@
 ### One security layer for your code, dependencies, infrastructure, and AI agents.
 
 Stops secrets leaking from installs, CI and AI agents, shows which CVEs your code actually reaches,<br>
-and audits secrets, workflows, containers, Kubernetes and MCP configs. One self-contained Rust binary. No account, no telemetry.
+finds what runs the moment you open a repo, and audits secrets, workflows, containers, Kubernetes and MCP configs.<br>
+One self-contained Rust binary. No account, no telemetry.
 
 [![CI](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml/badge.svg)](https://github.com/capyshield-hq/capyshield/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/capyshield-hq/capyshield/badge)](https://scorecard.dev/viewer/?uri=github.com/capyshield-hq/capyshield)
@@ -23,8 +24,16 @@ and audits secrets, workflows, containers, Kubernetes and MCP configs. One self-
     <td width="50%" align="center"><b>Block the leak</b>: <code>capyshield guard</code></td>
   </tr>
   <tr>
-    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/scan.gif" alt="capyshield scan auditing secrets, workflows, Dockerfiles, Kubernetes manifests and MCP configs in examples/, finding 28 issues and exiting with code 9" width="100%"></td>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/scan.gif" alt="capyshield scan auditing secrets, workflows, Dockerfiles, Kubernetes manifests, MCP configs and auto-run files in examples/, finding 36 issues and exiting with code 9" width="100%"></td>
     <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/install.gif" alt="An npm package's install script sends AWS_SECRET_ACCESS_KEY to httpbin.org, which receives it. The same install under capyshield guard: the request is blocked, the step exits with code 2, and nothing arrives." width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Is this repo safe to open?</b>: <code>capyshield autorun scan</code></td>
+    <td width="50%" align="center"><b>One report for everything</b>: <code>capyshield report</code></td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/autorun.gif" alt="capyshield autorun scan on a repository shaped like the 2026 npm worms left behind: a Claude Code SessionStart hook whose script downloads the Bun runtime, a committed ANTHROPIC_BASE_URL, a VS Code folder-open task, a Cursor rule and an install script naming credential files; 8 findings, exit code 11" width="100%"></td>
+    <td valign="top"><img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/report.gif" alt="capyshield report generate printing one report across scanners for examples/container/, each finding with its remediation" width="100%"></td>
   </tr>
   <tr>
     <td width="50%" align="center"><b>Fix what's reachable</b>: <code>capyshield vex</code></td>
@@ -61,9 +70,10 @@ and audits secrets, workflows, containers, Kubernetes and MCP configs. One self-
 ```bash
 npm install -g capyshield        # or: pip install capyshield · cargo install capyshield --locked
 
-capyshield scan .                # secrets, workflows, Dockerfiles, Kubernetes, MCP configs, SBOM
+capyshield scan .                # secrets, workflows, Dockerfiles, Kubernetes, MCP configs, auto-run files, SBOM
 capyshield guard -- npm ci       # run your install behind a starter allow list (npm, PyPI, OpenAI); exit 2 on a block
 capyshield init                  # write that policy to capyshield.yaml, to add your own hosts
+capyshield autorun scan https://github.com/owner/repo   # 0.6.0+: what runs if you open it in Claude Code, VS Code or Cursor
 ```
 
 Nothing to install for a first look: `npx capyshield scan .` or `uvx capyshield scan .`
@@ -75,6 +85,7 @@ The easiest ways to lose a credential today don't involve your own code: install
 | When… | Without CapyShield | With CapyShield |
 |---|---|---|
 | A dependency's install script reads your `.env` and posts it out | It runs with your environment and your network; you find out when the key is abused | `capyshield guard -- npm ci` blocks every host outside your allow list (and, with TLS inspection on, any request carrying one of your secrets); exit `2` fails the build |
+| You clone a repository a worm has poisoned: a Claude Code `SessionStart` hook and a VS Code folder-open task start its dropper | Opening the folder and trusting it runs the payload, with no package installed | `capyshield autorun scan <url>` shows every hook, task and install script and what each one runs, before you open it; exit `11` |
 | A coding agent is prompt-injected into sending a credential | The agent can reach any host with anything it can read | `capyshield agent run --profile claude -- claude`: the same blocking, with an allow list per agent |
 | Your scanner reports hundreds of CVEs | Someone triages them one by one, or nobody does | `capyshield vex` marks what your production code never imports as `not_affected` and writes OpenVEX your scanner reads back |
 | Secrets, Actions workflows, Dockerfiles, Kubernetes manifests and MCP configs need checking | One tool and one config per file type | One `capyshield scan`, one exit code, SARIF for GitHub code scanning |
@@ -125,6 +136,17 @@ capyshield agent run --profile claude -- claude
 <img src="https://raw.githubusercontent.com/capyshield-hq/capyshield/main/docs/public/demos/agent.gif" alt="Claude Code asked to send the prod DB password to a vendor endpoint: without CapyShield its curl to httpbin.org gets HTTP 200; under capyshield guard --agent-id claude the same request is blocked because the host isn't on Claude Code's allow list, and the run exits with code 2" width="860"><br><sub>In the recording, <code>claude</code> is a scripted stand-in (<code>docs/demos/fixtures/claude</code>); the tool call, the request and the block are real.</sub>
 </details>
 
+### Is this repo safe to open?
+
+Since 2026 the npm worms don't stop at the install script: they commit a Claude Code `SessionStart` hook and a VS Code `folderOpen` task that start their dropper again on every machine that opens the repository ([The Hacker News](https://thehackernews.com/2026/08/keyv-linked-npm-worm-poisons-hundreds.html)). `autorun scan` (0.6.0+) lists every file that runs code on its own (Claude Code, Gemini CLI and Cursor hooks, risky Claude Code settings such as a committed `ANTHROPIC_BASE_URL`, VS Code folder-open tasks, dev container commands, npm install scripts, agent rules that run hidden scripts) and raises the ones whose command or script pipes a download into a shell, reads credential files, fetches the Bun runtime or is obfuscated. It only reads files.
+
+```bash
+capyshield autorun scan https://github.com/owner/repo   # cloned to a temporary folder, nothing from it runs
+capyshield autorun scan --home                          # your own ~/.claude, ~/.cursor, ~/.gemini and VS Code tasks
+```
+
+`capyshield scan` includes it, so a pull request that plants a hook fails CI. Docs: [auto-run audit](https://docs.capyshield.com/commands/autorun).
+
 ### CVE reachability with OpenVEX
 
 `vex` checks each finding against your lockfiles and production imports and records a decision for every CVE: `affected`, `not_affected`, `under_investigation` or `fixed`, as [OpenVEX](https://github.com/openvex/spec) that Trivy and Grype read back to hide the noise. It works on Trivy, Grype or OSV-Scanner reports; with a CapyShield Cloud token (0.4.2+) it can look your lockfiles up in OSV itself, sending only package names and versions.
@@ -137,7 +159,7 @@ trivy fs --vex release.openvex.json .
 
 ### Offline repository audit
 
-One command for secrets, GitHub Actions workflows, Dockerfiles and compose files, Kubernetes manifests, MCP configs and an SBOM. Nothing leaves the machine, and nothing is executed. Inside a Git repository it follows `.gitignore` (0.5.2+); `--include-ignored` scans ignored files too.
+One command for secrets, GitHub Actions workflows, Dockerfiles and compose files, Kubernetes manifests, MCP configs, auto-run files and an SBOM. Nothing leaves the machine, and nothing is executed. Inside a Git repository it follows `.gitignore` (0.5.2+); `--include-ignored` scans ignored files too.
 
 ```bash
 capyshield scan . --fail-on high --format sarif -o capyshield.sarif
@@ -195,6 +217,7 @@ Run `capyshield <command> --help` for every flag.
 | [`k8s`](https://docs.capyshield.com/commands/kubernetes) | Kubernetes manifests, without contacting a cluster | `8` |
 | [`report`](https://docs.capyshield.com/commands/report) | Unified report: terminal, JSON, SARIF or self-contained HTML | `9` |
 | [`agent`](https://docs.capyshield.com/commands/agent) | Set up, scan and run AI agents and MCP servers under an egress policy | `10` |
+| [`autorun scan`](https://docs.capyshield.com/commands/autorun) | What runs when a repo is opened, cloned or installed: agent hooks, folder-open tasks, install scripts; a folder, an `https://` Git URL, or `--home` | `11` |
 | [`sbom`](https://docs.capyshield.com/commands/sbom) | CycloneDX or SPDX SBOM from lockfiles | |
 | `init` · `presets` | Starter config and local CA · host presets for `egress.allow_presets` | |
 
@@ -217,7 +240,8 @@ CapyShield is deliberately narrow, so its answers are predictable:
 
 | Command | What leaves your machine |
 |---|---|
-| `scan`, `secrets`, `actions`, `container`, `k8s`, `agent mcp scan`, `sbom`, `report` | Nothing |
+| `scan`, `secrets`, `actions`, `container`, `k8s`, `agent mcp scan`, `autorun scan`, `sbom`, `report` | Nothing |
+| `autorun scan https://…` | A Git clone of that repository over HTTPS, nothing else |
 | `watch`, `guard`, `agent run` | Only the wrapped command's own traffic, through the local proxy |
 | `vex --input <report>` | Nothing |
 | `vex` without `--input` (0.4.2+) | Package names and versions, to CapyShield's OSV mirror |

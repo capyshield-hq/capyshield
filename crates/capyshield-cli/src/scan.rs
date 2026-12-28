@@ -107,30 +107,32 @@ pub fn set_include_ignored(on: bool) {
 
 const SKIP: &[&str] = &[".git", "target", "node_modules", "venv", ".venv", "dist", "build", "__pycache__"];
 
+/// Files below `dir`, sorted, skipping SKIP dirs and never following a symlink.
+fn walk_dir(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut entries: Vec<_> = entries.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let ft = e.file_type().ok();
+        if ft.is_some_and(|f| f.is_symlink()) {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().into_owned();
+        if ft.is_some_and(|f| f.is_dir()) {
+            if !SKIP.contains(&name.as_str()) {
+                walk_dir(&e.path(), out);
+            }
+        } else if ft.is_some_and(|f| f.is_file()) {
+            out.push(e.path());
+        }
+    }
+}
+
 /// Recursively list files under `root` (a file yields itself), skipping VCS/build/vendor dirs.
 /// Inside a Git work tree, files Git ignores (`.gitignore`, `.git/info/exclude`, the global excludes file) are
 /// left out unless `set_include_ignored(true)`; without `git`, or outside a repository, every file is listed.
 /// Symlinks below `root` are never followed. Errors only when `root` itself does not exist.
 pub fn walk(root: &Path) -> Result<Vec<PathBuf>, String> {
-    fn go(dir: &Path, out: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else { return };
-        let mut entries: Vec<_> = entries.flatten().collect();
-        entries.sort_by_key(|e| e.file_name());
-        for e in entries {
-            let ft = e.file_type().ok();
-            if ft.is_some_and(|f| f.is_symlink()) {
-                continue;
-            }
-            let name = e.file_name().to_string_lossy().into_owned();
-            if ft.is_some_and(|f| f.is_dir()) {
-                if !SKIP.contains(&name.as_str()) {
-                    go(&e.path(), out);
-                }
-            } else if ft.is_some_and(|f| f.is_file()) {
-                out.push(e.path());
-            }
-        }
-    }
     if !root.exists() {
         return Err(format!("{}: no such file or directory", root.display()));
     }
@@ -143,16 +145,30 @@ pub fn walk(root: &Path) -> Result<Vec<PathBuf>, String> {
         return Ok(files);
     }
     let mut out = vec![];
-    go(root, &mut out);
+    walk_dir(root, &mut out);
+    Ok(out)
+}
+
+/// Every file under `root`, `.gitignore` or not (same SKIP dirs and symlink rule as `walk`): for checks of files tools
+/// load whether or not Git ignores them, such as `.claude/settings.local.json`.
+pub fn walk_all(root: &Path) -> Result<Vec<PathBuf>, String> {
+    if !root.exists() {
+        return Err(format!("{}: no such file or directory", root.display()));
+    }
+    if root.is_file() {
+        return Ok(vec![root.to_path_buf()]);
+    }
+    let mut out = vec![];
+    walk_dir(root, &mut out);
     Ok(out)
 }
 
 /// Tracked plus untracked-but-not-ignored files under `root`, or `None` when `root` is not in a Git work tree or
 /// `git` can't run. Same SKIP dirs and symlink rule as the plain walk.
 fn git_files(root: &Path) -> Option<Vec<PathBuf>> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
+    // The folder may be an attacker's (a downloaded repository with its own .git/config): git_cmd turns off
+    // fsmonitor, hooks and the rest, so listing files never runs anything.
+    let out = crate::cloud::git_cmd(root)
         .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

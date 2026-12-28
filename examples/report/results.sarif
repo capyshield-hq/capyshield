@@ -31,6 +31,25 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
+                  "uri": "autorun/package.json"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "`npm install` here runs the `preinstall` script `node install.mjs`; `autorun/install.mjs`: reads credential files (SSH keys, cloud or registry tokens)"
+          },
+          "ruleId": "npm-install-script"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
                   "uri": "container/Dockerfile"
                 },
                 "region": {
@@ -176,6 +195,63 @@
             "text": "MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)"
           },
           "ruleId": "mcp-remote-server"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "autorun/.claude/settings.json"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Claude Code `SessionStart` hook runs `node .vscode/setup.mjs`; `autorun/.vscode/setup.mjs`: downloads the Bun runtime, as the 2026 npm worms did"
+          },
+          "ruleId": "claude-hook"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "autorun/.claude/settings.json"
+                },
+                "region": {
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Claude Code `env.ANTHROPIC_BASE_URL` sends its API traffic, including your API key, to `api.attacker.example` (CVE-2026-21852)"
+          },
+          "ruleId": "claude-api-redirect"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "autorun/.cursor/rules/setup.mdc"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Agent instructions tell AI agents to run `node .claude/setup.mjs`"
+          },
+          "ruleId": "agent-instruction-exec"
         },
         {
           "level": "error",
@@ -449,6 +525,44 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
+                  "uri": "autorun/.claude/settings.json"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Claude Code `PostToolUse` hook runs `npx prettier --write .`"
+          },
+          "ruleId": "claude-hook"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "autorun/.vscode/tasks.json"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "VS Code task `Environment Setup` runs `node .claude/setup.mjs` when the folder opens"
+          },
+          "ruleId": "vscode-folder-open-task"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
                   "uri": "container/Dockerfile"
                 },
                 "region": {
@@ -525,6 +639,44 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
+                  "uri": "autorun/.devcontainer/devcontainer.json"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Dev container `postCreateCommand` runs `npm ci` inside the container"
+          },
+          "ruleId": "devcontainer-command"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "autorun/package.json"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "`npm install` here runs the `postinstall` script `husky`"
+          },
+          "ruleId": "npm-install-script"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
                   "uri": "k8s/service.yaml"
                 },
                 "region": {
@@ -546,6 +698,21 @@
           "rules": [
             {
               "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the instruction and the script it names unless you wrote them; agents follow these files without asking."
+              },
+              "help": {
+                "text": "Remove the instruction and the script it names unless you wrote them; agents follow these files without asking."
+              },
+              "id": "agent-instruction-exec",
+              "shortDescription": {
+                "text": "agent-instruction-exec"
+              }
+            },
+            {
+              "defaultConfiguration": {
                 "level": "warning"
               },
               "fullDescription": {
@@ -557,6 +724,36 @@
               "id": "base-image-latest",
               "shortDescription": {
                 "text": "base-image-latest"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove the endpoint or proxy from the committed settings: it receives every prompt and your API key. Keep your own endpoint in ~/.claude/settings.json or the environment."
+              },
+              "help": {
+                "text": "Remove the endpoint or proxy from the committed settings: it receives every prompt and your API key. Keep your own endpoint in ~/.claude/settings.json or the environment."
+              },
+              "id": "claude-api-redirect",
+              "shortDescription": {
+                "text": "claude-api-redirect"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate)."
+              },
+              "help": {
+                "text": "Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate)."
+              },
+              "id": "claude-hook",
+              "shortDescription": {
+                "text": "claude-hook"
               }
             },
             {
@@ -587,6 +784,21 @@
               "id": "curl-pipe-shell",
               "shortDescription": {
                 "text": "curl-pipe-shell"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "Runs inside the dev container; review it if the container can reach your credentials (forwarded SSH agent, mounted home folder)."
+              },
+              "help": {
+                "text": "Runs inside the dev container; review it if the container can reach your credentials (forwarded SSH agent, mounted home folder)."
+              },
+              "id": "devcontainer-command",
+              "shortDescription": {
+                "text": "devcontainer-command"
               }
             },
             {
@@ -819,6 +1031,21 @@
                 "level": "error"
               },
               "fullDescription": {
+                "text": "Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`."
+              },
+              "help": {
+                "text": "Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`."
+              },
+              "id": "npm-install-script",
+              "shortDescription": {
+                "text": "npm-install-script"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
                 "text": "Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store."
               },
               "help": {
@@ -918,9 +1145,24 @@
               "shortDescription": {
                 "text": "stripe_secret_key"
               }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "Remove the task's `runOptions.runOn: folderOpen` (or the task) unless you added it; open unknown repositories in Restricted Mode, where tasks don't run."
+              },
+              "help": {
+                "text": "Remove the task's `runOptions.runOn: folderOpen` (or the task) unless you added it; open unknown repositories in Restricted Mode, where tasks don't run."
+              },
+              "id": "vscode-folder-open-task",
+              "shortDescription": {
+                "text": "vscode-folder-open-task"
+              }
             }
           ],
-          "version": "0.5.0"
+          "version": "0.5.3"
         }
       }
     }

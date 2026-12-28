@@ -95,10 +95,13 @@ pub fn scan_path(root: &Path, scanner: &Scanner, custom: &[CustomPattern], exclu
     Ok(out)
 }
 
+/// git in the scanned folder through `cloud::git_cmd`: a repository's own config (fsmonitor, hooks, …) can't run code.
 fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
+    run_git(crate::cloud::git_cmd(root), root, args)
+}
+
+fn run_git(mut cmd: std::process::Command, root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let out = cmd
         .args(args)
         .output()
         .map_err(|e| format!("git: {e} (is git installed and {root:?} a repository?)"))?;
@@ -328,7 +331,10 @@ pub fn git_hook_script() -> &'static str {
 /// Install the pre-commit hook. Respects `core.hooksPath` and refuses to replace an existing
 /// hook it did not write.
 pub fn install_git_hook(root: &Path) -> Result<std::path::PathBuf, String> {
-    let rel = git(root, &["rev-parse", "--git-path", "hooks/pre-commit"])?;
+    // Plain git: the user's own repository, and git_cmd's `core.hooksPath=/dev/null` would answer /dev/null here.
+    let mut plain = std::process::Command::new("git");
+    plain.arg("-C").arg(root);
+    let rel = run_git(plain, root, &["rev-parse", "--git-path", "hooks/pre-commit"])?;
     let mut hook = std::path::PathBuf::from(String::from_utf8_lossy(&rel).trim());
     if hook.is_relative() {
         hook = root.join(hook);

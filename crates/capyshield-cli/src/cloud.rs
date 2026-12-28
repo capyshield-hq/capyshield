@@ -132,7 +132,7 @@ pub fn detect_origin(env: &HashMap<String, String>, environment: Option<&str>, g
 /// is ignored, fsmonitor and hooks are off, no prompt, no lock files. git's own ownership check (`safe.directory`)
 /// still applies, so a repository owned by someone else yields nothing. The identity read from `.git/config` is
 /// still attacker-controlled: a hostile repository can claim any remote (documented in the privacy page).
-fn git_cmd(dir: &Path) -> std::process::Command {
+pub fn git_cmd(dir: &Path) -> std::process::Command {
     let mut c = std::process::Command::new("git");
     for (k, _) in std::env::vars_os() {
         if k.to_string_lossy().starts_with("GIT_") {

@@ -15,6 +15,12 @@ export const GLOSSARY = {
     definition: "A list of things that are explicitly permitted; anything not on it is blocked.",
     href: `${WP}Whitelist`,
   },
+  autorun: {
+    term: "Auto-run file",
+    definition:
+      "A file that makes a tool run a program on its own when you open, clone or install a project, such as an agent hook or a folder-open task.",
+    href: "/commands/autorun/",
+  },
   baseline: {
     term: "Baseline",
     definition:

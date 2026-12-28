@@ -1,7 +1,7 @@
 # Whole-repo scan demo. Render from the repo root (offline):
 #   cargo build --release && vhs docs/demos/scan.tape
 # Output: docs/public/demos/scan.gif
-# Scans the deliberately vulnerable examples/ (secrets, workflows, Dockerfiles, Kubernetes, MCP configs) in one pass.
+# Scans the deliberately vulnerable examples/ (secrets, workflows, Dockerfiles, Kubernetes, MCP configs, auto-run files) in one pass.
 
 Output docs/public/demos/scan.gif
 
@@ -18,7 +18,7 @@ Type `export PATH="$PWD/target/release:$PATH" HOME="$(mktemp -d)" PS1='$ ' && cl
 Enter
 Show
 
-Type "# Secrets, workflows, Dockerfiles, Kubernetes and MCP configs in one pass"
+Type "# Secrets, workflows, Dockerfiles, Kubernetes, MCP configs and auto-run files in one pass"
 Sleep 600ms
 Enter
 Type "capyshield scan examples/"
