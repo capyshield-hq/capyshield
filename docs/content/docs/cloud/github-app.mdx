@@ -8,7 +8,7 @@ The CapyShield GitHub App runs `capyshield scan` on the repositories you pick, o
 Product page: [GitHub App](https://capyshield.com/product/github-app).
 
 <Callout type="info" title="In plain terms">
-Install it once from the dashboard. After that, each pull request, and each push to your default branch, shows a **CapyShield** check: red when it finds a secret or a high-severity issue, green otherwise. When a push to a pull request has findings, the App also posts one [review comment](#review-comments) with a table of what to fix. Neither ever shows a secret itself.
+Install it once from the dashboard. After that, each pull request, and each push to your default branch, shows a **CapyShield** check: red when it finds a secret or a high-severity issue, green otherwise. When a push to a pull request has findings, the App also posts one [review comment](#review-comments) listing what to fix. Neither ever shows a secret itself.
 </Callout>
 
 ## Install
@@ -62,7 +62,7 @@ Every key and its default is in [Configuration](/configuration/#git-host-app). T
 
 - **Success**: no secrets and no critical or high findings in that commit. Medium and low findings are still listed as warnings.
 - **Failure**: a secret, a known-malicious dependency, or a critical or high finding. Each finding lists its module, rule, severity, file and line, never a secret value.
-- A **known-malicious dependency** (an [OpenSSF Malicious Packages](https://github.com/ossf/malicious-packages) report, id `MAL-…`) fails the check on every plan and every branch, even a pull request that doesn't touch the lockfile: every CI run of it installs the package. The check lists the package, version and advisory, and says to remove it and rotate every credential on any machine or CI runner that installed it. Only a team rule can mark one not affected.
+- A **known-malicious dependency** (an [OpenSSF Malicious Packages](https://github.com/ossf/malicious-packages) report, id `MAL-…`) fails the check on every plan and every branch, even a pull request that doesn't touch the lockfile: every CI run of it installs the package. The check lists the package, version and advisory, and says to remove it and rotate every credential on any machine or CI runner that installed it. Only a team rule can mark one not affected; on Business with rule approval on, it clears once the rule is approved.
 - Other dependency vulnerabilities don't change the check: they are listed on the project's page (below), with their reachability.
 - **Neutral** (Team and Business): only [malware warnings](#malware-scan) to review. GitHub counts neutral as passing for required checks.
 - Pull requests and pushes to other branches fail the check only on findings in files they change compared with the default branch. Other findings are noted in the check summary but not counted. When GitHub can't tell which files changed (300 or more changed files, or no shared history with the default branch), every finding counts.
@@ -71,6 +71,8 @@ Every key and its default is in [Configuration](/configuration/#git-host-app). T
 - Scans of the default branch apply the repository's own allowlist: the `allowlist:` list in `capyshield.yaml` (and the older `.capyshield/allowlist` file, if it still has one). Pull requests, other branches, tags and releases apply the default branch's copy, never the scanned commit's own, so a pull request, including one from a fork, can't silence its own findings. A new allowlist entry takes effect once it's merged.
 - The App never applies the repository's own VEX rules (`vex.rules:` in `capyshield.yaml`, or the older `.capyshield/vex-rules.yaml`); it applies your team's rules from CapyShield. These files are still scanned for secrets, and `capyshield vex` in your own CI reads the rules as usual.
 - **Neutral**: the scan didn't run because your plan's [active projects](/cloud/plans/#what-counts-as-an-active-project) are all in use. The check links to the upgrade page.
+
+The check's summary lists the findings the same way the [review comment](#review-comments) does, with the prompt to fix them with AI. On a push with no pull request, such as a push to the default branch, it's the only report.
 
 Results also appear on the project's page in the dashboard: dependency findings under **Dependency vulnerabilities**, the rest under **Security report**, and each scan under **Run history** with the source **GitHub App**.
 
@@ -91,7 +93,7 @@ Files up to 5 MB are read; larger ones are counted as not opened. At most 20 fin
 
 Findings show on the check (rule, file, line and how to fix it, never the file's content), in the review comment and under **Security report** as module **Malware**, where you can [dismiss](/cloud/sync/#dismiss-an-issue) an expected one (a test fixture, a security tool) so it isn't reported again. The repository allowlist doesn't apply to the malware scan; dismissing does.
 
-Admins and owners can choose, on the dashboard's GitHub page, **Warnings only**: every malware match is then a warning and never fails the check. The default is that a high-confidence match fails it.
+Admins and owners can choose, on the dashboard's GitHub page, **Warnings only**: every malware match in the code is then a warning and never fails the check. The default is that a high-confidence match fails it. Either way, a [known-malicious dependency](#what-the-check-shows) still fails the check: a team rule is the only way to clear one.
 
 On **Free** the malware scan doesn't run; each check says it's part of Team and Business.
 
@@ -110,13 +112,13 @@ It subscribes to the `push`, `pull_request`, `release` and `installation` events
 
 ## Review comments
 
-When a push to an open pull request has findings in the files it changes, the App posts one review on it with:
+When a push to an open pull request has findings in the files it changes, or brings in a known-malicious dependency, the App posts one review on it with:
 
-- **A table**, most severe first, with four columns:
-  - **Severity**: 🔴 Critical, 🔴 High, 🟡 Medium or ⚪ Low.
-  - **Location**: `path:line`, linked to that line at the scanned commit.
-  - **Issue**: the rule, linked to its docs page, and what's wrong.
-  - **How to fix**: what to change.
+- **Known-malicious dependencies** first, when there are any: package, version and advisory, with what to do. They always count as must-fix.
+- **The findings**, as a list: **Must fix before merging** (what fails the check) first, then **To review**. Each one shows:
+  - its severity (🔴 Critical, 🟠 High, 🟡 Medium or ⚪ Low) and rule, linked to its docs page;
+  - `path:line`, linked to that line at the scanned commit;
+  - **Issue:** what's wrong, and **Fix:** what to change.
 - **Prompt to fix with AI**, collapsed. Paste it into a coding agent (Claude Code, Cursor, Codex…). It lists the findings as data, asks the agent to fix them, and to confirm by installing the CLI the way the repository's own tooling does and running `capyshield scan .`.
 - Links to the full report in the dashboard, where a false positive can be dismissed so it isn't reported again, and to these docs.
 
