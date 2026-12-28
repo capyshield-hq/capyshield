@@ -1,6 +1,6 @@
 //! `capyshield autorun`: files that make opening, cloning or installing a repository run code.
 //!
-//! Since 2026 npm worms (the Shai-Hulud family: lightning, Miasma, the Keyv/ChainDrop wave) plant a Claude Code
+//! Since 2026 worms (the Shai-Hulud family: lightning, the Keyv/ChainDrop wave) plant a Claude Code
 //! `SessionStart` hook and a VS Code `folderOpen` task next to their install script, so a checkout runs the payload
 //! again on every machine that opens it, long after the package is gone. This module lists every such entry point:
 //! Claude Code, Gemini CLI and Cursor hooks, risky Claude Code project settings, VS Code folder-open tasks, dev

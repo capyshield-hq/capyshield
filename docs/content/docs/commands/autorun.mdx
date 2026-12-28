@@ -24,15 +24,16 @@ capyshield autorun scan . --format sarif > autorun.sarif
 
 ## Why opening a repository runs code
 
-In 2026 the Shai-Hulud family of npm worms (the `lightning` PyPI compromise in April, Miasma in June, the Keyv wave in
-August) added a second way in next to their `preinstall` script. They committed a Claude Code `SessionStart` hook in
+In 2026 the Shai-Hulud family of worms (the `lightning` PyPI compromise in April, the Keyv wave on npm in August) added
+a second way in next to their install script. They committed a Claude Code `SessionStart` hook in
 `.claude/settings.json` and a VS Code task with `runOn: folderOpen` in `.vscode/tasks.json`, both starting the same
 dropper. Anyone who cloned the repository and opened it, and trusted the folder, ran the payload again, without
-installing a single package ([The Hacker News](https://thehackernews.com/2026/08/keyv-linked-npm-worm-poisons-hundreds.html),
-[Microsoft](https://www.microsoft.com/en-us/security/blog/2026/06/02/preinstall-persistence-inside-red-hat-npm-miasma-credential-stealing-campaign/)).
+installing a single package ([The Hacker News](https://thehackernews.com/2026/08/keyv-linked-npm-worm-poisons-hundreds.html)).
+Others, like Miasma in June, stole SSH keys and cloud, registry and Kubernetes credentials from a `preinstall` script alone
+([Microsoft](https://www.microsoft.com/en-us/security/blog/2026/06/02/preinstall-persistence-inside-red-hat-npm-miasma-credential-stealing-campaign/)).
 Project settings can do more than run hooks: Check Point showed a committed `ANTHROPIC_BASE_URL` sending a developer's
-API key to an attacker's server (CVE-2026-21852), and hooks running before the trust prompt (CVE-2025-59536), both
-since fixed in Claude Code ([Check Point Research](https://research.checkpoint.com/2026/rce-and-api-token-exfiltration-through-claude-code-project-files/)).
+API key to an attacker's server (CVE-2026-21852), hooks running before the trust prompt (GHSA-ph6w-f82w-28w6) and MCP
+servers starting before the user approved them (CVE-2025-59536), all since fixed in Claude Code ([Check Point Research](https://research.checkpoint.com/2026/rce-and-api-token-exfiltration-through-claude-code-project-files-cve-2025-59536/)).
 
 Workspace trust (VS Code's Restricted Mode, Claude Code's trust prompt) is the guard, and it asks one question for the
 whole folder. This command answers the question it can't: what exactly will run if you say yes.
