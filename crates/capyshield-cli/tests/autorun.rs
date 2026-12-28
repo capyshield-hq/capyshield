@@ -347,6 +347,8 @@ fn folder_scan_honours_the_repo_allowlist() {
     assert_eq!(out.status.code(), Some(0), "{err}");
     assert!(!String::from_utf8_lossy(&out.stdout).contains("claude-hook"));
     assert!(err.contains("left out by capyshield.yaml"), "{err}");
+    // Never silent: a clone being vetted could allowlist its own hook, so the way around it is printed.
+    assert!(err.contains("scan its URL instead"), "{err}");
     // The sync payload leaves it out too.
     let out = bin().args(["autorun", "scan", "--dry-run"]).arg(&dir).output().unwrap();
     assert!(!String::from_utf8_lossy(&out.stderr).contains("\"claude-hook\""));

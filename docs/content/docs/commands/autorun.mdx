@@ -198,7 +198,8 @@ what it prints, its exit code and `--sync`.
 
 The allowlist is only read from a folder you scan on your own machine. A URL target is untrusted, so its own
 `capyshield.yaml` is never honoured: a malicious repository can't allowlist its own hook. `--home` isn't a project and
-uses no allowlist.
+uses no allowlist. When a folder's allowlist hides an entry, the command says so and prints how to check without it: a repository
+you cloned but didn't write is better scanned by its URL, which ignores its allowlist.
 
 ## Sync to CapyShield Cloud
 

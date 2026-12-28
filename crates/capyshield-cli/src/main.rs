@@ -1797,7 +1797,15 @@ async fn autorun_cmd(target: String, home: bool, format: &str, fail_on: Vec<Stri
         // cloned URL: an untrusted repository must not decide which of its own hooks are hidden.
         let allow = capyshield::report::repo_allowlist(&path)?;
         if let Some((allow, sources)) = &allow {
+            let before = findings.len();
             capyshield::report::drop_allowed(&mut findings, allow, sources);
+            if findings.len() < before {
+                // The folder decided what's hidden: fine for your own project, not for a clone you're vetting.
+                eprintln!(
+                    "capyshield: warning: the allowlist is the folder's own; for a repository you didn't write, scan its \
+                     URL instead (capyshield autorun scan https://...), which ignores it"
+                );
+            }
         }
         emit_findings(&findings, format)?;
         let code = report_findings(&findings, &fail_on, EXIT_AUTORUN, "auto-run");
