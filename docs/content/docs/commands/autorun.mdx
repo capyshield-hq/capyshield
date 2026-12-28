@@ -127,7 +127,8 @@ capyshield autorun scan https://github.com/owner/repo
 The repository is cloned over HTTPS into a temporary folder and deleted after the scan. Nothing from it runs: Git never
 runs a cloned repository's hooks, and the clone also skips submodules and Git LFS downloads, writes symlinks as plain
 files and never prompts for credentials. Only `https://` URLs are accepted; the default branch's latest commit is
-scanned. Results stay on your machine (`--sync` is refused).
+scanned. Its own `capyshield.yaml` and allowlist are ignored, so it can't hide its own entries. Results stay
+on your machine (`--sync` is refused).
 
 ## Check your own machine
 
@@ -191,7 +192,14 @@ Fail a pull request that adds an auto-run entry doing what a dropper does, like 
 
 `capyshield scan . --fail-on high` already includes it. To list every new auto-run entry for review, gate on
 `--fail-on medium` and keep the ones you added on purpose in the [`allowlist:`](/commands/scan/#test-data-and-false-positives)
-of `capyshield.yaml` (`rule:claude-hook`, or the `path:line` of one entry).
+of `capyshield.yaml` (`rule:claude-hook`, or the `path:line` of one entry). `autorun scan` on a folder (CLI releases
+after 0.6.0) applies that allowlist, and the older `.capyshield/allowlist` file, the same way `scan` and `report` do: to
+what it prints, its exit code and `--sync`.
+
+The allowlist is only read from a folder you scan on your own machine. A URL target is untrusted, so its own
+`capyshield.yaml` is never honoured: a malicious repository can't allowlist its own hook. `--home` isn't a project and
+uses no allowlist. When a folder's allowlist hides an entry, the command says so and prints how to check without it: a repository
+you cloned but didn't write is better scanned by its URL, which ignores its allowlist.
 
 ## Sync to CapyShield Cloud
 

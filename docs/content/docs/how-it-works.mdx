@@ -14,7 +14,7 @@ This page explains what happens inside `capyshield` when you run `watch`, `guard
 
 The binary is a Cargo workspace of small, single-purpose crates. The CLI wires them together. Only two things talk to the network on their own: `capyshield-sync`, only with `--sync`, and the `capyshield-pq` probe, only in `capyshield pq`.
 
-<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/architecture.svg`} alt="Crate architecture: capyshield-cli wires together the policy, scanner, proxy, reach, vex, pq and sync crates" style={{ width: '100%', height: 'auto' }} />
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/architecture.svg`} alt="Crate architecture: capyshield-cli holds the file scanners (actions, secrets, container, k8s, agent, autorun, sbom, report) and wires together the policy, scanner, proxy, reach, vex, pq and sync crates" style={{ width: '100%', height: 'auto' }} />
 
 ## Process wrapper: `watch` and `guard`
 
@@ -98,6 +98,17 @@ The team policy rejects unknown fields. If the pull or the report fails, `guard`
 `capyshield actions` reads `.github/workflows/*.yml` and runs a small, fixed rule set. It is offline: no GitHub API calls and nothing is executed. Each finding points at its line.
 
 <img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/images/how-it-works/workflow-audit-actions.svg`} alt="actions rules: missing or write-all permissions, unpinned uses, persist-credentials, untrusted checkout and template injection in run steps" style={{ width: '100%', height: 'auto' }} />
+
+## Auto-run audit: `autorun`
+
+`capyshield autorun scan` reads the files that make a tool start a program on its own: agent hooks and command
+settings (`.claude/settings.json`, `.gemini/settings.json`, `.cursor/hooks.json`), VS Code folder-open tasks, dev
+container commands, npm install scripts and agent instruction files. Each entry starts at a base severity (medium for
+a hook or folder-open task, low for an install script) and is raised by what it runs: the command itself and any
+script inside the scanned folder it starts are matched against what droppers do, so piping a download into a shell or
+reading credential files makes it critical. It also reads files Git ignores (`.claude/settings.local.json` still runs),
+never follows a path out of the folder, and runs nothing. A URL target is cloned over HTTPS into a temporary folder
+with hooks, submodules and LFS off, scanned the same way and deleted. See [Auto-run audit](/commands/autorun/).
 
 ## Exit codes
 

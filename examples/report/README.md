@@ -5,7 +5,7 @@ This file demonstrates `capyshield report generate`.
 ## Quick start
 
 ```bash
-# Full aggregation across secrets/actions/container/k8s/agent/SBOM
+# Full aggregation across secrets/actions/container/k8s/agent/autorun/SBOM
 capyshield report generate --format terminal
 
 # HTML report

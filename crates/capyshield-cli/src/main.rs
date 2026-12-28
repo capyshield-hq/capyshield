@@ -44,7 +44,7 @@ struct SyncOpts {
     /// Send real relative file paths instead of file-<hash> names (ignored when vex.redact_paths is set)
     #[arg(long)]
     send_paths: bool,
-    /// Cloud project name [default: the folder name]; use it so CI and laptop runs share one project
+    /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
     #[arg(long)]
     project: Option<String>,
     /// Label the run `ci` or `local` [default: detected from the environment]
@@ -99,7 +99,7 @@ enum Cmd {
         /// Pull the team egress policy from and report blocked hosts to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
         #[arg(long)]
         sync: bool,
-        /// Cloud project name [default: the folder name]
+        /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
         #[arg(long)]
         project: Option<String>,
         #[arg(last = true, required = true)]
@@ -136,7 +136,7 @@ enum Cmd {
         /// Print the exact sync payload instead of sending it
         #[arg(long)]
         dry_run: bool,
-        /// Cloud project name [default: the folder name]
+        /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
         #[arg(long)]
         project: Option<String>,
         /// Policy file (default: <repo>/capyshield.yaml if present)
@@ -186,7 +186,7 @@ enum Cmd {
         /// Send per-host results to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
         #[arg(long)]
         sync: bool,
-        /// Cloud project name [default: the folder name]
+        /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
         #[arg(long)]
         project: Option<String>,
         /// Hosts to probe instead of running a command: host or host:port (default port 443)
@@ -1792,12 +1792,29 @@ async fn autorun_cmd(target: String, home: bool, format: &str, fail_on: Vec<Stri
     } else {
         let client = sync_client(&sync)?;
         let path = PathBuf::from(&target);
-        let findings = capyshield::autorun::scan_path(&path, &scanner, true)?;
+        let mut findings = capyshield::autorun::scan_path(&path, &scanner, true)?;
+        // Your own folder's allowlist applies, as in `scan` and `report`. Never for `--home` (not a project) or a
+        // cloned URL: an untrusted repository must not decide which of its own hooks are hidden.
+        let allow = capyshield::report::repo_allowlist(&path)?;
+        if let Some((allow, sources)) = &allow {
+            let before = findings.len();
+            capyshield::report::drop_allowed(&mut findings, allow, sources);
+            if findings.len() < before {
+                // The folder decided what's hidden: fine for your own project, not for a clone you're vetting.
+                eprintln!(
+                    "capyshield: warning: the allowlist is the folder's own; for a repository you didn't write, scan its \
+                     URL instead (capyshield autorun scan https://...), which ignores it"
+                );
+            }
+        }
         emit_findings(&findings, format)?;
         let code = report_findings(&findings, &fail_on, EXIT_AUTORUN, "auto-run");
         if sync.sync || sync.dry_run {
             // Files Git ignores are often personal (.claude/settings.local.json): shown here, never sent to the team.
-            let shared = capyshield::autorun::scan_path(&path, &scanner, false)?;
+            let mut shared = capyshield::autorun::scan_path(&path, &scanner, false)?;
+            if let Some((allow, _)) = &allow {
+                shared.retain(|f| !allow.allows(f));
+            }
             let kept = findings.len() - shared.len();
             if kept > 0 {
                 eprintln!("capyshield: {kept} finding(s) in files Git ignores stay on this machine (not synced)");

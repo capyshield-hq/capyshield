@@ -192,7 +192,17 @@ pub fn parse_report(text: &str, scanner: Option<&str>) -> Result<(&'static str, 
                 let groups: Vec<(Vec<String>, String)> = match p.get("groups").and_then(Value::as_array) {
                     Some(g) => g
                         .iter()
-                        .map(|g| (strs(g, "ids").chain(strs(g, "aliases")).collect(), s(g, "max_severity")))
+                        .map(|g| {
+                            let mut ids: Vec<String> = strs(g, "ids").chain(strs(g, "aliases")).collect();
+                            // A group may list only `ids`: each member's own `aliases` can still name a MAL- report.
+                            let own: Vec<String> = vulns
+                                .iter()
+                                .filter(|v| ids.contains(&s(v, "id")))
+                                .flat_map(|v| strs(v, "aliases"))
+                                .collect();
+                            ids.extend(own);
+                            (ids, s(g, "max_severity"))
+                        })
                         .collect(),
                     None => vulns
                         .iter()

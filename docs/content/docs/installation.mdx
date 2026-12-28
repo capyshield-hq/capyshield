@@ -31,19 +31,19 @@ Check what you have with `capyshield --version`, then upgrade the way you instal
 | **uv** (tool) | `uv tool upgrade capyshield` |
 | **pipx / pip** | `pipx upgrade capyshield` or `pip install -U capyshield` |
 | **npm** | `npm install -g capyshield@latest`, or `npm install -D capyshield@latest` to also update the entry in `package.json` |
-| **Cargo** | `cargo install capyshield --locked --force` (add `--version 0.4.1` to upgrade to, or pin, a specific release) |
+| **Cargo** | `cargo install capyshield --locked --force` (add `--version X.Y.Z` to upgrade to, or pin, a specific release) |
 | **Homebrew** (coming soon) | `brew upgrade capyshield` |
-| **Docker** | `docker pull ghcr.io/capyshield-hq/capyshield:latest`, then re-run; pin a version tag or digest (for example `:v0.4.1@sha256:…`) in a `Dockerfile` and bump it to upgrade |
+| **Docker** | `docker pull ghcr.io/capyshield-hq/capyshield:latest`, then re-run; pin a version tag or digest (for example `:vX.Y.Z@sha256:…`) in a `Dockerfile` and bump it to upgrade |
 | **Prebuilt binaries** | Download the new archive from [GitHub Releases](https://github.com/capyshield-hq/capyshield/releases), verify it below, and replace the binary on your `PATH` |
 | **GitHub Actions** | Bump the pinned commit and set `version:` (omit it for `latest`) |
 
 ```yaml
-- uses: capyshield-hq/capyshield/action@<commit-sha> # v0.4.1
+- uses: capyshield-hq/capyshield/action@<commit-sha> # vX.Y.Z
   with:
-    version: v0.4.1
+    version: vX.Y.Z
 ```
 
-The run-without-installing forms need nothing: `uvx` and `npx` fetch the latest release on each run (pin one with `uvx capyshield@0.4.1` or `npx capyshield@0.4.1`, or force a re-fetch with `uvx --refresh capyshield …`).
+The run-without-installing forms need nothing: `uvx` and `npx` fetch the latest release on each run (pin one with `uvx capyshield@X.Y.Z` or `npx capyshield@X.Y.Z`, or force a re-fetch with `uvx --refresh capyshield …`).
 
 To verify a downloaded release:
 

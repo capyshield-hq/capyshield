@@ -1,9 +1,9 @@
 ---
 title: 'CapyShield Docs'
-description: 'CapyShield is a free, open-source security CLI that guards build and AI-agent egress, finds leaked secrets, triages CVEs and audits CI, containers and K8s.'
+description: 'CapyShield is a free, open-source security CLI that guards build and AI-agent egress, finds leaked secrets, triages CVEs and audits CI, containers, K8s and auto-run files.'
 ---
 
-Egress guard, secret scanning, CVE reachability (OpenVEX), and CI, container, Kubernetes and MCP audits, in one self-contained Rust binary. Runs locally. No account, no telemetry.
+Egress guard, secret scanning, CVE reachability (OpenVEX), and CI, container, Kubernetes, MCP and auto-run audits, in one self-contained Rust binary. Runs locally. No account, no telemetry.
 
 Start with one command: `capyshield scan my-app/` (or `capyshield scan .` for the current folder) runs every offline check on a project.
 
@@ -20,6 +20,7 @@ Start with one command: `capyshield scan my-app/` (or `capyshield scan .` for th
 - [Container audit](./commands/container.mdx): `container scan`
 - [Kubernetes audit](./commands/kubernetes.mdx): `k8s scan`
 - [Agent & MCP audit](./commands/agent.mdx): `agent`
+- [Auto-run audit](./commands/autorun.mdx): `autorun scan`
 - [Unified report](./commands/report.mdx): `report generate`
 - [Configuration](./configuration.mdx): `capyshield.yaml`, exit codes and environment variables
 - [Integrations](./integrations.mdx): GitHub Actions, Docker, Claude Code and MCP
