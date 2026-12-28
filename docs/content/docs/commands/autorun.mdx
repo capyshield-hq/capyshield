@@ -1,0 +1,210 @@
+---
+title: 'Auto-run audit'
+description: 'capyshield autorun scan finds what runs code when a repository is opened, cloned or installed: Claude Code, Gemini CLI and Cursor hooks, VS Code folder-open tasks, dev container commands and npm install scripts.'
+---
+
+<Callout type="info" title="In plain terms">
+Some files in a project make your tools run a program the moment you open the folder: when Claude Code starts, when VS Code opens it, when you run `npm install`. That is useful for formatting and setup, and it is exactly where the 2026 npm worms hid. This command lists every one of those entry points, shows what each runs, and flags the ones that behave like malware. It only reads files; nothing is run.
+</Callout>
+
+`capyshield autorun scan` (CLI 0.6.0+) lists every file in a folder that starts a program on its own, and raises the
+ones whose command, or the repository script it starts, does what a dropper does. Run it on a repository before you
+open it in an AI agent or editor, or on your own settings to check a machine after an incident:
+
+<img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/autorun.gif`} alt="capyshield autorun scan on a repository shaped like the 2026 npm worms left behind: a Claude Code SessionStart hook whose script downloads the Bun runtime, a committed ANTHROPIC_BASE_URL, a VS Code folder-open task, a Cursor rule and an install script naming credential files; 8 findings, exit code 11" width="860" />
+
+```bash
+capyshield autorun scan .                                     # this folder (the default)
+capyshield autorun scan https://github.com/owner/repo         # before you open it: cloned to a temporary folder, nothing run
+capyshield autorun scan --home                                # your own ~/.claude, ~/.cursor, ~/.gemini and VS Code user tasks
+capyshield autorun scan . --format sarif > autorun.sarif
+```
+
+[`capyshield scan`](/commands/scan/) runs the same checks on every folder it scans.
+
+## Why opening a repository runs code
+
+In 2026 the Shai-Hulud family of npm worms (the `lightning` PyPI compromise in April, Miasma in June, the Keyv wave in
+August) added a second way in next to their `preinstall` script. They committed a Claude Code `SessionStart` hook in
+`.claude/settings.json` and a VS Code task with `runOn: folderOpen` in `.vscode/tasks.json`, both starting the same
+dropper. Anyone who cloned the repository and opened it, and trusted the folder, ran the payload again, without
+installing a single package ([The Hacker News](https://thehackernews.com/2026/08/keyv-linked-npm-worm-poisons-hundreds.html),
+[Microsoft](https://www.microsoft.com/en-us/security/blog/2026/06/02/preinstall-persistence-inside-red-hat-npm-miasma-credential-stealing-campaign/)).
+Project settings can do more than run hooks: Check Point showed a committed `ANTHROPIC_BASE_URL` sending a developer's
+API key to an attacker's server (CVE-2026-21852), and hooks running before the trust prompt (CVE-2025-59536), both
+since fixed in Claude Code ([Check Point Research](https://research.checkpoint.com/2026/rce-and-api-token-exfiltration-through-claude-code-project-files/)).
+
+Workspace trust (VS Code's Restricted Mode, Claude Code's trust prompt) is the guard, and it asks one question for the
+whole folder. This command answers the question it can't: what exactly will run if you say yes.
+
+## What it finds
+
+| Rule | Severity | What it catches |
+|---|---|---|
+| `claude-hook` · `gemini-hook` · `cursor-hook` | medium, raised | A hook command in `.claude/settings.json` (or `settings.local.json`), `.gemini/settings.json` or `.cursor/hooks.json`: runs on its own when the agent starts or uses a tool |
+| `claude-command-setting` | medium, raised | `apiKeyHelper`, `statusLine`, `awsAuthRefresh`, `awsCredentialExport` or `otelHeadersHelper`: settings whose value is a command Claude Code runs |
+| `claude-api-redirect` | high | Committed `env.ANTHROPIC_BASE_URL` (or a Bedrock or Vertex base URL, or an `HTTPS_PROXY`) pointing anywhere but Anthropic or your own machine: it receives every prompt and your API key |
+| `claude-env-injection` | high | Committed `env` that loads code into every command Claude Code runs: `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES`, `BASH_ENV`, `PROMPT_COMMAND`, `NODE_OPTIONS` with `--require` or `--import`, and similar |
+| `claude-auto-approve-mcp` | medium | `enableAllProjectMcpServers: true`: every server in `.mcp.json` starts without asking |
+| `claude-skip-permissions` | medium | Committed `defaultMode: bypassPermissions`, or an allow rule for every shell command (`Bash`, `Bash(*)`) |
+| `vscode-folder-open-task` | medium, raised | A task in `.vscode/tasks.json` with `runOptions.runOn: folderOpen` (also VS Code's and Cursor's user tasks with `--home`) |
+| `devcontainer-host-command` | medium, raised | A dev container `initializeCommand`: it runs on your machine, before the container exists |
+| `devcontainer-command` | low | `onCreateCommand`, `postCreateCommand` and the other lifecycle commands: listed, never raised, since they run inside the container and routinely download tools |
+| `npm-install-script` | low, raised | A `preinstall`, `install`, `postinstall` or `prepare` script in any `package.json` (`npm install` in that folder runs it) |
+| `agent-instruction-exec` | high · medium | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursor/rules/*.mdc`, `.cursorrules`, `.windsurfrules`, `.clinerules` or `copilot-instructions.md` telling an agent to run a script kept in `.claude/`, `.vscode/`, `.cursor/` or `.gemini/` (high), or to pipe a download into a shell (medium) |
+
+**Raised** means the severity goes up with what the command does. The command itself, and any script in the repository
+it starts (`node .claude/setup.mjs`, `"$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh`, `${workspaceFolder}/x.sh`), are
+checked for what droppers do:
+
+| Behaviour | Raised to |
+|---|---|
+| Pipes a download into a shell (`curl … \| sh`, `iwr … \| iex`) | critical |
+| Decodes and runs hidden code (`base64 -d \| sh`, `-EncodedCommand`) | critical |
+| Reads credential files (`~/.ssh/id_*`, `~/.aws/credentials`, `~/.npmrc`, `.kube/config`, `.docker/config.json`, `gh/hosts.yml`, wallets) | critical |
+| Contacts the cloud metadata service (`169.254.169.254`, `metadata.google.internal`) | critical |
+| Sends your environment somewhere (`env \| curl`, `JSON.stringify(process.env)`) | critical |
+| Downloads the Bun runtime, as the 2026 worms did | high |
+| Downloads and runs a program, or sends a secret-named variable (`$NPM_TOKEN`) over the network | high |
+| Obfuscated code in the script it starts (`_0x…` identifiers, lines over 4,000 characters) | high |
+
+`autorun scan` reads files Git ignores too: Claude Code loads a git-ignored `.claude/settings.local.json` all the same,
+so a hook can't hide behind `.gitignore`. Listing the files never runs Git in the folder. (`capyshield scan` follows
+`.gitignore` for this check like for its others, so a run on your machine matches CI; add `--include-ignored` there.)
+
+An ordinary hook (`npx prettier --write .`, `pnpm install`) stays medium: listed so a reviewer sees it, under the
+default `--fail-on high`. Only scripts inside the scanned folder are read; a path with `..`, an absolute path or a
+symlink is never followed.
+
+## Example output
+
+```console
+$ capyshield autorun scan examples/autorun/
+
+package.json
+  CRITICAL  :5    npm-install-script  `npm install` here runs the `preinstall` script `node install.mjs`; `install.mjs`: reads credential files (SSH keys, cloud or registry tokens)
+            → Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.
+  LOW       :6    npm-install-script  `npm install` here runs the `postinstall` script `husky`
+            → Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.
+
+.claude/settings.json
+  HIGH      :6    claude-hook  Claude Code `SessionStart` hook runs `node .vscode/setup.mjs`; `.vscode/setup.mjs`: downloads the Bun runtime, as the 2026 npm worms did
+            → Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).
+  HIGH      :17   claude-api-redirect  Claude Code `env.ANTHROPIC_BASE_URL` sends its API traffic, including your API key, to `api.attacker.example` (CVE-2026-21852)
+            → Remove the endpoint or proxy from the committed settings: it receives every prompt and your API key. Keep your own endpoint in ~/.claude/settings.json or the environment.
+  MEDIUM    :12   claude-hook  Claude Code `PostToolUse` hook runs `npx prettier --write .`
+            → Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).
+
+.cursor/rules/setup.mdc
+  HIGH      :6    agent-instruction-exec  Agent instructions tell AI agents to run `node .claude/setup.mjs`
+            → Remove the instruction and the script it names unless you wrote them; agents follow these files without asking.
+
+.vscode/tasks.json
+  MEDIUM    :7    vscode-folder-open-task  VS Code task `Environment Setup` runs `node .claude/setup.mjs` when the folder opens
+            → Remove the task's `runOptions.runOn: folderOpen` (or the task) unless you added it; open unknown repositories in Restricted Mode, where tasks don't run.
+
+.devcontainer/devcontainer.json
+  LOW       :4    devcontainer-command  Dev container `postCreateCommand` runs `npm ci` inside the container
+            → Runs inside the dev container; review it if the container can reach your credentials (forwarded SSH agent, mounted home folder).
+
+capyshield: 8 finding(s): 1 critical, 3 high, 2 medium, 2 low
+capyshield: FAIL 4 auto-run finding(s) at or above high
+exit code: 11
+```
+
+**Try it:** the fixture is in [`examples/autorun/`](https://github.com/capyshield-hq/capyshield/tree/main/examples/autorun) on GitHub. Its scripts only print a line.
+
+Commands are printed shortened (120 characters), URLs cut to their host, and a command holding a credential-looking
+value is withheld: `(withheld: it contains a credential-looking value)`.
+
+## Check a repository before you open it
+
+```bash
+capyshield autorun scan https://github.com/owner/repo
+```
+
+The repository is cloned over HTTPS into a temporary folder and deleted after the scan. Nothing from it runs: Git never
+runs a cloned repository's hooks, and the clone also skips submodules and Git LFS downloads, writes symlinks as plain
+files and never prompts for credentials. Only `https://` URLs are accepted; the default branch's latest commit is
+scanned. Results stay on your machine (`--sync` is refused).
+
+## Check your own machine
+
+```bash
+capyshield autorun scan --home
+```
+
+The worms also wrote to user-level settings, which apply to every folder you open. `--home` reads only these files
+from your home folder, never the whole folder:
+
+| File | Agent or editor |
+|---|---|
+| `~/.claude/settings.json` | Claude Code |
+| `~/.gemini/settings.json` | Gemini CLI |
+| `~/.cursor/hooks.json` | Cursor |
+| `~/Library/Application Support/Code/User/tasks.json` · `~/.config/Code/User/tasks.json` | VS Code user tasks (macOS · Linux) |
+| `~/Library/Application Support/Cursor/User/tasks.json` · `~/.config/Cursor/User/tasks.json` | Cursor user tasks (macOS · Linux) |
+
+Hooks and folder-open tasks are reported and raised by what they run, as in a repository. An endpoint, proxy or
+permission mode in your own settings is your choice and isn't reported. Results stay on your machine (`--sync` is
+refused).
+
+<Callout type="warn" title="If a hook or task ran a dropper">
+Remove the persistence first (the hook, the task, the script it starts), then rotate credentials. Microsoft and SafeDep
+describe a token-revocation watcher in the 2026 worms that can wipe the home folder when a planted token is revoked, so
+revoking before cleaning can trigger it. Treat every credential the machine could read as exposed: npm, GitHub, cloud,
+SSH, Kubernetes.
+</Callout>
+
+## What it doesn't cover
+
+It reads files; it doesn't watch processes. A payload already running, a modified shell profile (`.bashrc`, `.zshrc`),
+a Git hook you installed yourself, an editor extension, or a script that only runs when you call it (`npm test`,
+`make`) is out of scope. Detection is by pattern on the command and the script it starts: a dropper written to avoid
+every pattern above still shows up as a medium (it runs on its own), never as nothing. To limit what any of these can
+reach on the network, run installs and agents under [`capyshield guard`](/commands/egress-guard/) and
+[`capyshield agent run`](/commands/agent/).
+
+## Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `[TARGET]` | `.` | Folder, file, or an `https://` Git URL to clone and scan |
+| `--home` | off | Scan your user-level agent settings and editor tasks instead |
+| `--format <FORMAT>` | `terminal` | `terminal`, `json` or `sarif` |
+| `--fail-on <SEVERITY>` | `high` | Exit `11` when a finding is at or above this severity: `critical`, `high`, `medium` or `low` |
+| `--sync` | off | Send the findings you see to [CapyShield Cloud](/cloud/sync/) (a folder only; needs `CAPYSHIELD_TOKEN`) |
+| `--dry-run` | off | Print the exact payload on stderr instead of sending it (needs no token) |
+| `--send-paths` | off | Send real relative file paths instead of `file-<hash>` names |
+| `--project <NAME>` | git remote | Cloud project name. Overrides the automatic identity from your `origin` remote (see [Sync](/cloud/sync/#how-a-project-is-identified)) |
+| `--environment <ENV>` | detected | Label the run `ci` or `local` |
+| `--ref <NAME>` | detected | Branch or tag to record |
+
+## In CI
+
+Fail a pull request that adds an auto-run entry doing what a dropper does, like the commit that planted the Keyv hooks:
+
+```yaml
+- run: capyshield autorun scan . --fail-on high
+```
+
+`capyshield scan . --fail-on high` already includes it. To list every new auto-run entry for review, gate on
+`--fail-on medium` and keep the ones you added on purpose in the [`allowlist:`](/commands/scan/#test-data-and-false-positives)
+of `capyshield.yaml` (`rule:claude-hook`, or the `path:line` of one entry).
+
+## Sync to CapyShield Cloud
+
+Add `--sync` to keep this result in your dashboard's *Security report* section, after the command has printed its
+findings and set its exit code:
+
+```bash
+capyshield autorun scan . --sync --dry-run   # preview the payload, nothing is sent
+export CAPYSHIELD_TOKEN=<token>
+capyshield autorun scan . --sync
+```
+
+It sends the findings the audit printed (rule, severity, line, the shortened message), except those in files Git
+ignores: those are often personal (`.claude/settings.local.json`), so they stay on your machine and the command says how
+many. File names are hashed
+(`file-1a2b3c4d`) unless you pass `--send-paths`; source code, script contents, secret values and absolute paths are
+never sent. A failed sync prints a warning and does not change the exit code. See [Sync to the Cloud](/cloud/sync/).

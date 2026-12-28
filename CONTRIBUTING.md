@@ -63,6 +63,7 @@ cargo build --release
 vhs docs/demos/watch.tape   # writes docs/public/demos/watch.gif
 vhs docs/demos/install.tape # README hero: an install script's leak, then the same install under guard
 vhs docs/demos/agent.tape   # Claude Code without and with guard (fixtures/claude is a scripted stand-in)
+vhs docs/demos/autorun.tape # what runs when examples/autorun/ is opened or installed (its scripts only print)
 vhs docs/demos/vex.tape     # VEX demo; uses the trimmed Trivy report in docs/demos/fixtures/
 vhs docs/demos/pq.tape      # post-quantum readiness demo
 # also: scan, container, k8s, sbom and report tapes

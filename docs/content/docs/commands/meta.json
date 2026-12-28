@@ -11,6 +11,7 @@
     "container",
     "kubernetes",
     "agent",
+    "autorun",
     "report",
     "init"
   ]

@@ -19,12 +19,13 @@ const EXIT_CONTAINER: u8 = 7;
 const EXIT_K8S: u8 = 8;
 const EXIT_REPORT: u8 = 9;
 const EXIT_AGENT: u8 = 10;
+const EXIT_AUTORUN: u8 = 11;
 
 #[derive(Parser)]
 #[command(
     name = "capyshield",
     version,
-    about = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, and CI, container, Kubernetes and MCP audits"
+    about = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, auto-run detection, and CI, container, Kubernetes and MCP audits"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -193,7 +194,7 @@ enum Cmd {
         #[arg(last = true)]
         command: Vec<String>,
     },
-    /// Scan a whole folder at once: secrets, Actions, containers, Kubernetes, MCP configs and lockfiles
+    /// Scan a whole folder at once: secrets, Actions, containers, Kubernetes, MCP configs, auto-run files and lockfiles
     #[command(after_help = "Runs the same checks as `report generate`. Examples:\n  \
                             capyshield scan .\n  \
                             capyshield scan my-app/\n  \
@@ -242,6 +243,12 @@ enum Cmd {
     Agent {
         #[command(subcommand)]
         agent: AgentCmd,
+    },
+    /// Find what runs code when a repository is opened, cloned or installed: agent hooks, folder-open tasks,
+    /// dev container commands, install scripts (offline; nothing is executed)
+    Autorun {
+        #[command(subcommand)]
+        autorun: AutorunCmd,
     },
     /// Write one offline report (terminal, JSON, HTML or SARIF) covering every scanner module
     Report {
@@ -449,6 +456,31 @@ enum McpCmd {
 }
 
 #[derive(Subcommand)]
+enum AutorunCmd {
+    /// Scan a folder, an https:// Git URL (cloned to a temporary folder, nothing run), or your own settings (--home)
+    #[command(after_help = "Examples:\n  \
+                            capyshield autorun scan .\n  \
+                            capyshield autorun scan https://github.com/owner/repo   # before you open it\n  \
+                            capyshield autorun scan --home                          # ~/.claude, ~/.cursor, ~/.gemini, VS Code user tasks")]
+    Scan {
+        /// Folder, file or https:// Git URL [default: current directory]
+        #[arg(default_value = ".", hide_default_value = true, conflicts_with = "home")]
+        target: String,
+        /// Scan your user-level agent settings and editor tasks instead (results stay on this machine)
+        #[arg(long)]
+        home: bool,
+        /// Output format
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "json", "sarif"])]
+        format: String,
+        /// Exit 11 if any finding is at or above this severity: critical | high | medium | low [default: high]
+        #[arg(long, value_delimiter = ',')]
+        fail_on: Vec<String>,
+        #[command(flatten)]
+        sync: SyncOpts,
+    },
+}
+
+#[derive(Subcommand)]
 enum ReportCmd {
     /// Generate the unified report
     Generate {
@@ -626,6 +658,15 @@ async fn main() -> ExitCode {
             }
         },
         Cmd::Agent { agent } => agent_cmd(agent).await,
+        Cmd::Autorun { autorun } => match autorun {
+            AutorunCmd::Scan {
+                target,
+                home,
+                format,
+                fail_on,
+                sync,
+            } => autorun_cmd(target, home, &format, fail_on, sync).await,
+        },
         Cmd::Report { report } => match report {
             ReportCmd::Generate {
                 path,
@@ -1727,6 +1768,48 @@ async fn k8s_cmd(path: PathBuf, format: &str, fail_on: Vec<String>, sync: SyncOp
     Ok(code)
 }
 
+async fn autorun_cmd(target: String, home: bool, format: &str, fail_on: Vec<String>, sync: SyncOpts) -> Result<u8, String> {
+    let fail_on = fail_on_or_default(fail_on)?;
+    let remote = target.contains("://");
+    if (home || remote) && (sync.sync || sync.dry_run) {
+        return Err(format!(
+            "--sync works on a folder in your project; {} results stay on this machine",
+            if home { "--home" } else { "a cloned repository's" }
+        ));
+    }
+    let scanner = local_scanner();
+    let findings = if home {
+        let home = std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(PathBuf::from)
+            .ok_or("--home: neither HOME nor USERPROFILE is set")?;
+        capyshield::autorun::scan_home(&home, &scanner)
+    } else if remote {
+        let dir = capyshield::autorun::clone_untrusted(&target)?;
+        let found = capyshield::autorun::scan_path(&dir, &scanner, true);
+        let _ = std::fs::remove_dir_all(&dir);
+        found?
+    } else {
+        let client = sync_client(&sync)?;
+        let path = PathBuf::from(&target);
+        let findings = capyshield::autorun::scan_path(&path, &scanner, true)?;
+        emit_findings(&findings, format)?;
+        let code = report_findings(&findings, &fail_on, EXIT_AUTORUN, "auto-run");
+        if sync.sync || sync.dry_run {
+            // Files Git ignores are often personal (.claude/settings.local.json): shown here, never sent to the team.
+            let shared = capyshield::autorun::scan_path(&path, &scanner, false)?;
+            let kept = findings.len() - shared.len();
+            if kept > 0 {
+                eprintln!("capyshield: {kept} finding(s) in files Git ignores stay on this machine (not synced)");
+            }
+            sync_report(&sync, client.as_ref(), &path, "autorun", &["autorun"], &shared, None).await;
+        }
+        return Ok(code);
+    };
+    emit_findings(&findings, format)?;
+    Ok(report_findings(&findings, &fail_on, EXIT_AUTORUN, "auto-run"))
+}
+
 async fn report_cmd(
     command: &str,
     path: PathBuf,
@@ -1783,7 +1866,7 @@ async fn report_cmd(
         }
     }
     let code = report_findings(&gating, &fail_on, EXIT_REPORT, "report");
-    let mut modules = vec!["secrets", "actions", "container", "k8s", "agent"];
+    let mut modules = vec!["secrets", "actions", "container", "k8s", "agent", "autorun"];
     let purls = report.sbom.as_ref().map(|s| s.purls.as_slice());
     if purls.is_some() {
         modules.push("sbom");

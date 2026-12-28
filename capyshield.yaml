@@ -18,4 +18,7 @@ allowlist:
 
   # Docs: AWS's published example key in the demo recordings, and the fake-key hint in CONTRIBUTING.
   - docs/demos/*.tape
-  - CONTRIBUTING.md:107
+  - CONTRIBUTING.md:108
+  # The demo recordings' fixtures: left-pad-pro's install script sends that example key to httpbin.org on purpose
+  # (install.tape shows the leak, then the same install blocked under guard).
+  - docs/demos/fixtures/**

@@ -6,7 +6,7 @@ RUN cargo build --release --locked -p capyshield
 
 FROM alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 LABEL org.opencontainers.image.title="capyshield" \
-      org.opencontainers.image.description="One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, and CI, container, Kubernetes and MCP audits" \
+      org.opencontainers.image.description="One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, auto-run detection, and CI, container, Kubernetes and MCP audits" \
       org.opencontainers.image.authors="CapyShield HQ <support@capyshield.com>" \
       org.opencontainers.image.source="https://github.com/capyshield-hq/capyshield" \
       org.opencontainers.image.licenses="Apache-2.0"

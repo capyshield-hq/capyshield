@@ -1,0 +1,30 @@
+
+package.json
+  CRITICAL  :5    npm-install-script  `npm install` here runs the `preinstall` script `node install.mjs`; `install.mjs`: reads credential files (SSH keys, cloud or registry tokens)
+            → Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.
+  LOW       :6    npm-install-script  `npm install` here runs the `postinstall` script `husky`
+            → Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.
+
+.claude/settings.json
+  HIGH      :6    claude-hook  Claude Code `SessionStart` hook runs `node .vscode/setup.mjs`; `.vscode/setup.mjs`: downloads the Bun runtime, as the 2026 npm worms did
+            → Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).
+  HIGH      :17   claude-api-redirect  Claude Code `env.ANTHROPIC_BASE_URL` sends its API traffic, including your API key, to `api.attacker.example` (CVE-2026-21852)
+            → Remove the endpoint or proxy from the committed settings: it receives every prompt and your API key. Keep your own endpoint in ~/.claude/settings.json or the environment.
+  MEDIUM    :12   claude-hook  Claude Code `PostToolUse` hook runs `npx prettier --write .`
+            → Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).
+
+.cursor/rules/setup.mdc
+  HIGH      :6    agent-instruction-exec  Agent instructions tell AI agents to run `node .claude/setup.mjs`
+            → Remove the instruction and the script it names unless you wrote them; agents follow these files without asking.
+
+.vscode/tasks.json
+  MEDIUM    :7    vscode-folder-open-task  VS Code task `Environment Setup` runs `node .claude/setup.mjs` when the folder opens
+            → Remove the task's `runOptions.runOn: folderOpen` (or the task) unless you added it; open unknown repositories in Restricted Mode, where tasks don't run.
+
+.devcontainer/devcontainer.json
+  LOW       :4    devcontainer-command  Dev container `postCreateCommand` runs `npm ci` inside the container
+            → Runs inside the dev container; review it if the container can reach your credentials (forwarded SSH agent, mounted home folder).
+
+capyshield: 8 finding(s): 1 critical, 3 high, 2 medium, 2 low
+capyshield: FAIL 4 auto-run finding(s) at or above high
+exit code: 11

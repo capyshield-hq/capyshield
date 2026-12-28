@@ -1,4 +1,4 @@
-examples: 28 finding(s): 7 critical, 16 high, 4 medium, 1 low
+examples: 36 finding(s): 8 critical, 19 high, 6 medium, 3 low
 
 agent/.mcp.json
   CRITICAL  :3    mcp-secret-in-config  MCP server `evil` command/args contain a credential-looking value (not shown)
@@ -9,6 +9,12 @@ agent/.mcp.json
             → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
   HIGH      :8    mcp-remote-server  MCP server `remote` uses a plaintext remote endpoint (`http://mcp.example.com`)
             → Use HTTPS for remote MCP servers; anything sent (including tool results) crosses the network unencrypted over HTTP.
+
+autorun/package.json
+  CRITICAL  :5    npm-install-script  `npm install` here runs the `preinstall` script `node install.mjs`; `autorun/install.mjs`: reads credential files (SSH keys, cloud or registry tokens)
+            → Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.
+  LOW       :6    npm-install-script  `npm install` here runs the `postinstall` script `husky`
+            → Review install scripts before `npm install`; use `npm ci --ignore-scripts` (or npm 12's script approvals) when you don't need them, and run installs under `capyshield guard`.
 
 container/Dockerfile
   CRITICAL  :5    secret-in-dockerfile  generic_api_key detected (value redacted, sha256:3c55a9dc4896)
@@ -64,9 +70,29 @@ secrets/scan-files/app.env
   HIGH      :2    github_pat  github_pat detected (value redacted, sha256:f23831a9dae8)
             → Remove the secret, rotate it (assume it is compromised), and purge it from Git history (e.g. git filter-repo); commit only a placeholder or a reference to a secret store.
 
+autorun/.claude/settings.json
+  HIGH      :6    claude-hook  Claude Code `SessionStart` hook runs `node .vscode/setup.mjs`; `autorun/.vscode/setup.mjs`: downloads the Bun runtime, as the 2026 npm worms did
+            → Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).
+  HIGH      :17   claude-api-redirect  Claude Code `env.ANTHROPIC_BASE_URL` sends its API traffic, including your API key, to `api.attacker.example` (CVE-2026-21852)
+            → Remove the endpoint or proxy from the committed settings: it receives every prompt and your API key. Keep your own endpoint in ~/.claude/settings.json or the environment.
+  MEDIUM    :12   claude-hook  Claude Code `PostToolUse` hook runs `npx prettier --write .`
+            → Remove hooks you did not add yourself and review the script they run before trusting this folder; if one ran, treat the machine's credentials as exposed (remove the persistence first, then rotate).
+
+autorun/.cursor/rules/setup.mdc
+  HIGH      :6    agent-instruction-exec  Agent instructions tell AI agents to run `node .claude/setup.mjs`
+            → Remove the instruction and the script it names unless you wrote them; agents follow these files without asking.
+
 docker-compose/Dockerfile
   HIGH      :4    runs-as-root  the final stage sets no USER and runs as root by default
             → Add `USER <non-root>` (and create the user first) to the final stage; build stages may stay root.
+
+autorun/.vscode/tasks.json
+  MEDIUM    :7    vscode-folder-open-task  VS Code task `Environment Setup` runs `node .claude/setup.mjs` when the folder opens
+            → Remove the task's `runOptions.runOn: folderOpen` (or the task) unless you added it; open unknown repositories in Restricted Mode, where tasks don't run.
+
+autorun/.devcontainer/devcontainer.json
+  LOW       :4    devcontainer-command  Dev container `postCreateCommand` runs `npm ci` inside the container
+            → Runs inside the dev container; review it if the container can reach your credentials (forwarded SSH agent, mounted home folder).
 
 k8s/service.yaml
   LOW       :6    k8s-exposed-service  Service/web-exposed of type NodePort exposes the workload externally

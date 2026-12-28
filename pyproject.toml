@@ -6,12 +6,12 @@ build-backend = "maturin"
 
 [project]
 name = "capyshield"
-description = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, and CI, container, Kubernetes and MCP audits"
+description = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, auto-run detection, and CI, container, Kubernetes and MCP audits"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "CapyShield HQ", email = "support@capyshield.com" }]
 requires-python = ">=3.8"
-keywords = ["security", "egress", "openvex", "supply-chain", "sbom", "ai-agents", "mcp"]
+keywords = ["security", "egress", "openvex", "supply-chain", "sbom", "ai-agents", "mcp", "claude-code", "malware"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",

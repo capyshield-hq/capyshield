@@ -1,6 +1,6 @@
 [package]
 name = "capyshield"
-description = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, and CI, container, Kubernetes and MCP audits"
+description = "One security layer for your code, dependencies, infrastructure and AI agents: egress guard, secret scanning, OpenVEX reachability, auto-run detection, and CI, container, Kubernetes and MCP audits"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

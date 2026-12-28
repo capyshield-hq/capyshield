@@ -1,7 +1,7 @@
 //! `capyshield report`: one unified, offline local report aggregating every scanner module.
 //! Exports JSON, SARIF or a self-contained HTML page. Aggregates: secrets in the working tree,
-//! GitHub Actions workflows, Dockerfiles/compose, Kubernetes manifests, MCP configs, and an
-//! SBOM component summary when a supported lockfile is present.
+//! GitHub Actions workflows, Dockerfiles/compose, Kubernetes manifests, MCP configs, auto-run files (agent
+//! hooks, folder-open tasks, install scripts), and an SBOM component summary when a supported lockfile is present.
 
 use crate::scan::{Finding, SEVERITIES, html_escape};
 use capyshield_scanner::Scanner;
@@ -76,6 +76,16 @@ pub fn aggregate(root: &Path, scanner: &Scanner) -> Result<Report, String> {
             }
         }
     }
+    let autorun = crate::autorun::scan_path(root, scanner, false)?;
+    // Auto-run files Git ignores still run (Claude Code loads .claude/settings.local.json): say where to see them.
+    let ignored = crate::autorun::scan_path(root, scanner, true)?.len().saturating_sub(autorun.len());
+    if ignored > 0 {
+        eprintln!(
+            "capyshield: {ignored} auto-run entr{} in files Git ignores not listed here; see them with `capyshield autorun scan`",
+            if ignored == 1 { "y" } else { "ies" }
+        );
+    }
+    findings.extend(autorun);
     // The repository's own decisions keep test fixtures and false positives out of the report and the sync: the
     // `allowlist:` list in `capyshield.yaml` and the `.capyshield/allowlist` file, one entry each (path globs,
     // `rule:<id>`, `fingerprint:sha256:<hex>`, the `secrets scan --allowlist` format), merged when both exist.

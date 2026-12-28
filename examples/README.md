@@ -12,4 +12,5 @@
 | [`container/`](container/) | A deliberately insecure Dockerfile and compose file for `capyshield container` |
 | [`k8s/`](k8s/) | Insecure and hardened Kubernetes manifests for `capyshield k8s` |
 | [`agent/`](agent/) | A risky `.mcp.json` for `capyshield agent mcp scan` |
+| [`autorun/`](autorun/) | A repository that runs code when opened or installed, for `capyshield autorun scan` (its scripts only print) |
 | [`report/`](report/) | The unified report in terminal, JSON, SARIF and self-contained HTML form |
