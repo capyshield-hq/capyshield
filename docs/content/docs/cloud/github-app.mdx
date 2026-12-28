@@ -61,8 +61,10 @@ Every key and its default is in [Configuration](/configuration/#git-host-app). T
 ## What the check shows
 
 - **Success**: no secrets and no critical or high findings in that commit. Medium and low findings are still listed as warnings.
-- **Failure**: a secret, or a critical or high finding. Each finding lists its module, rule, severity, file and line, never a secret value.
-- Dependency vulnerabilities don't change the check: they are listed on the project's page (below), with their reachability.
+- **Failure**: a secret, a known-malicious dependency, or a critical or high finding. Each finding lists its module, rule, severity, file and line, never a secret value.
+- A **known-malicious dependency** (an [OpenSSF Malicious Packages](https://github.com/ossf/malicious-packages) report, id `MAL-…`) fails the check on every plan and every branch, even a pull request that doesn't touch the lockfile: every CI run of it installs the package. The check lists the package, version and advisory, and says to remove it and rotate every credential on any machine or CI runner that installed it. Only a team rule can mark one not affected.
+- Other dependency vulnerabilities don't change the check: they are listed on the project's page (below), with their reachability.
+- **Neutral** (Team and Business): only [malware warnings](#malware-scan) to review. GitHub counts neutral as passing for required checks.
 - Pull requests and pushes to other branches fail the check only on findings in files they change compared with the default branch. Other findings are noted in the check summary but not counted. When GitHub can't tell which files changed (300 or more changed files, or no shared history with the default branch), every finding counts.
 - Scans of the default branch, tags and releases count every finding. The project's page in the dashboard always keeps every finding.
 - Issues your team [dismissed](/cloud/sync/#dismiss-an-issue) don't fail the check, on any branch, in this commit or later ones.
@@ -71,6 +73,27 @@ Every key and its default is in [Configuration](/configuration/#git-host-app). T
 - **Neutral**: the scan didn't run because your plan's [active projects](/cloud/plans/#what-counts-as-an-active-project) are all in use. The check links to the upgrade page.
 
 Results also appear on the project's page in the dashboard: dependency findings under **Dependency vulnerabilities**, the rest under **Security report**, and each scan under **Run history** with the source **GitHub App**.
+
+## Malware scan
+
+On **Team and Business**, every scan also runs [GuardDog](https://github.com/DataDog/guarddog) and YARA, the same rules as CapyShield's public open-source check, on:
+
+- a pull request: the files it changes;
+- a push, tag, release or Scan now: every file of the commit.
+
+Files up to 5 MB are read; larger ones are counted as not opened. At most 20 findings are listed per scan, and the scan stops in time for the rest of the check. GuardDog and YARA only read the files: nothing in the repository is run.
+
+| Finding | On the check |
+|---|---|
+| A high-confidence YARA match (reverse shell, crypto miner, a webhook that receives stolen data, an encrypted archive, the EICAR test file) | **Failure** |
+| A GuardDog finding, or a YARA note (a compiled program, an encrypted document) | Warning: the check is **neutral** |
+| A match in tests, examples, docs or fixtures | Warning |
+
+Findings show on the check (rule, file, line and how to fix it, never the file's content), in the review comment and under **Security report** as module **Malware**, where you can [dismiss](/cloud/sync/#dismiss-an-issue) an expected one (a test fixture, a security tool) so it isn't reported again. The repository allowlist doesn't apply to the malware scan; dismissing does.
+
+Admins and owners can choose, on the dashboard's GitHub page, **Warnings only**: every malware match is then a warning and never fails the check. The default is that a high-confidence match fails it.
+
+On **Free** the malware scan doesn't run; each check says it's part of Team and Business.
 
 ## Permissions
 
