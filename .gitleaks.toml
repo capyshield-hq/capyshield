@@ -6,7 +6,7 @@ useDefault = true
 
 [[allowlists]]
 description = "Fake credentials in example fixtures"
-paths = ['''^examples/(agent/\.mcp\.json|secrets/scan-files/|container/\.env)''']
+paths = ['''^examples/(agent/\.mcp\.json|secrets/scan-files/.*|container/\.env)$''']
 
 [[allowlists]]
 description = "Fake secrets planted in the sync masking tests (cloud.rs, report_sync.rs) to prove they never reach a payload"
