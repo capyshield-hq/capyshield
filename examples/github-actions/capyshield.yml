@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: capyshield-hq/capyshield/action@4189b3d8afeecc950363a8ab234db5a735e07df8 # v0.5.2
+      - uses: capyshield-hq/capyshield/action@e43319a62be46cab9d97a99a4e2ed5a3d4a9e01b # v0.6.0
 
       # Exit code 4 on a high or critical workflow finding: unpinned actions, write-all tokens,
       # pull request code checked out by pull_request_target, or untrusted input run as shell.
