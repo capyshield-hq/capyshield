@@ -36,7 +36,7 @@ CI also runs security scanners on every PR, on `main` and weekly: zizmor (workfl
 | `capyshield-vex` | Trivy/Grype/OSV-Scanner ingestion, triage, OpenVEX output |
 | `capyshield-pq` | Post-quantum categories, the TLS probe, table/Markdown/CycloneDX CBOM output |
 | `capyshield-sync` | Optional cloud client |
-| `capyshield` (`crates/capyshield-cli`) | CLI wiring, terminal output, exit codes, and the file scanners: `actions`, `secrets`, `container`, `k8s`, `agent`, `sbom`, `report` (`src/<module>.rs`; shared finding/SARIF helpers in `src/scan.rs`) |
+| `capyshield` (`crates/capyshield-cli`) | CLI wiring, terminal output, exit codes, and the file scanners: `actions`, `secrets`, `container`, `k8s`, `agent`, `autorun`, `sbom`, `report` (`src/<module>.rs`; shared finding/SARIF helpers in `src/scan.rs`) |
 
 The [How it works](https://docs.capyshield.com/how-it-works) page (`docs/content/docs/how-it-works.mdx`) has diagrams of every decision path: the process wrapper, CONNECT/SNI/MITM, request inspection, the scanner pipeline, post-quantum readiness, and VEX triage. Their Mermaid sources live in [`docs/diagrams/`](docs/diagrams/). If you change one of those flows, update and re-render its diagram in the same PR.
 
@@ -65,7 +65,7 @@ vhs docs/demos/install.tape # README hero: an install script's leak, then the sa
 vhs docs/demos/agent.tape   # Claude Code without and with guard (fixtures/claude is a scripted stand-in)
 vhs docs/demos/vex.tape     # VEX demo; uses the trimmed Trivy report in docs/demos/fixtures/
 vhs docs/demos/pq.tape      # post-quantum readiness demo
-# also: scan, container, k8s, sbom and report tapes
+# also: scan, container, k8s, sbom, report and autorun tapes
 ```
 
 - **What runs off-camera:** a hidden setup block puts `target/release` on `PATH`, uses a throwaway `HOME` (with a CA from `capyshield init`) and a fresh npm cache, and exports AWS's documented fake `EXAMPLE` key. No personal paths or real secrets appear.

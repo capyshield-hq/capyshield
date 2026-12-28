@@ -1,13 +1,13 @@
 ---
 title: 'Unified report'
-description: 'capyshield report generate combines secrets, workflow, container, Kubernetes, MCP and SBOM findings into one terminal, JSON, HTML or SARIF report.'
+description: 'capyshield report generate combines secrets, workflow, container, Kubernetes, MCP, auto-run and SBOM findings into one terminal, JSON, HTML or SARIF report.'
 ---
 
 <Callout type="info" title="In plain terms">
-Instead of reading six separate outputs, you get every finding in one place: one table, one pass or fail result, and an interactive web page you can share with your team.
+Instead of reading seven separate outputs, you get every finding in one place: one table, one pass or fail result, and an interactive web page you can share with your team.
 </Callout>
 
-`capyshield report generate` aggregates findings from `secrets`, `actions`, `container`, `k8s`, `agent` (<Term id="mcp">MCP</Term>) and `sbom` into one terminal, JSON, HTML or <Term id="sarif">SARIF</Term> report: one table, one <Term id="exit-code">exit code</Term> (`9` when a finding is at or above `--fail-on`, default `high`), one place to review. For a quick terminal or CI check of the same findings, [`capyshield scan`](/commands/scan/) is the shorter form.
+`capyshield report generate` aggregates findings from `secrets`, `actions`, `container`, `k8s`, `agent` (<Term id="mcp">MCP</Term>), `autorun` (auto-run files) and `sbom` into one terminal, JSON, HTML or <Term id="sarif">SARIF</Term> report: one table, one <Term id="exit-code">exit code</Term> (`9` when a finding is at or above `--fail-on`, default `high`), one place to review. For a quick terminal or CI check of the same findings, [`capyshield scan`](/commands/scan/) is the shorter form.
 
 <img loading="lazy" src={`${process.env.NEXT_BASE_PATH ?? ''}/demos/report.gif`} alt="capyshield report generate listing container findings grouped by file, worst first, each with its fix, then exiting with code 9" width="860" />
 
@@ -75,15 +75,16 @@ The JSON report lists every finding (with its module and remediation) plus a sum
     },
     …
   ],
+  "generated_at": "2026-12-28T13:39:49.527313Z",
   "project": "examples",
   "schemaVersion": 1,
   "summary": {
-    "by_module": { "agent": 3, "container": 10, "k8s": 9, "secrets": 6 },
-    "by_severity": { "critical": 7, "high": 16, "medium": 4, "low": 1 },
+    "by_module": { "agent": 3, "autorun": 8, "container": 10, "k8s": 9, "secrets": 6 },
+    "by_severity": { "critical": 8, "high": 19, "low": 3, "medium": 6 },
     "sbom": null,
-    "total": 28
+    "total": 36
   },
-  "tool": { "name": "capyshield", "version": "0.5.0" }
+  "tool": { "name": "capyshield", "version": "0.6.0" }
 }
 ```
 
