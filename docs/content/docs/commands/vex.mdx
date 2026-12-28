@@ -146,6 +146,7 @@ exit code: 3
 | `--redact-paths` | off | Replace file paths with sha256 hashes in reports and sync payloads |
 | `--sync` | off | Pull team VEX rules from and push results to CapyShield Cloud (needs `CAPYSHIELD_TOKEN`) |
 | `--dry-run` | off | Print the exact sync payload instead of sending it |
+| `--project <NAME>` | git remote | Cloud project name. Overrides the automatic identity from your `origin` remote (see [Sync](/cloud/sync/#how-a-project-is-identified)) |
 | `--config <CONFIG>` | `<repo>/capyshield.yaml` if present | Policy file |
 | `--author <AUTHOR>` | `capyshield` | OpenVEX author |
 

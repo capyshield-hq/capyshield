@@ -44,7 +44,7 @@ struct SyncOpts {
     /// Send real relative file paths instead of file-<hash> names (ignored when vex.redact_paths is set)
     #[arg(long)]
     send_paths: bool,
-    /// Cloud project name [default: the folder name]; use it so CI and laptop runs share one project
+    /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
     #[arg(long)]
     project: Option<String>,
     /// Label the run `ci` or `local` [default: detected from the environment]
@@ -99,7 +99,7 @@ enum Cmd {
         /// Pull the team egress policy from and report blocked hosts to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
         #[arg(long)]
         sync: bool,
-        /// Cloud project name [default: the folder name]
+        /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
         #[arg(long)]
         project: Option<String>,
         #[arg(last = true, required = true)]
@@ -136,7 +136,7 @@ enum Cmd {
         /// Print the exact sync payload instead of sending it
         #[arg(long)]
         dry_run: bool,
-        /// Cloud project name [default: the folder name]
+        /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
         #[arg(long)]
         project: Option<String>,
         /// Policy file (default: <repo>/capyshield.yaml if present)
@@ -186,7 +186,7 @@ enum Cmd {
         /// Send per-host results to CapyShield Cloud (needs CAPYSHIELD_TOKEN)
         #[arg(long)]
         sync: bool,
-        /// Cloud project name [default: the folder name]
+        /// Cloud project name; overrides the identity from your `origin` remote [default: shown as the folder name, identified by the git remote]
         #[arg(long)]
         project: Option<String>,
         /// Hosts to probe instead of running a command: host or host:port (default port 443)
