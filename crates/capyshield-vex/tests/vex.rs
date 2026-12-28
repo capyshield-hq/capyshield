@@ -160,6 +160,11 @@ fn malicious_packages_are_critical_named_by_mal_and_never_cleared_by_reachabilit
         (g[0].vulnerability.as_str(), g[0].severity.as_str()),
         ("MAL-2025-18479", "critical")
     );
+    // A group with only `ids`: the MAL id is in the vulnerability's own `aliases`, and still names the finding.
+    let osv = r#"{"results":[{"packages":[{"package":{"name":"eslint-scope-util","version":"7.2.3","ecosystem":"npm"},
+        "vulnerabilities":[{"id":"GHSA-hvm7-ch66-99ff","aliases":["MAL-2024-8846"]}],"groups":[{"ids":["GHSA-hvm7-ch66-99ff"],"max_severity":""}]}]}]}"#;
+    let (_, g) = parse_report(osv, Some("osv")).unwrap();
+    assert_eq!((g[0].vulnerability.as_str(), g[0].severity.as_str()), ("MAL-2024-8846", "critical"));
 
     // A dev-only dependency that no code imports is still affected: installing it runs it.
     let dir = std::env::temp_dir().join(format!("capyshield-mal-{}", std::process::id()));
