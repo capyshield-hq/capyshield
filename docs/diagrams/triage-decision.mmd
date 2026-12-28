@@ -3,7 +3,9 @@ flowchart TD
     local -->|yes| useLocal(["rule's status"])
     local -->|no| cloud{"cloud rule matches?<br/>(--sync only)"}
     cloud -->|yes| useCloud(["rule's status"])
-    cloud -->|no| kernel{"Linux kernel package<br/>in a container image?"}
+    cloud -->|no| mal{"malicious package?<br/>(MAL- id)"}
+    mal -->|yes| aff0(["affected, critical<br/>+ remove and rotate credentials"])
+    mal -->|no| kernel{"Linux kernel package<br/>in a container image?"}
     kernel -->|yes| na0(["not_affected<br/>vulnerable_code_not_in_execute_path"])
     kernel -->|no| eco{"supported ecosystem?"}
     eco -->|no| ui1(["under_investigation"])

@@ -38,6 +38,8 @@ Every row needs CLI 0.5.0+, except the parts of Node.js and Python that 0.4.x al
 
 "Scope only" (and .NET, whose namespaces only sometimes match the package) means import names don't map reliably to package names there (a .NET package `AWSSDK.S3` is used as `Amazon.S3`), so a direct dependency is never `not_affected` for lack of imports; dev and test dependencies still are. OS packages work the same way: a package your Dockerfile doesn't name may still run, so it stays `under_investigation`.
 
+A **malicious package** (an [OpenSSF Malicious Packages](https://github.com/ossf/malicious-packages) report, id `MAL-…`, also when another advisory lists it as an alias) is always `critical` and `affected` (CLI releases after 0.6.0): its code runs when it's installed, so being dev-only or never imported doesn't clear it. The finding is named by its `MAL-` id, and its action says to remove the package and rotate every credential on any machine or CI runner that installed it. Only a rule you write can change its status.
+
 A Linux kernel package (`linux-image-*`, `linux-libc-dev`, `kernel-core`, …) found by a **container image** scan is `not_affected`: containers, including microVM runtimes such as Firecracker and Kata, run on a kernel the host or platform provides, not the one in the image. A VM disk image or host scan boots that kernel, so it gets no such rule.
 
 `vex.ecosystems` in [`capyshield.yaml`](/configuration/) limits which of these are analyzed (default: all). A CLI older than 0.5.0 accepts only `node` and `python` there and refuses the file otherwise, so if some of your CI still runs an older CLI, leave the key out until it's upgraded (`capyshield init` 0.5.0+ writes the full list; delete that line).

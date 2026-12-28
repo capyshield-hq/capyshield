@@ -132,9 +132,58 @@ fn osv_mirror_answer_becomes_findings_named_by_cve() {
         vec![
             ("CVE-2023-45133", "@babel/traverse", "7.22.0", "critical", Some("7.23.2")),
             ("CVE-2021-1", "django", "3.2.0", "medium", Some("3.2.1")),
-            ("MAL-2026-1", "django", "3.2.0", "unknown", None),
+            ("MAL-2026-1", "django", "3.2.0", "critical", None),
         ]
     );
     // Node and Python findings keep their ecosystem, so reachability still applies.
     assert!(f[0].ecosystem.is_some() && f[1].ecosystem.is_some());
+}
+
+#[test]
+fn malicious_packages_are_critical_named_by_mal_and_never_cleared_by_reachability() {
+    // Real shapes from api.osv.dev: MAL-2024-8846 is aliased to a GHSA; neither carries a severity or a fix.
+    let answer = serde_json::json!({ "results": [
+        { "purl": "pkg:npm/eslint-scope-util@7.2.3", "vulns": [
+            { "id": "GHSA-hvm7-ch66-99ff", "aliases": ["MAL-2024-8846"], "severity": null, "fixed": [] }
+        ] },
+        { "purl": "pkg:npm/discord.dll@1.0.0", "vulns": [{ "id": "MAL-2025-18479", "aliases": [], "fixed": [] }] }
+    ]});
+    let f = from_osv(&answer);
+    let got: Vec<_> = f.iter().map(|x| (x.vulnerability.as_str(), x.severity.as_str())).collect();
+    assert_eq!(got, vec![("MAL-2024-8846", "critical"), ("MAL-2025-18479", "critical")]);
+
+    // OSV-Scanner groups the MAL report with its GHSA: the finding is named by the MAL id, critical.
+    let osv = r#"{"results":[{"packages":[{"package":{"name":"discord.dll","version":"1.0.0","ecosystem":"npm"},
+        "vulnerabilities":[{"id":"MAL-2025-18479"}],"groups":[{"ids":["GHSA-aaaa-bbbb-cccc","MAL-2025-18479"],"max_severity":""}]}]}]}"#;
+    let (_, g) = parse_report(osv, Some("osv")).unwrap();
+    assert_eq!(
+        (g[0].vulnerability.as_str(), g[0].severity.as_str()),
+        ("MAL-2025-18479", "critical")
+    );
+
+    // A dev-only dependency that no code imports is still affected: installing it runs it.
+    let dir = std::env::temp_dir().join(format!("capyshield-mal-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("package.json"),
+        r#"{"dependencies":{"discord.dll":"1.0.0"},"devDependencies":{"eslint-scope-util":"7.2.3"}}"#,
+    )
+    .unwrap();
+    let repo = capyshield_reach::analyze(&dir, &[], &[]).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    let items = evaluate(f, &repo, &[], &[]);
+    for a in &items {
+        assert_eq!(a.status, Status::Affected, "{}", a.finding.package);
+        let action = a.action_statement.as_deref().unwrap();
+        assert!(action.starts_with("Malicious package: remove ") && action.contains("rotate every credential"));
+    }
+    assert_eq!(violations(&items, &["critical".into()]), 2, "--fail-on critical catches them");
+
+    // A team's own rule still decides (it is a person's call, recorded with its reason).
+    let rules =
+        parse_rules("rules:\n  - vulnerability: MAL-2025-18479\n    status: not_affected\n    justification: component_not_present\n")
+            .unwrap();
+    let ruled = evaluate(from_osv(&answer), &Repo::default(), &[], &rules);
+    let d = ruled.iter().find(|a| a.finding.package == "discord.dll").unwrap();
+    assert_eq!((d.status, d.decided_by), (Status::NotAffected, "cloud_rule"));
 }
