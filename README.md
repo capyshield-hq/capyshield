@@ -194,7 +194,7 @@ Updating and verifying a release: [installation guide](https://docs.capyshield.c
 
 ```yaml
 # .github/workflows/capyshield.yml
-- uses: capyshield-hq/capyshield/action@e43319a62be46cab9d97a99a4e2ed5a3d4a9e01b # v0.6.0
+- uses: capyshield-hq/capyshield/action@4b3923eb5536f53b86318b54dc951d525a39bb63 # v0.6.1
 - run: capyshield scan . --fail-on high
 - run: capyshield guard -- npm ci
 ```
