@@ -25,6 +25,18 @@ Before you send, the page checks the files in your browser for credentials (the 
 
 People you named on the link start receiving as soon as they open it. Anyone else waits until you **Accept** or **Refuse** them on the page, with a note if they're outside your team.
 
+### Hide your IP address (relay only)
+
+By default, the two browsers connect directly and use an encrypted relay only when the network blocks a direct connection. During a direct transfer, the receiver's browser can see your IP address, as with any peer-to-peer connection.
+
+Turn on **Hide my IP address (relay only)** before you create the link to send everything through the relay instead, so the receiver never sees your IP address. It's off by default because:
+
+- it's slower: every byte takes an extra hop;
+- it counts against your team's monthly relay allowance, even when a direct connection would have worked;
+- it has no fallback: if the relay isn't available (this month's allowance is used, or the relay is turned off), the transfer can't connect.
+
+Either way, the file is encrypted end to end; the relay can't read it.
+
 ## Send a one-time secret
 
 **Direct Share → Send → Secret**: paste the text (API keys, passwords, a `.env` file; up to 64 KB) and copy the link. It opens once per person and is then gone from CapyShield for good. You don't need to keep the page open.
@@ -36,6 +48,7 @@ On Team and Business you can also **request** a secret: send a link, and the per
 Open the link and sign in, or create a free account (use your work email; temporary inboxes can't sign up). The page shows who sent it (their verified email, their team, and their verified domain if they have one) before anything opens, and tells the sender who you are.
 
 - **Files** are checked in your browser before you save them: the file type against its name, archives, and known malware.
+- **Large files or many files:** use Chrome or Edge on a computer. They save straight to disk, and several files go into one folder you choose, keeping subfolders. Firefox and Safari keep each file in the browser's own storage first (less room), then save every file as its own download: subfolders are flattened, and the browser may ask to allow multiple downloads.
 - **Secrets** show masked, with copy and reveal.
 - **Received** in the dashboard lists what you've opened.
 
@@ -43,21 +56,22 @@ If a link is cut (some chat apps shorten long links), paste the whole link on th
 
 ## Plans and limits
 
-|                                                                   | Free    | Team   | Business |
-| ----------------------------------------------------------------- | ------- | ------ | -------- |
-| Shares a day (a link counts once, however many people receive it) | 10      | 500    | 5,000    |
-| File transfers a month                                            | 30      | No cap | No cap   |
-| One-time secrets a month                                          | 50      | No cap | No cap   |
-| Largest file per transfer                                         | 500 MB  | 50 GB  | No cap   |
-| People per link                                                   | 1       | 10     | 50       |
-| Link open for up to                                               | 1 hour  | 7 days | 30 days  |
-| Named recipients, link password, secret requests                  | —       | Yes    | Yes      |
-| Only send to your customers' domains                              | —       | —      | Yes      |
-| History of what was sent                                          | 30 days | 1 year | 5 years  |
+|                                                                   | Free         | Team           | Business     |
+| ----------------------------------------------------------------- | ------------ | -------------- | ------------ |
+| Shares a day (a link counts once, however many people receive it) | 10           | 500            | 5,000        |
+| File transfers a month                                            | 30           | No cap         | No cap       |
+| One-time secrets a month                                          | 50           | No cap         | No cap       |
+| Largest file per transfer                                         | 500 MB       | 50 GB          | No cap       |
+| Relay when a direct connection is blocked                         | 5 GB a month | 100 GB a month | 1 TB a month |
+| People per link                                                   | 1            | 10             | 50           |
+| Link open for up to                                               | 1 hour       | 7 days         | 30 days      |
+| Named recipients, link password, secret requests                  | —            | Yes            | Yes          |
+| Only send to your customers' domains                              | —            | —              | Yes          |
+| History of what was sent                                          | 30 days      | 1 year         | 5 years      |
 
 - **New accounts and teams without a verified domain** send up to 5 shares a day. [Verify a domain](/cloud/trust-portal/) to get your plan's full daily count.
 - Counts reset at midnight UTC (daily) and on the 1st (monthly). Revoking a link doesn't give its slot back.
-- When two browsers can't connect directly (some company networks block it), the transfer goes through an encrypted relay, within a monthly allowance per plan. It stays encrypted end to end.
+- When two browsers can't connect directly (some company networks block it), the transfer goes through an encrypted relay, within the monthly allowance above. It stays encrypted end to end.
 - The dashboard shows what you've used against these limits under **Direct Share → Send** and on **Billing and usage**.
 
 ## Team policy
