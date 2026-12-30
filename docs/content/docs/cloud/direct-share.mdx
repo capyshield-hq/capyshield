@@ -1,0 +1,73 @@
+---
+title: "Direct Share"
+description: "CapyShield Direct Share sends files and one-time secrets from your browser to someone else’s, encrypted end to end, without storing the content."
+---
+
+Direct Share sends files and one-time secrets to people who sign in to receive them. The content is encrypted in your browser with a key that stays in the link, and files go straight from your browser to theirs. CapyShield never stores a file and never sees a secret in the clear. Every plan includes it.
+
+Product page: [Direct Share](https://capyshield.com/product/direct-share).
+
+<Callout type="info" title="In plain terms">
+  You make a link in the dashboard and send it to someone however you like
+  (chat, email, a QR code). They open it, sign in, and the file or secret comes
+  to them encrypted. The part of the link after `#` is the key: it never reaches
+  CapyShield.
+</Callout>
+
+## Send a file
+
+1. In the dashboard, open **Direct Share → Send** and drop the files.
+2. Choose how long the link stays open and, on Team and Business, who it's for (their email) and an optional password.
+3. Copy the link, download its QR code or share it from your device, and send it.
+4. **Keep the page open.** A file goes only from this page: when the person opens the link, the transfer starts from your browser. Close the page and the link closes.
+
+Before you send, the page checks the files in your browser for credentials (the same rules as `capyshield secrets scan`) and warns you about anything risky.
+
+People you named on the link start receiving as soon as they open it. Anyone else waits until you **Accept** or **Refuse** them on the page, with a note if they're outside your team.
+
+## Send a one-time secret
+
+**Direct Share → Send → Secret**: paste the text (API keys, passwords, a `.env` file; up to 64 KB) and copy the link. It opens once per person and is then gone from CapyShield for good. You don't need to keep the page open.
+
+On Team and Business you can also **request** a secret: send a link, and the person pastes the secret into it. It's encrypted in their browser to a key only you hold.
+
+## Receive
+
+Open the link and sign in, or create a free account (use your work email; temporary inboxes can't sign up). The page shows who sent it (their verified email, their team, and their verified domain if they have one) before anything opens, and tells the sender who you are.
+
+- **Files** are checked in your browser before you save them: the file type against its name, archives, and known malware.
+- **Secrets** show masked, with copy and reveal.
+- **Received** in the dashboard lists what you've opened.
+
+If a link is cut (some chat apps shorten long links), paste the whole link on the page. Only open things you were expecting: CapyShield never asks you to sign in to another service from a share.
+
+## Plans and limits
+
+|                                                                   | Free    | Team   | Business |
+| ----------------------------------------------------------------- | ------- | ------ | -------- |
+| Shares a day (a link counts once, however many people receive it) | 10      | 500    | 5,000    |
+| File transfers a month                                            | 30      | No cap | No cap   |
+| One-time secrets a month                                          | 50      | No cap | No cap   |
+| Largest file per transfer                                         | 500 MB  | 50 GB  | No cap   |
+| People per link                                                   | 1       | 10     | 50       |
+| Link open for up to                                               | 1 hour  | 7 days | 30 days  |
+| Named recipients, link password, secret requests                  | —       | Yes    | Yes      |
+| Only send to your customers' domains                              | —       | —      | Yes      |
+| History of what was sent                                          | 30 days | 1 year | 5 years  |
+
+- **New accounts and teams without a verified domain** send up to 5 shares a day. [Verify a domain](/cloud/trust-portal/) to get your plan's full daily count.
+- Counts reset at midnight UTC (daily) and on the 1st (monthly). Revoking a link doesn't give its slot back.
+- When two browsers can't connect directly (some company networks block it), the transfer goes through an encrypted relay, within a monthly allowance per plan. It stays encrypted end to end.
+- The dashboard shows what you've used against these limits under **Direct Share → Send** and on **Billing and usage**.
+
+## Team policy
+
+On Team and Business, owners and admins can turn Direct Share off for the team. On Business, they can also allow sending only to listed domains (for example your customers'). Find it under **Policies → Direct Share policy**.
+
+## Report a share
+
+If something you received looks wrong (malware, phishing, spam), use **Report** on the page or in **Received**. Two reports, or a known-malware match, close the link for everyone, and our team reviews reports.
+
+## Privacy
+
+CapyShield keeps metadata only: who sent what kind of share to whom, when, the size and whether it was delivered. Never the content, file names or a secret's value. The other browser can see your network address during a direct transfer, as with any peer-to-peer connection. See the [Privacy Policy](https://capyshield.com/privacy) for details.
