@@ -65,10 +65,14 @@ Every key and its default is in [Configuration](/configuration/#git-host-app). T
 - A **known-malicious dependency** (an [OpenSSF Malicious Packages](https://github.com/ossf/malicious-packages) report, id `MAL-…`) fails the check on every plan and every branch, even a pull request that doesn't touch the lockfile: every CI run of it installs the package. The check lists the package, version and advisory, and says to remove it and rotate every credential on any machine or CI runner that installed it. Only a team rule can mark one not affected; on Business with rule approval on, it clears once the rule is approved.
 - Other dependency vulnerabilities don't change the check: they are listed on the project's page (below), with their reachability.
 - **Neutral** (Team and Business): only [malware warnings](#malware-scan) to review. GitHub counts neutral as passing for required checks.
-- Pull requests and pushes to other branches fail the check only on findings in files they change compared with the default branch. Other findings are noted in the check summary but not counted. When GitHub can't tell which files changed (300 or more changed files, or no shared history with the default branch), every finding counts.
+- Pull requests and pushes to other branches fail the check only on findings in files they change compared with the branch they are judged against: a pull request's target when it is trusted (see the allowlist below), otherwise the default branch. Other findings are noted in the check summary but not counted. When GitHub can't tell which files changed (300 or more changed files, or no shared history with the default branch), every finding counts.
 - Scans of the default branch, tags and releases count every finding. The project's page in the dashboard always keeps every finding.
-- Issues your team [dismissed](/cloud/sync/#dismiss-an-issue) don't fail the check, on any branch, in this commit or later ones.
-- Scans of the default branch apply the repository's own allowlist: the `allowlist:` list in `capyshield.yaml` (and the older `.capyshield/allowlist` file, if it still has one). Pull requests, other branches, tags and releases apply the default branch's copy, never the scanned commit's own, so a pull request, including one from a fork, can't silence its own findings. A new allowlist entry takes effect once it's merged.
+- Issues your team [dismissed](/cloud/sync/#dismiss-an-issue) don't fail the check, on any branch, in this commit or later ones. A check that already ran picks up a dismissal when you click **Re-run** on it: CapyShield scans that commit again (at most once every 2 minutes).
+- Scans of the default branch apply the repository's own allowlist: the `allowlist:` list in `capyshield.yaml` (and the older `.capyshield/allowlist` file, if it still has one). Other scans apply another branch's copy, never the scanned commit's own, so a change can't silence its own findings:
+  - A pull request uses the copy on the branch it targets, when that branch is trusted: the default branch, or a branch named exactly in [when it scans](#when-it-scans) (for example `staging`). Any other target, and pushes to other branches, tags and releases, use the default branch's copy.
+  - A new entry takes effect once it's merged into that branch.
+- An entry added in the pull request itself doesn't fail the check, and doesn't hide the finding either: the check lists it under **Allowlisted in this change** for the reviewer who approves that edit, and is neutral when nothing else is left. This applies to pull requests from inside the repository; a pull request from a fork gets no such allowance, and its findings count as usual.
+- The allowlist also covers [malware findings](#malware-scan). A `rule:` entry uses the id the check shows, for example `rule:guarddog:threat-filesystem-read` or `rule:yara:Reverse_Shell`; path, `path:line` and fingerprint entries work as for any finding.
 - The App never applies the repository's own VEX rules (`vex.rules:` in `capyshield.yaml`, or the older `.capyshield/vex-rules.yaml`); it applies your team's rules from CapyShield. These files are still scanned for secrets, and `capyshield vex` in your own CI reads the rules as usual.
 - **Neutral**: the scan didn't run because your plan's [active projects](/cloud/plans/#what-counts-as-an-active-project) are all in use. The check links to the upgrade page.
 
@@ -108,7 +112,7 @@ The App asks for the least it needs:
 | Metadata | Read | Required by GitHub for every App |
 | Pull requests | Read & write | Receive pull request events, and post the review comment and suggested changes |
 
-It subscribes to the `push`, `pull_request`, `release` and `installation` events, and scans only the ones you [chose](#when-it-scans). Each scan gets its own GitHub access that covers only that repository and expires within the hour.
+It subscribes to the `push`, `pull_request`, `release` and `installation` events, and scans only the ones you [chose](#when-it-scans); `check_run` and `check_suite` let **Re-run** scan a commit again. Each scan gets its own GitHub access that covers only that repository and expires within the hour.
 
 ## Review comments
 

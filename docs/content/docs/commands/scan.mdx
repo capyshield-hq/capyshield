@@ -128,6 +128,8 @@ allowlist:
 - `fingerprint:sha256:<hex>` leaves out one secret value wherever it appears: the fingerprint is the one in the
   finding's message (12 hex characters, or the full sha256).
 - `rule:<id>` leaves out a rule everywhere: use it sparingly.
+- In the [GitHub App](/cloud/github-app/), the same entries also cover its malware scan (GuardDog and YARA), which a local
+  `capyshield scan` doesn't run; those rule ids look like `guarddog:threat-filesystem-read`.
 
 The older `.capyshield/allowlist` file (CLI 0.4.2+, the same entries one per line, `#` for comments) is still read for
 older setups, merged with `allowlist:`, and the scan prints a reminder on stderr: move its entries to `capyshield.yaml`.
