@@ -27,7 +27,7 @@ People you named on the link start receiving as soon as they open it. Anyone els
 
 ### Hide your IP address (relay only)
 
-By default, the two browsers connect directly and use an encrypted relay only when the network blocks a direct connection. During a direct transfer, the receiver's browser can see your IP address, as with any peer-to-peer connection.
+By default, the two browsers try a direct connection first. If the network blocks it (some company or guest Wi-Fi does), the transfer switches to the encrypted relay on its own within a few seconds; you don't need to do anything. While the browsers set up the connection, the receiver's browser can see your IP address, as with any peer-to-peer connection, even if the transfer then goes through the relay.
 
 Turn on **Hide my IP address (relay only)** before you create the link to send everything through the relay instead, so the receiver never sees your IP address. It's off by default because:
 
