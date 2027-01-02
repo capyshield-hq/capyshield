@@ -19,8 +19,8 @@ const themeScript =
 
 // Next's client bootstrap sets `window.next = { version: "16.x.y", appDir: true }`, and fingerprinting tools (Wappalyzer,
 // BuiltWith) read the exact framework version from it. Nothing in Next reads it back, so strip it from whatever object
-// Next assigns, whichever of this script and Next's async bootstrap runs first. Same script as capyshield-cloud
-// (packages/ui/src/next-version-script.ts). scripts/csp-hashes.mjs hashes it like the theme script.
+// Next assigns, whichever of this script and Next's async bootstrap runs first. scripts/csp-hashes.mjs hashes it like
+// the theme script.
 const nextVersionScript =
   '(function(){var n=window.next;function s(v){if(v&&typeof v==="object")try{delete v.version}catch(e){}n=v}s(n);try{Object.defineProperty(window,"next",{configurable:true,enumerable:true,get:function(){return n},set:s})}catch(e){}})()';
 
