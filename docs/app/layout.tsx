@@ -17,6 +17,13 @@ const jetbrainsMono = JetBrains_Mono({
 const themeScript =
   '(function(){try{var m=localStorage.getItem("capyshield-theme");if(m==="dark"||(m!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.classList.add("dark")}}catch(e){}try{if(localStorage.getItem("capyshield-sidebar")==="collapsed")document.documentElement.dataset.sidebar="collapsed"}catch(e){}})();';
 
+// Next's client bootstrap sets `window.next = { version: "16.x.y", appDir: true }`, and fingerprinting tools (Wappalyzer,
+// BuiltWith) read the exact framework version from it. Nothing in Next reads it back, so strip it from whatever object
+// Next assigns, whichever of this script and Next's async bootstrap runs first. Same script as capyshield-cloud
+// (packages/ui/src/next-version-script.ts). scripts/csp-hashes.mjs hashes it like the theme script.
+const nextVersionScript =
+  '(function(){var n=window.next;function s(v){if(v&&typeof v==="object")try{delete v.version}catch(e){}n=v}s(n);try{Object.defineProperty(window,"next",{configurable:true,enumerable:true,get:function(){return n},set:s})}catch(e){}})()';
+
 const base = process.env.NEXT_BASE_PATH ?? "";
 
 const description =
@@ -64,6 +71,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: nextVersionScript }} />
         <JsonLd data={siteJsonLd} />
       </head>
       <body className="flex min-h-screen flex-col bg-background text-[13px] text-foreground antialiased selection:bg-emerald-100 selection:text-emerald-900">
